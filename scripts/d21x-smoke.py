@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Exercise the packaged OS on the D21x model, using private NAND storage."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -23,7 +24,8 @@ def install(nand, name, payload):
         nand.write(payload[pos:pos + page].ljust(page + 64, b'\xff'))
 
 
-def boot(cmd, release, cold, second):
+@contextmanager
+def console(cmd):
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, bufsize=0) as proc, selectors.DefaultSelector() as sel:
         sel.register(proc.stdout, selectors.EVENT_READ)
@@ -41,26 +43,36 @@ def boot(cmd, release, cold, second):
             del pending[:pending.index(token) + len(token)]
 
         try:
-            if not cold:
-                expect(b'Linux version ' + release.encode() + b' ')
-                expect(b'UBIFS: mounted UBI device 0')
-            expect(b'artinchip-linux login:')
-            proc.stdin.write(b'root\r')
-            expect(b'# ')
-            proc.stdin.write(b'uname -r; grep " / ubifs " /proc/mounts\r')
-            expect(b'\n' + release.encode() + b'\r')
-            expect(b' / ubifs rw')
-            if second:
-                proc.stdin.write(b'cat /d21x-check\r')
-            else:
-                proc.stdin.write(b'echo d21x-persisted > /d21x-check && sync && cat /d21x-check\r')
-            expect(b'\nd21x-persisted\r')
+            yield expect, proc.stdin
         finally:
             proc.terminate()
             try:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+
+
+def boot(cmd, release, cold, second, require_uboot=False):
+    with console(cmd) as (expect, serial):
+        if require_uboot:
+            expect(b'D21x boot ROM: SPI NAND SPL')
+            expect(b'U-Boot SPL 2021.10')
+            expect(b'Jumping to U-Boot via RISC-V OpenSBI')
+            expect(b'Boot experimental Linux from NAND')
+        if not cold or require_uboot:
+            expect(b'Linux version ' + release.encode() + b' ')
+            expect(b'UBIFS: mounted UBI device 0')
+        expect(b'artinchip-linux login:')
+        serial.write(b'root\r')
+        expect(b'# ')
+        serial.write(b'uname -r; grep " / ubifs " /proc/mounts\r')
+        expect(b'\n' + release.encode() + b'\r')
+        expect(b' / ubifs rw')
+        if second:
+            serial.write(b'cat /d21x-check\r')
+        else:
+            serial.write(b'echo d21x-persisted > /d21x-check && sync && cat /d21x-check\r')
+        expect(b'\nd21x-persisted\r')
 
 
 def run(args, tmp):
@@ -81,6 +93,11 @@ def run(args, tmp):
         target.write_bytes(data[start:start + size])
     require(check_fit(fit, True) == manifest['fit'] and check_rootfs(root) == manifest['rootfs'],
             'Packaged payload mismatch')
+    emulate(args, tmp, fit, root, release)
+
+
+def emulate(args, tmp, fit, root, release, boot_parts=None):
+    cold = bool(args.base or boot_parts)
     (tmp / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\nvol_type=dynamic\n'
                                  'vol_name=rootfs\nvol_flags=autoresize\n')
     subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi', 'ubi.cfg'],
@@ -94,12 +111,16 @@ def run(args, tmp):
         else:
             for _ in range(128):
                 nand.write(b'\xff' * (size // 128))
+        for name, payload in (boot_parts or {}).items():
+            install(nand, name, payload)
         install(nand, 'kernel', fit.read_bytes())
         install(nand, 'ubiroot', (tmp / 'root.ubi').read_bytes())
-    machine = 'artinchip-d21x-d213ecv-demo' + (',boot-nand=on' if args.base else '')
+    machine = 'artinchip-d21x-d213ecv-demo' + (',boot-nand=on' if cold else '')
     cmd = [args.qemu, '-M', machine, '-display', 'none', '-serial', 'stdio', '-monitor', 'none',
            '-drive', f'if=none,id=nand,format=raw,file={raw}', '-device', 'w25n01gv,bus=qspi0,drive=nand']
-    if not args.base:
+    if boot_parts:
+        cmd += ['-bios', args.rom]
+    if not cold:
         for index, name in enumerate(['Image', 'fw_dynamic.bin', 'board.dtb']):
             subprocess.run(['dumpimage', '-T', 'flat_dt', '-p', str(index), '-o', tmp / name, fit], check=True)
         elf = ROOT / f'output/d21x-{release}/sbi/platform/generic/firmware/fw_dynamic.elf'
@@ -110,7 +131,7 @@ def run(args, tmp):
                 'console=ttyS0,115200 earlycon=sbi mtdparts=spi0.0:64m@32m(ubiroot) '
                 'ubi.mtd=ubiroot root=ubi0:rootfs rootfstype=ubifs rw init=/linuxrc panic=-1']
     for second in (False, True):
-        boot(cmd, release, args.base is not None, second)
+        boot(cmd, release, cold, second, require_uboot=bool(boot_parts))
     print('D21x QEMU login, UBIFS write and persistence passed')
 
 
@@ -118,6 +139,23 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--qemu', default='qemu-system-riscv64')
     parser.add_argument('--flash', default='artinchip-flash')
-    parser.add_argument('--base', type=Path, help='optional factory NAND raw file for SPL and U-Boot')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--base', type=Path, help='optional factory NAND raw file for SPL and U-Boot')
+    mode.add_argument('--brom', type=Path, help='stage-0 artifact directory for a blank NAND test')
+    parser.add_argument('--rom', type=Path, help='D21x executable NAND ROM from QEMU')
+    args = parser.parse_args()
+    if bool(args.brom) != bool(args.rom):
+        parser.error('--brom and --rom must be used together')
     with tempfile.TemporaryDirectory() as directory:
-        run(parser.parse_args(), Path(directory))
+        tmp = Path(directory)
+        if args.brom:
+            from brom import prepare
+            cmd, nand = prepare(args, tmp)
+            with console(cmd) as (expect, _):
+                for marker in [b'7(BD_USB)', b'Trying to boot from RAM', b'Jumping to U-Boot',
+                               b'Loading Environment from RAM... OK', b'Run USB upgrade program', b'Init UPGMODE']:
+                    expect(marker)
+            print('D21x RAM handoff passed. USB transport not exercised.')
+            emulate(args, tmp, *nand)
+        else:
+            run(args, tmp)

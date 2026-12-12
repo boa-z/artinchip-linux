@@ -11,6 +11,11 @@ For Linux 6.18.67, use the [D21x build, QEMU and flash guide (English / 中文)]
 U-Boot with `artinchip-flash`. The D21x model passed normal and Falcon boots
 with persistent UBIFS. Physical Linux 6.18 boot remains unverified.
 
+For bootloader development, the [BROM candidate guide](docs/d21x-brom.md)
+describes the local stage 0 package, USB RAM handoff test and two NAND boots
+from an executable model ROM. This path includes the vendor DDR PBP and
+replaces boot partitions. CI publishes its manifest for review.
+
 M1 board build, firmware packaging, validation boundaries and operator instructions
 are documented in [the hardware bring-up guide](docs/m1-d213ecv.md).
 

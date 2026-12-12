@@ -39,7 +39,12 @@ make -C "$QEMU_SOURCE/roms/artinchip" BUILD_DIR="$romdir" "$romdir/artinchip-d21
   --qemu "$D21X_QEMU" --rom "$romdir/artinchip-d21x-nand-rom.bin"
 ```
 
-The test checks the offline USB plan and builds a temporary W25N01GV from
+The test checks the offline USB plan, validates both AIC headers and the
+nested SPL, then emulates the post-download handoff. A test entry stub
+supplies the USB boot parameter and private data to SPL. Serial output must
+reach the RAM environment and USB upgrade command. `Init UPGMODE` shows
+U-Boot's initial default before the host sends its partition selection.
+The test then builds a temporary W25N01GV from
 an erased state with the packaged targets, an AICP table and an autoresize
 UBI volume. It uses no factory NAND dump. The executable QEMU ROM starts
 with DDR available. The model does not exercise DDR training, bad blocks,

@@ -1,4 +1,4 @@
-name: D213ECV stage 1 and NAND boot
+name: D213ECV BROM, stage 1 and NAND boot
 on:
   push:
     branches: [main]
@@ -20,6 +20,7 @@ jobs:
       - name: Prepare dependencies
         run: |
           scripts/host-deps.sh --install
+          sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
           sudo apt-get install -y bison flex libssl-dev python3-venv device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev
           python3 -m venv .cache/firmware-venv
           .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
@@ -28,17 +29,21 @@ jobs:
           dpkg-deb -x .cache/flash.deb .cache/flash
       - name: Fetch pinned sources
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/luban.git 6812c56d060c7e88e5e5e831a7c915227485b788 .cache/luban source/opensbi
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/luban.git 6812c56d060c7e88e5e5e831a7c915227485b788 .cache/luban \
+            source/opensbi source/uboot-2021.10 source/linux-5.10/include/dt-bindings \
+            target/d211/common target/d211/demo128_nand tools/scripts
           scripts/fetch-ci-reference.sh https://github.com/boa-z/d211-linux-6.18.git d8e6fff434d60e0e5198d70296d8d94df548962d .cache/linux
           git -C .cache/linux fetch --depth=1 origin 573e4b4f97db681be4b38664b6fb78b8dbd12620
       - name: Build OS and validate flash container
         run: |
           scripts/d21x-build.sh .cache/linux .cache/luban
           (cd artifacts/d21x && sha256sum -c SHA256SUMS)
+          scripts/d21x-brom.sh .cache/luban
           python3 -m unittest discover -s tests -v
       - name: Build the D21x machine
         run: |
           scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
+          make -C .cache/qemu/roms/artinchip BUILD_DIR="$PWD/output/d21x-rom" "$PWD/output/d21x-rom/artinchip-d21x-nand-rom.bin"
           mkdir .cache/emulator
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
@@ -47,6 +52,17 @@ jobs:
         run: |
           export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
           python3 scripts/d21x-smoke.py --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - name: Check stage 0 RAM handoff and cold boot the packaged targets twice
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
+          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --brom artifacts/d21x-brom \
+            --rom output/d21x-rom/artinchip-d21x-nand-rom.bin --qemu .cache/emulator/qemu-system-riscv64 \
+            --flash .cache/flash/usr/bin/artinchip-flash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: d213ecv-brom-evidence-${{ github.sha }}
+          path: artifacts/d21x-brom/firmware-manifest.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d213ecv-stage1-${{ github.sha }}
