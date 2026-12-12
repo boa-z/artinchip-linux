@@ -6,10 +6,13 @@ the integration boundaries. M1 imports pinned reference boot/kernel sources,
 but never invokes or requires the complete Luban build system.
 
 The current and only physical validation target is **D213ECV-DEMO-V4-0**.
-For Linux 6.18.67, use the [D21x build, QEMU and flash guide (English / 中文)](docs/d21x.md).
+The [V6 SPI0 PIO kernel](docs/d21x-nand-pio.md) booted Linux 6.18.67 from
+SPI NAND on this board. The operator logged into Buildroot as root and
+confirmed the release with `uname -a`. Write persistence still needs a board test.
+The default DDMA build has a known hardware timeout. For the base build, use the [D21x build, QEMU and flash guide (English / 中文)](docs/d21x.md).
 `d213ecv-stage1.img` updates the kernel and root filesystem through an existing
 U-Boot with `artinchip-flash`. The D21x model passed normal and Falcon boots
-with persistent UBIFS. Physical Linux 6.18 boot remains unverified.
+with persistent UBIFS.
 
 For bootloader development, the [BROM candidate guide](docs/d21x-brom.md)
 describes the local stage 0 package, USB RAM handoff test and two NAND boots
@@ -76,7 +79,7 @@ both an SD test FIT and a recovery preserving AiBurn system update.
 A single-file experimental board system installer is documented in
 [System update and OpenSBI status](docs/system-update.md). It installs the normal
 boot components and Linux/rootfs while preserving the existing Recovery and device
-data. Linux 6.18 physical boot remains unverified.
+data. The hardware result above applies specifically to V6 with SPI0 PIO.
 
 ## Outputs and automation
 

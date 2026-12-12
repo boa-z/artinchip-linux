@@ -364,6 +364,8 @@ def pack(args):
         guide = 'd21x-brom.md' if brom else 'vendor-linux510.md' if vendor510 else 'system-update.md'
         if brom and 'diagnostic' in os_build:
             guide = 'd21x-rescue.md' if os_build['diagnostic'].get('rescue') else 'd21x-brom-trace.md'
+        if brom and os_build.get('diagnostic', {}).get('nand_root'):
+            guide = 'd21x-nand-pio.md'
         shutil.copyfile(ROOT / 'docs' / guide, args.output / 'README.md')
     (args.output / 'SHA256SUMS').write_text(''.join(f'{sha256(p)}  {p.name}\n' for p in sorted(args.output.iterdir())
                                                 if p.is_file() and p.name != 'SHA256SUMS'))

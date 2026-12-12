@@ -82,13 +82,18 @@ def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae
                 serial.write(b'uname -r\r')
                 expect(b'\n' + release.encode() + b'\r')
                 return
+            if pio:
+                expect(b'ubi0: attached mtd10 (name "ubiroot", size 64 MiB)')
+                expect(b'PEBs reserved for bad PEB handling: 10')
             expect(b'UBIFS: mounted UBI device 0')
+            if pio:
+                expect(b'Run /linuxrc as init process')
         expect(b'artinchip-linux login:')
         serial.write(b'root\r')
         expect(b'# ')
         serial.write(b'uname -r; grep " / ubifs " /proc/mounts\r')
         expect(b'\n' + release.encode() + b'\r')
-        expect(b' / ubifs rw')
+        expect(b'ubi0:rootfs / ubifs rw' if pio else b' / ubifs rw')
         if second:
             serial.write(b'cat /d21x-check\r')
         else:
@@ -119,8 +124,11 @@ def run(args, tmp):
 
 def emulate(args, tmp, fit, root, release, boot_parts=None):
     cold = bool(args.base or boot_parts)
+    # V5 hardware has a 498-LEB root volume. Autoresize on a fresh Linux
+    # attach would give 488 LEBs and hide the smaller bad-block reserve.
+    volume = f'vol_size={498 * 126976}' if args.pio and not args.rescue else 'vol_flags=autoresize'
     (tmp / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\nvol_type=dynamic\n'
-                                 'vol_name=rootfs\nvol_flags=autoresize\n')
+                                 f'vol_name=rootfs\n{volume}\n')
     subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi', 'ubi.cfg'],
                    cwd=tmp, check=True)
     raw = tmp / 'nand.raw'

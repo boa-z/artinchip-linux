@@ -85,10 +85,20 @@ jobs:
           .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --thead-mae --rescue --pio \
             --brom artifacts/d21x-brom-rescue-pio --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
             --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - name: Boot SPI0 PIO from a 498-LEB NAND volume and verify persistence
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
+          scripts/d21x-trace.sh --nand-pio
+          .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py --nand-pio
+          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --thead-mae --pio \
+            --brom artifacts/d21x-brom-nand-pio --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
+            --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d213ecv-trace-${{ github.sha }}
           path: |
+            artifacts/d21x-nand-pio-trace/trace.itb
+            artifacts/d21x-brom-nand-pio/firmware-manifest.json
             artifacts/d21x-rescue-pio-trace/trace.itb
             artifacts/d21x-brom-rescue-pio/firmware-manifest.json
             artifacts/d21x-rescue-trace/trace.itb

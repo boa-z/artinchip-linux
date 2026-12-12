@@ -7,6 +7,8 @@ identify which storage layer failed. This build retains the same command line
 and embeds BusyBox, musl and ubinfo in an initramfs. Only use it for local
 diagnostics. It provides an immediate root shell on UART0.
 
+V5 已在实板挂接 mtd10 并只读挂载 rootfs。下一步见 [V6 NAND 启动](d21x-nand-pio.md)。
+
 V5 使用 `artifacts/d21x-brom-rescue-pio/`，V4 对照版使用 `artifacts/d21x-brom-rescue/`。先保留原系统和可恢复的 kernel 备份。
 进入 BROM，使用 artinchip-flash 0.2.2，检查 Stage 0 和 mode 1，确认选中的 NAND
 写入目标只有 kernel。将 PORT-PATH 替换为实际设备路径。最后一条命令会写入内核。
