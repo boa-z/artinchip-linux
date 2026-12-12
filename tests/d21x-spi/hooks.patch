@@ -11,7 +11,7 @@
 +static struct d213_test_state {
 +	struct spi_device *spi;
 +	enum d213_test_fault fault;
-+	unsigned int dma, pio;
++	unsigned int dma, pio, nents;
 +	bool mapped, unmapped;
 +} d213_test;
 +
@@ -26,13 +26,16 @@
  	complete(&sspi->dma_rx_done);
  }
  
-@@ -486,7 +500,12 @@
+@@ -486,7 +500,15 @@
  		/* Fill the TX FIFO */
  		sun6i_spi_fill_fifo(sspi);
  	} else {
 -		ret = sun6i_spi_prepare_dma(sspi, tfr);
-+		if (d213_test.spi == spi && d213_test.fault == D213_NO_START) {
++		if (d213_test.spi == spi) {
 +			d213_test.mapped = tfr->rx_sg_mapped;
++			d213_test.nents = tfr->rx_sg.nents;
++		}
++		if (d213_test.spi == spi && d213_test.fault == D213_NO_START) {
 +			ret = -ENOMEM;
 +		} else {
 +			ret = sun6i_spi_prepare_dma(sspi, tfr);
@@ -40,7 +43,7 @@
  		if (ret) {
  			if (sspi->cfg->fifo_bursts) {
  				/* No XCH yet. Let the core unmap before PIO. */
-@@ -513,6 +532,19 @@
+@@ -513,6 +535,19 @@
  
  	sun6i_spi_write(sspi, SUN6I_INT_CTL_REG, reg);
  
@@ -60,7 +63,7 @@
  	/* Start the transfer */
  	reg = sun6i_spi_read(sspi, SUN6I_TFR_CTL_REG);
  	sun6i_spi_write(sspi, SUN6I_TFR_CTL_REG, reg | SUN6I_TFR_CTL_XCH);
-@@ -525,6 +557,8 @@
+@@ -525,6 +560,8 @@
  	if (!use_dma) {
  		u32 count = sun6i_spi_get_rx_fifo_count(sspi);
  
@@ -69,7 +72,7 @@
  		/* D213 completes each PIO chunk with all RX data in the FIFO. */
  		if (sspi->cfg->fifo_bursts && rx_len && count != rx_len)
  			ret = -EIO;
-@@ -704,6 +738,8 @@
+@@ -704,6 +741,8 @@
  		return sun6i_spi_transfer_one(host, spi, xfer);
  
  	/* No refill IRQs. The last PIO exchange can be any byte count. */

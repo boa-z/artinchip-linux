@@ -2,7 +2,7 @@
 
 Run this test on the host against the D213 QEMU machine. It builds an
 instrumented Linux Image, boots it directly with OpenSBI and an emulated
-W25N01GV, and checks sixteen transfers before userspace starts. No BROM or
+W25N01GV, and checks nineteen transfers before userspace starts. No BROM or
 upgrade image is built. The test does not exercise SPL, U-Boot or physical DMA
 cache maintenance.
 
@@ -55,7 +55,14 @@ leave the surrounding bytes intact. Counts refer to starts of data exchanges.
 |---|---|
 | 63, 64, 65, 95, 96 and 97 bytes | 1, 1, 2, 2, DMA and 2 PIO exchanges respectively |
 | Unaligned 2048-byte destination | 32 PIO exchanges |
+| Cross a page boundary at 64+32, 56+40, then 64+32 bytes | Two mapped SG entries each time. DMA, unmap and retry with two PIO exchanges, then DMA |
 | Inject `-ENOMEM` during DMA preparation | Mapped SG before failure, unmapped at retry, 32 PIO exchanges, then normal DMA |
 | Suppress DMA completion notification | One DMA start, `-ETIMEDOUT`, no PIO retry, next DMA read succeeds |
 | Disable FIFO RX DRQ | Stalled exchange returns `-ETIMEDOUT`, no PIO retry, next DMA read succeeds |
 | Report one fewer byte in the PIO FIFO | `-EIO`, untouched destination, then successful PIO and DMA reads |
+
+The three cross-page reads use a `vmalloc` buffer and the real SPI core SG
+mapping. Each read passes the initial DMA checks (96 bytes, 8-byte aligned).
+Only the 56+40 split violates the 32-byte burst rule for individual segments.
+This exercises rejection by the driver before DMA submission without injecting
+an error. The D213 QEMU setup must retain two mapped segments for these cases.
