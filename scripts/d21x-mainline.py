@@ -18,7 +18,7 @@ from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, par
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
-PROFILE = 'm35-nand-dma' if DMA else 'm35-nand'
+PROFILE = 'm35-sample-dma' if DMA else 'm35-sample'
 OUT = ROOT / f'artifacts/d21x-{PROFILE}-initramfs'
 BUILD = ROOT / 'output/m35-nand/build'
 FIT = OUT / 'mainline.itb'

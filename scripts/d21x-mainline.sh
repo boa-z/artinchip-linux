@@ -5,13 +5,13 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
 jobs=${JOBS:-6}
 [[ $jobs =~ ^[1-8]$ ]]
-rev=86ead9a2a5b706c4909e73830bbe43b8c21c922f
+rev=40426777c8e34ae4dec8b39055ba8995069fd61e
 archive=.cache/dl/linux/$rev.tar.gz
 work=$PWD/output/m35-nand
 src=$work/linux-$rev
 build=$work/build
-profile=m35-nand
-if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-nand-dma; fi
+profile=m35-sample
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-sample-dma; fi
 out=$PWD/artifacts/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
@@ -24,7 +24,7 @@ prepare() {
         curl --retry 5 -fsSL "https://codeload.github.com/boa-z/linux/tar.gz/$rev" -o "$archive.part"
         mv "$archive.part" "$archive"
     fi
-    echo "88baf2c382272f200ac65474e9618829e96d4b70f71d885a241842667f50e3b9  $archive" | sha256sum -c
+    echo "a5b19e476d712e19932616c3e5bb01a80dbbffdf4316e9c13cc1ebc6c98fb451  $archive" | sha256sum -c
     if [[ ! -d $src ]]; then tar xzf "$archive" -C "$work"; fi
     if [[ ! -x $br/target/bin/busybox ]]; then JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand; fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
