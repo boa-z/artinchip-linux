@@ -39,9 +39,20 @@ The script validates parallel and BT.656 endpoint descriptions and checks
 that 16-bit and CSI-2 variants fail the binding. The runtime test exercises
 both parallel and BT.656 modes. A temporary UNIX socket sends packed YUYV frames with a
 varying luma pair and per-row chroma. The guest checks all pixels in six
-NV16 and six NV12 frames, drains the queue, resumes with one buffer, and
-stops streaming before changing format. A third boot supplies 704-pixel
-lines to a 720-pixel receiver and requires `EIO` from `VIDIOC_DQBUF`.
+NV16 and six NV12 frames, drains the queue, resumes with one buffer, then
+restarts the same queue and checks a seventh frame with sequence zero.
+A third boot supplies 704-pixel lines to a 720-pixel receiver and requires
+`EIO` from `VIDIOC_DQBUF` both before and after a streaming restart. The
+input stays short throughout this boot.
+
+For each format the guest checks that `VIDIOC_EXPBUF` rejects plane 1 of
+the single-planar buffer, then exports plane 0 of the first dequeued frame
+with `O_CLOEXEC`. That frame stays out of the capture queue. The guest maps
+the DMA-BUF afresh at export, after `VIDIOC_REQBUFS` with count zero and
+after closing the video device. Each read uses `DMA_BUF_IOCTL_SYNC` with
+`START|READ` and `END|READ` and checks the original luma pair and every
+chroma row. The NV16 export survives the entire NV12 run. Only the exported
+file descriptors hold these frames between checks.
 
 A successful run prints `DVP schema checks passed`, `DVP PASS` and
 `DVP short frame rejected`. All guests boot standalone initramfs images.
