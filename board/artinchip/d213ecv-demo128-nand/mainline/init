@@ -73,6 +73,9 @@ if [ -d /sys/bus/platform/devices/10450000.mmc ]; then
         echo 'No microSD block device'
     fi
 fi
+if [ -e /dev/mtd8 ]; then
+    echo 'Optional read-only kernel FIT and ECC check: nand-check --fit'
+fi
 while :; do
     setsid sh -c 'exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1'
     if [ "$?" = 33 ] && [ "$ready" = yes ] && grep -q '^ubi0:rootfs /mnt ubifs ro,' /proc/mounts; then
