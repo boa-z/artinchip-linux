@@ -6,13 +6,18 @@ the integration boundaries. M1 imports pinned reference boot/kernel sources,
 but never invokes or requires the complete Luban build system.
 
 The current and only physical validation target is **D213ECV-DEMO-V4-0**.
+For Linux 6.18.67, use the [D21x build, QEMU and flash guide (English / 中文)](docs/d21x.md).
+`d213ecv-stage1.img` updates the kernel and root filesystem through an existing
+U-Boot with `artinchip-flash`. The D21x model passed normal and Falcon boots
+with persistent UBIFS. Physical Linux 6.18 boot remains unverified.
+
 M1 board build, firmware packaging, validation boundaries and operator instructions
 are documented in [the hardware bring-up guide](docs/m1-d213ecv.md).
 
 M0 provides a verified RISC-V 64-bit QEMU development baseline. M1 adds independent
 board rootfs/kernel profiles and recovery-preserving AiBurn packaging. Physical
 board Linux 5.10.44 with the independent rootfs has passed operator-reported
-hardware tests. Linux 6.18 currently stops after U-Boot handoff; use the
+hardware tests. The earlier 6.18.52 board trial went silent after U-Boot handoff. Use the
 [SD/RAM early-boot debug guide](docs/m2-early-boot-debug.md) for controlled
 address comparisons and optional UART stage markers. Multimedia,
 DRM/KMS and OTA remain outside the current bring-up work.
