@@ -50,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reference', type=Path, required=True, help='Existing Luban Git checkout (source import only)')
     parser.add_argument('--host', type=Path, required=True, help='Built board profile host directory')
+    parser.add_argument('--d21x-sbi', type=Path, help='Reuse the runtime-checked D21x OpenSBI binary')
     args = parser.parse_args()
     if os.geteuid() == 0:
         sys.exit('Build as an ordinary user')
@@ -61,7 +62,8 @@ def main():
     ub = WORK / 'uboot-src'
     sbi = WORK / 'opensbi-src'
     export(args.reference, 'source/uboot-2021.10', ub)
-    export(args.reference, 'source/opensbi', sbi)
+    if not args.d21x_sbi:
+        export(args.reference, 'source/opensbi', sbi)
     names = subprocess.check_output(['git', '-C', str(args.reference), 'ls-tree', '--name-only',
                                     PIN['commit'] + ':target/d211/common'], text=True).splitlines()
     for name in names:
@@ -90,15 +92,16 @@ def main():
         run(common + ['d211_demo128_nand_defconfig'], env)
     run(common + [f'-j{jobs}', 'all'], env)
     sbi_out = WORK / 'opensbi-build'
-    run(['make', '-C', sbi, 'O=' + str(sbi_out), 'CROSS_COMPILE=' + str(cross), 'PLATFORM=generic',
-         'CHIP=ARCH_ARTINCHIP', 'FW_TEXT_START=0x47FE0000',
-         'PLATFORM_RISCV_ISA=rv64imafdc_zicsr_zifencei', f'-j{jobs}'], env)
-    assets = WORK / 'components'
+    if not args.d21x_sbi:
+        run(['make', '-C', sbi, 'O=' + str(sbi_out), 'CROSS_COMPILE=' + str(cross), 'PLATFORM=generic',
+             'CHIP=ARCH_ARTINCHIP', 'FW_TEXT_START=0x47FE0000',
+             'PLATFORM_RISCV_ISA=rv64imafdc_zicsr_zifencei', f'-j{jobs}'], env)
+    assets = WORK / ('d21x-components' if args.d21x_sbi else 'components')
     assets.mkdir(exist_ok=True)
     for source, name in ((out / 'u-boot.dtb', 'u-boot.dtb'), (out / 'u-boot-nodtb.bin', 'u-boot-nodtb.bin'),
                          (out / 'spl/u-boot-spl-dtb.bin', 'u-boot-spl-dtb.bin'),
                          (out / 'u-boot.its', 'u-boot.its'),
-                         (sbi_out / 'platform/generic/firmware/fw_dynamic.bin', 'fw_dynamic.bin')):
+                         (args.d21x_sbi or sbi_out / 'platform/generic/firmware/fw_dynamic.bin', 'fw_dynamic.bin')):
         shutil.copyfile(source, assets / name)
     for source, name in (('target/d211/common/d211.pbp', 'd211.pbp'),
                          ('target/d211/demo128_nand/ddr_init.json', 'ddr_init.json'),
@@ -127,7 +130,7 @@ def main():
                 'boot_resource_license': 'PBP/DDR resources have no per-file license statement; local evaluation',
                 'sha256': {n: hashlib.sha256((assets / n).read_bytes()).hexdigest() for n in files}}
     (assets / 'components.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    print('Boot components built in .cache/vendor-boot/components; hardware boot not verified.')
+    print(f'Boot components built in {assets.relative_to(ROOT)}. Hardware boot not verified.')
 
 
 if __name__ == '__main__':
