@@ -11,7 +11,7 @@
   },
   "u-boot": {
     "repo": "boa-z/u-boot",
-    "revision": "64e7fa7d672c91e6a6a5de32fccf560b9c653276",
-    "sha256": "dc28905e51edd4214b5236a00d5824503c43157f0d6741ee28a2e32e002e5fc8"
+    "revision": "34608d672ed99b7a7683734b93615efe1fc6bdb1",
+    "sha256": "b03a4ac421d1f1fcaf3771a00617b5203eea8008eddf13a33204ba091a4d1a1a"
   }
 }
