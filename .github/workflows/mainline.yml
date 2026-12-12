@@ -13,6 +13,20 @@ concurrency:
   cancel-in-progress: true
 jobs:
   boot:
+    name: D213ECV ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: pio
+            dma: '0'
+            preload: '0'
+          - mode: rx-dma
+            dma: '1'
+            preload: '1'
+    env:
+      D21X_SPI_DMA: ${{ matrix.dma }}
+      D21X_PRELOAD_ONLY: ${{ matrix.preload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -22,18 +36,27 @@ jobs:
       - name: Prepare host tools
         run: |
           scripts/host-deps.sh --install
-          sudo apt-get install -y bison flex libssl-dev python3-venv device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev
+          sudo apt-get install -y bison flex libssl-dev python3-dev python3-venv swig device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev
+          python3 -m venv .cache/dtvenv
+          .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
           python3 -m venv .cache/firmware-venv
           .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
+      - name: Check native Buildroot targets and host tests
+        if: matrix.mode == 'pio'
+        run: |
+          scripts/build.sh check-targets
+          python3 -m unittest discover -s tests -v
       - name: Build Buildroot userspace and check the D21x Linux FIT
         run: |
-          python3 -m unittest discover -s tests -v
           scripts/build.sh build d213ecv-demo128-nand
           python3 scripts/firmware.py rootfs output/d213ecv-demo128-nand/images/rootfs.ubifs
           scripts/d21x-mainline.sh build
           scripts/d21x-mainline.sh pack
           scripts/d21x-mainline.sh verify
+      - name: Validate the Linux board DTB and packaged DTB
+        run: PATH="$PWD/.cache/dtvenv/bin:$PATH" scripts/d21x-mainline.sh schema
       - name: Boot the Image on QEMU virt
+        if: matrix.mode == 'pio'
         run: scripts/d21x-mainline.sh test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
@@ -43,17 +66,14 @@ jobs:
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
           ninja -j4 qemu-system-riscv64
-      - name: Read back the Linux FIT with U-Boot and verify the PIO boot
+      - name: Run D21x device qtests
+        if: matrix.mode == 'pio'
+        working-directory: .cache/emulator
+        run: |
+          ninja -j4 tests/qtest/artinchip-d21x-test
+          QTEST_QEMU_BINARY=./qemu-system-riscv64 tests/qtest/artinchip-d21x-test
+      - name: Verify U-Boot FIT loading, SD and read-only UBIFS
         run: |
           scripts/d21x-modern.sh
-          scripts/d21x-mainline.sh falcon-fit
-          scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
-      - name: Verify the default preloaded boot and Linux SPI RX DMA
-        env:
-          D21X_SPI_DMA: '1'
-          D21X_PRELOAD_ONLY: '1'
-        run: |
-          scripts/d21x-mainline.sh pack
-          scripts/d21x-mainline.sh verify
           scripts/d21x-mainline.sh falcon-fit
           scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
