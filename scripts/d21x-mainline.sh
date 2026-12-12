@@ -42,7 +42,7 @@ prepare() {
         echo "file /bin/ubiattach ubiattach 0755 0 0"
         echo 'file /lib/libc.so libc.so 0755 0 0'
         echo 'slink /lib/ld-musl-riscv64.so.1 libc.so 0777 0 0'
-        for app in sh uname mount cat ls dmesg grep sleep free df echo head tail setsid od dd sha256sum chroot switch_root; do
+        for app in sh uname mount umount cat ls dmesg grep sleep free df echo head tail setsid od dd sha256sum chroot switch_root; do
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"

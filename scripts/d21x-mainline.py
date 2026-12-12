@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 from boot_contract import check_dtb
-from brom import UPDATER, TARGETS, read_components, spl_table, usb_command
+from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_command
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
@@ -27,7 +27,7 @@ DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
 RELEASE = '7.4.0-rc6'
-UBOOT = 'b3fe1d5cf190f1bd8aa49b2096c57ac9de2e1700'
+UBOOT = '64e7fa7d672c91e6a6a5de32fccf560b9c653276'
 OPENSBI = 'cbf9f6734dd85a982c63e3cb5db7ffe09da839ca'
 ARGS = 'console=ttyS0,115200n8 earlycon rdinit=/init'
 
@@ -137,6 +137,35 @@ def import_inputs(image):
         (INPUTS / key).write_bytes(blobs[key])
 
 
+def nand_spl():
+    # The USB downloader has its own SPL. Reuse only its PBP and DDR parameters.
+    sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
+    import mk_image
+    usb = (INPUTS / 'image.updater.spl').read_bytes()
+    offset = struct.unpack_from('<I', usb, 80)[0]
+    require(offset == (check_aic(usb) + 511) // 512 * 512, 'Invalid PBP extension')
+    old = usb[offset:]
+    require(check_aic(old) == len(old), 'Bad USB SPL')
+    private, length = struct.unpack_from('<II', old, 64)
+    ddr = old[private:private + length]
+    binary = (FW / 'u-boot-spl.bin').read_bytes()
+    require(len(binary) <= 128 * 1024, 'NAND SPL exceeds 128 KiB build budget')
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'ddr.bin').write_bytes(ddr)
+        (Path(tmp) / 'spl.bin').write_bytes(binary)
+        cfg = dict(head_ver='0x00010001', datadir=tmp + '/', keydir=tmp + '/',
+                   loader={'file': 'spl.bin', 'load address': '0x42000000', 'entry point': '0x42000100'},
+                   resource={'private': 'ddr.bin'})
+        ext = mk_image.aic_boot_create_image_v2(cfg, tmp + '/', tmp + '/')
+    require(check_aic(ext) == len(ext) and ext[256:256 + len(binary)] == binary and
+            struct.unpack_from('<III', ext, 20) == (len(binary), 0x42000000, 0x42000100), 'Wrong NAND SPL')
+    private, length = struct.unpack_from('<II', ext, 64)
+    require(ext[private:private + length] == ddr, 'Wrong DDR data')
+    # Stay within the first 100 AICP data pages, including both headers.
+    require(offset + len(ext) <= 100 * 2048, 'SPL exceeds the primary AICP page table')
+    return usb[:offset] + ext
+
+
 def check_brom(image):
     records = verify_image(image, allow_system_update=True, full_falcon=True)
     blobs = read_components(image, records, 'artinchip-flash', falcon=True)
@@ -145,6 +174,7 @@ def check_brom(image):
             require(hashlib.sha256(blobs[key]).hexdigest() == digest, f'Wrong {key}')
     for key, path in [('kernel', FALCON_FIT), ('falcon', FALCON / 'spl.dtb'), ('env', FALCON / 'falcon.env')]:
         require(blobs['image.target.' + key] == path.read_bytes(), f'Wrong {key}')
+    require(blobs['image.target.spl'] == nand_spl(), 'Wrong SPL payload')
     check_env(FALCON / 'falcon.env')
     require(blobs['image.target.env'].count(b'\0boot_os=yes\0') == 1, 'Falcon disabled')
     return blobs
@@ -170,7 +200,8 @@ def full_image():
             cfg['image']['updater'][key] = dict(file=name, ram=f'0x{address:08x}',
                                                 attr=['required', 'run'] if key in ('ddr', 'spl') else ['required'])
         shutil.copyfile(INPUTS / 'image.target.rootfs', stage / 'rootfs_page_2k_block_128k.ubifs')
-        files = {'rootfs': 'rootfs*.ubifs'}
+        (stage / 'nand-spl.aic').write_bytes(nand_spl())
+        files = {'rootfs': 'rootfs*.ubifs', 'spl': 'nand-spl.aic'}
         for key, path in [('kernel', FALCON_FIT), ('env', env), ('falcon', FALCON / 'spl.dtb')]:
             shutil.copyfile(path, stage / path.name)
             files[key] = path.name
@@ -218,6 +249,51 @@ def check_board_handoff(cmd, tmp):
     print('D213ECV firmware handoff and damaged FIT rejection passed')
 
 
+def check_persistence(cmd, raw):
+    """Exercise only a private model NAND and compare every protected page and OOB."""
+    from d21x_console import console
+
+    def protected():
+        root = partitions()['ubiroot']
+        start = root['offset'] // 2048 * 2112
+        end = start + root['size'] // 2048 * 2112
+        with raw.open('rb') as stream:
+            digest = hashlib.sha256(stream.read(start))
+            stream.seek(end)
+            digest.update(stream.read())
+        return digest.digest()
+
+    before = protected()
+    for boot in range(2):
+        with console(cmd, reject=(b'Kernel panic', b'UBIFS error', b'UBI error', b'm3-ram#',
+                                  b'uncorrectable', b'UBIFS startup stopped')) as (expect, serial):
+            expect(b'U-Boot SPL 2026.10')
+            expect(b'Hit any key')
+            serial.write(b' ')
+            expect(b'=> ')
+            serial.write(b'bootm 41200000#conf-rw\r')
+            expect(b"Using 'conf-rw' configuration")
+            expect(b'Image')
+            expect(b'D213ECV writable UBIFS boot')
+            expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
+            expect(b'artinchip-linux login: ')
+            serial.write(b'root\r')
+            expect(b'# ')
+            serial.write(b'cat /proc/mounts\r')
+            expect(b'ubi0:rootfs / ubifs rw,')
+            expect(b'# ')
+            if not boot:
+                serial.write(b'echo d213ecv-spl-test > /root/spl-test && sync\r')
+                expect(b'&& sync\r')
+                expect(b'# ')
+            else:
+                serial.write(b'cat /root/spl-test\r')
+                expect(b'\nd213ecv-spl-test\r')
+                expect(b'# ')
+        require(protected() == before, 'Write outside ubiroot')
+    print('Writable root survived a second cold start, protected partitions unchanged')
+
+
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
@@ -251,7 +327,9 @@ def smoke(mode, qemu, rom=None):
             (d / 'root.ubifs').write_bytes(blobs['image.target.rootfs'])
             fit = d / 'kernel.itb'
             fit.write_bytes(blobs['image.target.kernel'])
-            cmd += ['-M', machine + ',boot-nand=on', '-bios', rom]
+            cmd += ['-M', machine + ',boot-nand=on']
+            if rom:
+                cmd += ['-bios', rom]
         else:
             raise ValueError(mode)
         if mode != 'virt':
@@ -307,12 +385,20 @@ def smoke(mode, qemu, rom=None):
                     '-device', 'w25n01gv,bus=qspi0,drive=nand']
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
+        if mode == 'falcon' and os.getenv('D21X_TEST_RW') == '1':
+            check_persistence(cmd, raw)
+            return
         with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
             if mode == 'falcon':
-                expect(b'U-Boot SPL 2021.10')
-                expect(b'Jumping to Linux via RISC-V OpenSBI')
+                expect(b'U-Boot SPL 2026.10')
+                expect(b'Trying to boot from SPI NAND')
+                expect(b'SPL: NAND ready')
+                expect(f'SPL: FIT magic d00dfeed, size {FALCON_FIT.stat().st_size}'.encode())
+                expect(b'SPL: verifying FIT')
+                for component in (b'opensbi', b'linux-fit', b'uboot', b'fdt-1'):
+                    expect(b'Image ' + component + b' ... sha256+ OK')
             if mode in ('modern', 'falcon'):
                 expect(b'U-Boot 2026.10-d213ecv')
                 expect(b'DRAM:  112 MiB (total 128 MiB)')
@@ -436,7 +522,7 @@ def smoke(mode, qemu, rom=None):
         print(mode, 'RAM shell passed')
 
 
-FW = ROOT / 'output/d21x-modern35-nand'
+FW = ROOT / 'output/d21x-modern-spl'
 FALCON = OUT.parent / f'd21x-{PROFILE}-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
@@ -444,7 +530,10 @@ SBI_DTB = FALCON / 'opensbi.dtb'
 
 def check_falcon():
     cfg = set((FW / 'uboot.config').read_text().splitlines())
-    require({'CONFIG_TARGET_D213ECV=y', 'CONFIG_RISCV_SMODE=y', 'CONFIG_OF_BOARD=y',
+    require({'CONFIG_SPL=y', 'CONFIG_SPL_RISCV_MMODE=y', 'CONFIG_SPL_TEXT_BASE=0x42000100',
+             'CONFIG_SPL_MTD_SPI_NAND_WINBOND_ONLY=y', '# CONFIG_SPL_SMP is not set',
+             'CONFIG_SPL_MTD_SPI_NAND=y', 'CONFIG_SPL_LOAD_FIT=y', 'CONFIG_SPL_OPENSBI=y',
+             'CONFIG_SPL_FIT_SIGNATURE=y', 'CONFIG_SPL_SHA256=y', 'CONFIG_TARGET_D213ECV=y', 'CONFIG_RISCV_SMODE=y', 'CONFIG_OF_BOARD=y',
              'CONFIG_ENV_IS_NOWHERE=y', 'CONFIG_DM_SERIAL=y', 'CONFIG_RISCV_TIMER=y',
              'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_TEXT_BASE=0x40200000',
              'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"', 'CONFIG_SYS_BOOTM_LEN=0x1000000',
@@ -471,11 +560,21 @@ def check_falcon():
     plic = '/soc/interrupt-controller@20000000'
     require(fdtget(SBI_DTB, plic, 'compatible') == 'thead,c900-plic' and
             fdtget(dtb, plic, 'compatible') == 'riscv,plic0', 'Unexpected PLIC delegation contract')
+    rw = FALCON / 'd213ecv-rw.dtb'
+    check_dtb(rw)
+    for name, part in partitions().items():
+        node = f'{spi}/flash@0/partitions/partition@{part["offset"]:x}'
+        for tree in (dtb, rw):
+            props = output('fdtget', '-p', tree, node).splitlines()
+            require(fdtget(tree, node, 'label') == name and
+                    ('read-only' in props) == (tree == dtb or name != 'ubiroot'), 'Wrong MTD access ' + name)
+    require(fdtget(inner, '/configurations/conf-rw', 'fdt') == 'fdt-rw' and
+            fdtget(inner, '/configurations/conf-rw', 'kernel') == 'kernel', 'Wrong writable boot selection')
     reports = []
     for fit, default, refs, blobs in [
         (inner, 'conf-2', {'kernel': 'kernel', 'fdt': 'fdt-1'},
-         [('kernel', FALCON / 'Image.gz', '40200000'), ('fdt-1', dtb, None)]),
-        (FALCON_FIT, 'conf-1', {'kernel': 'linux-fit', 'firmware': 'opensbi', 'loadables': 'uboot', 'fdt': 'fdt-1'},
+         [('kernel', FALCON / 'Image.gz', '40200000'), ('fdt-1', dtb, None), ('fdt-rw', rw, None)]),
+        (FALCON_FIT, 'conf-1', {'kernel': 'linux-fit', 'firmware': 'opensbi', 'loadables': 'linux-fit uboot', 'fdt': 'fdt-1'},
          [('opensbi', FW / 'fw_dynamic.bin', '40000000'), ('linux-fit', inner, '41200000'),
           ('uboot', FW / 'u-boot.bin', '40200000'), ('fdt-1', SBI_DTB, '44000000')])]:
         report = check_fit(fit, True)
@@ -500,7 +599,7 @@ def falcon(package):
     validate()
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
     FALCON.mkdir(exist_ok=True)
-    for name in ('fw_dynamic.bin', 'u-boot.bin', 'opensbi.config', 'uboot.config'):
+    for name in ('fw_dynamic.bin', 'u-boot-spl.bin', 'u-boot.bin', 'opensbi.config', 'uboot.config'):
         shutil.copyfile(FW / name, FALCON / name)
     linux_dtb = FALCON / DTB.name
     shutil.copyfile(DTB, linux_dtb)
@@ -522,6 +621,10 @@ def falcon(package):
     # Keep the Linux DTB unchanged to isolate this from Linux's edge IRQ quirk.
     subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
                     'compatible', 'thead,c900-plic'], check=True)
+    rw = FALCON / 'd213ecv-rw.dtb'
+    shutil.copyfile(linux_dtb, rw)
+    subprocess.run(['fdtput', '-d', rw, '/soc/spi@10400000/flash@0/partitions/partition@2000000',
+                    'read-only'], check=True)
     for name in ('linux', 'falcon'):
         shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
         subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)

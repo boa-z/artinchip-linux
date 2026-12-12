@@ -57,21 +57,3 @@ jobs:
           scripts/d21x-mainline.sh verify
           scripts/d21x-mainline.sh falcon-fit
           scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: mainline-linux-${{ github.sha }}
-          path: output/d21x-m35-sample-initramfs/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: d21x-firmware-${{ github.sha }}
-          path: |
-            output/d21x-m35-sample-falcon/falcon.itb
-            output/d21x-m35-sample-falcon/linux.itb
-            output/d21x-m35-sample-falcon/manifest.json
-            output/d21x-m35-sample-dma-falcon/falcon.itb
-            output/d21x-m35-sample-dma-falcon/linux.itb
-            output/d21x-m35-sample-dma-falcon/manifest.json
-            output/d21x-modern35-nand/*.config
-            output/d21x-modern35-nand/SHA256SUMS
-          if-no-files-found: error

@@ -14,7 +14,27 @@ if [ -d /sys/bus/platform/devices/18700000.pinctrl ]; then
     grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |dma |sdmc1 |gpio ' /sys/kernel/debug/clk/clk_summary
     cat /sys/kernel/debug/gpio /proc/interrupts
 fi
-if [ -e /dev/mtd10 ]; then
+boot_root() {
+    echo 'D213ECV writable UBIFS boot'
+    nand-check --writable-root || return 1
+    [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] || return 1
+    ubiattach /dev/ubi_ctrl -m 10 || return 1
+    [ "$(cat /sys/class/ubi/ubi0/ro_mode)" = 0 ] || return 1
+    mount -t ubifs -o ro ubi0:rootfs /mnt || return 1
+    [ -x /mnt/linuxrc ] && [ -x /mnt/sbin/init ] || return 1
+    chroot /mnt /bin/busybox uname -r || return 1
+    [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] || return 1
+    export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+    unset PS1
+    # Buildroot inittab mounts proc and sysfs and remounts / read-write.
+    umount /sys/kernel/debug && umount /sys && umount /proc &&
+        mount -o move /dev /mnt/dev && exec switch_root /mnt /linuxrc
+}
+
+if [ -e /dev/mtd10 ] && [ -d /sys/firmware/devicetree/base/soc/spi@10400000/flash@0/partitions/partition@2000000 ] &&
+   [ ! -e /sys/firmware/devicetree/base/soc/spi@10400000/flash@0/partitions/partition@2000000/read-only ]; then
+    boot_root || echo 'UBIFS startup stopped, returning to RAM diagnostics'
+elif [ -e /dev/mtd10 ]; then
     if [ -d /sys/firmware/devicetree/base/soc/spi@10400000 ] &&
        [ -e /sys/firmware/devicetree/base/soc/spi@10400000/dmas ]; then
         echo 'M3.4 SPI NAND read-only probe (RX DMA requested)'

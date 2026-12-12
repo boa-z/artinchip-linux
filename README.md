@@ -4,11 +4,12 @@
 
 The [modern Falcon boot](docs/m3-falcon.md#hardware-result-for-m31) reached `m3-ram#`
 on D213ECV-DEMO-V4-0 after enabling T-Head PLIC delegation in OpenSBI 1.9.
-The vendor SPL reads the FIT from SPI NAND. U-Boot 2026.10 launches upstream
+That hardware run used the vendor NAND SPL. U-Boot 2026.10 launches upstream
 Linux 7.4-rc6 with a RAM root.
 
 The [D213ECV BROM procedure](docs/m3-nandfit.md) uses one local image,
-`artifacts/d213ecv-full-brom.img`. It includes the vendor boot components,
+`artifacts/d213ecv-full-brom.img`. The new U-Boot 2026.10 NAND SPL is under
+hardware test. The image includes the vendor USB loader and DDR PBP,
 Falcon environment, modern firmware, Linux and UBIFS root. Default boot uses
 the SPL preload. Interrupt autoboot and run `nandfit` to read the Linux FIT
 again through U-Boot MTD. With the SPI sampling fix, one physical default

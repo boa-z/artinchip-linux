@@ -52,7 +52,7 @@
 			description = "Load Linux FIT first and enter U-Boot last";
 			firmware = "opensbi";
 			kernel = "linux-fit";
-			loadables = "uboot";
+			loadables = "linux-fit", "uboot";
 			fdt = "fdt-1";
 		};
 	};

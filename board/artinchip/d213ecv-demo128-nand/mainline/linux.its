@@ -23,9 +23,22 @@
 			compression = "none";
 			hash-1 { algo = "sha256"; };
 		};
+		fdt-rw {
+			description = "D213ECV writable UBIFS root";
+			data = /incbin/("d213ecv-rw.dtb");
+			type = "flat_dt";
+			arch = "riscv";
+			compression = "none";
+			hash-1 { algo = "sha256"; };
+		};
 	};
 	configurations {
 		default = "conf-2";
+		conf-rw {
+			description = "Start Buildroot on writable ubiroot";
+			kernel = "kernel";
+			fdt = "fdt-rw";
+		};
 		conf-2 {
 			description = "Boot mainline Linux with resident SBI";
 			kernel = "kernel";

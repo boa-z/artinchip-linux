@@ -54,7 +54,7 @@ def read_components(image, result, flash, *, falcon=False):
         require(ram == (UPDATER[key] if updater else 0xffffffff) and attr.rstrip(b'\0') == flags.encode(),
                 f'Wrong load address or attributes for {name}')
         payloads[name] = data[pos:pos + size]
-    for key in ('spl', 'uboot', 'logo'):
+    for key in (('uboot', 'logo') if falcon else ('spl', 'uboot', 'logo')):
         require(payloads['image.updater.' + key] == payloads['image.target.' + key], 'Updater mismatch')
     return payloads
 

@@ -8,7 +8,7 @@ jobs=${JOBS:-4}
 [[ $jobs =~ ^[1-8]$ ]]
 export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PATH"
 export CROSS_COMPILE=riscv64-linux- ARCH=riscv SOURCE_DATE_EPOCH=1767225600 LC_ALL=C TZ=UTC
-out=$PWD/output/d21x-modern35-nand
+out=$PWD/output/d21x-modern-spl
 mkdir -p "$out" .cache/d21x
 src=$(mktemp -d "$out/src.XXXXXXXX")
 trap 'rm -rf "$src"' EXIT
@@ -25,16 +25,17 @@ fetch() {
     tar -xzf "$archive" --strip-components=1 -C "$src/$repo"
 }
 fetch opensbi cbf9f6734dd85a982c63e3cb5db7ffe09da839ca dfd29ffac0a8f650ad6590eaac6190da48a62e7c5a9f7d30ba0ae2f16be8f0e4
-fetch u-boot b3fe1d5cf190f1bd8aa49b2096c57ac9de2e1700 2b7410c52c894ac96d6c5d2f04b52ed0c77874b464e6304f06a71b0bc8a7464d
+fetch u-boot 64e7fa7d672c91e6a6a5de32fccf560b9c653276 dc28905e51edd4214b5236a00d5824503c43157f0d6741ee28a2e32e002e5fc8
 # A source archive must not inherit git describe from the integration repository.
 make -C "$src/opensbi" -j"$jobs" PLATFORM=generic OPENSBI_VERSION_GIT= O="$src/sbi" all
 uboot_make() {
     make -C "$src/u-boot" -j"$jobs" O="$src/uboot" "$@"
 }
 uboot_make d213ecv_defconfig
-uboot_make all
+uboot_make spl/u-boot-spl.bin u-boot.bin
+cp "$src/uboot/spl/u-boot-spl.bin" "$out/"
 cp "$src/sbi/platform/generic/firmware/fw_dynamic.bin" "$out/"
 cp "$src/uboot/u-boot.bin" "$out/"
 cp "$src/uboot/.config" "$out/uboot.config"
 cp "$src/sbi/platform/generic/kconfig/.config" "$out/opensbi.config"
-(cd "$out" && sha256sum fw_dynamic.bin u-boot.bin *.config > SHA256SUMS)
+(cd "$out" && sha256sum fw_dynamic.bin u-boot.bin u-boot-spl.bin *.config > SHA256SUMS)

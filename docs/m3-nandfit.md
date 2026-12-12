@@ -2,7 +2,7 @@
 
 The optional `nandfit` command uses U-Boot Driver Model, SPI MEM and MTD
 on SPI0. The default boot uses the SPL preload at 0x41200000. The command
-reads the outer FIT from the 12 MiB kernel slot at 0x400000 into 0x42000000,
+reads the outer FIT from the 12 MiB kernel slot at 0x400000 into 0x42300000,
 skipping blocks marked bad by MTD within that slot. It copies the inline
 Linux FIT to 0x43000000 for eight-byte alignment, checks its structure and
 compares every byte with the preload. A match starts `bootm 43000000#conf-2`.
@@ -11,7 +11,7 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
-只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 PBP/SPL、
+只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 DDR PBP、现代 NAND SPL、
 厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
 Linux 7.4-rc6 和 initramfs 的 FIT，以及 V7 UBIFS 根文件系统。
 
@@ -27,6 +27,20 @@ artinchip-flash burn "$img" --partition "$parts" --plan --json
 # 核对分区后用扫描结果替换 PORT-PATH
 artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
 ```
+
+当前 NAND SPL 使用 U-Boot 2026.10。USB 下载端仍用原厂 2021.10 SPL。
+首次现代 SPL 整包实板停在 `PBP done`，第二版在 UART0 重新配置后打印 `U`，
+未见 `P`。当前版本保留 PBP 的 PLL-FRA0 配置，仅调整 SPI0 和 SDMC1 分频。
+串口使用 115200 8N1。重点记录 `U`（UART0 就绪）、`D`（分频完成）、
+`P`（PB0 至 PB5 复用完成）、`F`（进入设备树选择）和 SPL 版本行。
+`E`、`H` 在 UART0 重设之前输出，实板可能不可见。若再次停机，记录最后字符，
+用硬件启动选择重新进入 USB BROM。保留 PLL-FRA0 后，实板已打印 `UDPF`、`U-Boot SPL 2026.10-d213ecv`
+和 `Trying to boot from SPI NAND`。这行在 NAND 探测前打印。后续版本启用 C906
+指令缓存，按原厂设置配置 PB0 至 PB5 的驱动强度。依次查找 `probing SPI NAND`、
+`NAND ready`、`FIT magic d00dfeed`、每 MiB 的读取进度和 `verifying FIT`。
+新版从 NAND 读完 FIT 及启动 Linux 仍待实板确认。
+
+## 使用原厂 NAND SPL 的历史实板记录
 
 旧版 `m35-nand` 在实板自动启动时读到 `df5442`，仍能进入 RAM shell。
 手动 `nandfit` 读回 3168880 字节与预载一致，Linux 识别 `efaa21`，
@@ -66,9 +80,13 @@ ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8  /mnt/bin/busyb
 U-Boot reads the active PLL-FRA0 settings and SPI0 divider, controls both
 gates and releases the module reset. The 24 MHz reference is described in
 the firmware tree. SPI runs single-bit with a 20 MHz ceiling. The hardware
-path still depends on the vendor PBP for DDR and SPL for initial NAND boot
-and pin muxing. The comparison requires a valid preload and the current
-inline Falcon layout. It does not replace SPL or establish authenticity.
+path depends on the vendor DDR PBP. The NAND SPL runs in M-mode at
+0x42000100 and reads the outer FIT with SPI MEM and MTD. It verifies SHA256
+for OpenSBI, the inline Linux FIT, U-Boot and the firmware DTB. The hashes
+check integrity only. The model skips DDR training and cannot validate the
+physical clock transition. The default configuration keeps all MTD partitions
+read-only. The experimental conf-rw configuration allows writes to ubiroot
+and is reserved for testing on a disposable model NAND.
 The board command uses the OOB bad-block view. If the vendor mapping differs,
 stop at the prompt and preserve the serial log.
 

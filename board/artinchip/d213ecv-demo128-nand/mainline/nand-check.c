@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -14,7 +15,7 @@
 #define ROOT_FIRST 256
 #define ROOT_COUNT 512
 
-static int open_partition(const char *path, unsigned int blocks)
+static int open_partition(const char *path, unsigned int blocks, int writable)
 {
 	struct mtd_info_user info;
 	int fd = open(path, O_RDONLY);
@@ -23,9 +24,9 @@ static int open_partition(const char *path, unsigned int blocks)
 		perror(path);
 		exit(1);
 	}
-	if (info.flags & MTD_WRITEABLE || info.size != blocks * ERASE ||
+	if (!!(info.flags & MTD_WRITEABLE) != writable || info.size != blocks * ERASE ||
 	    info.erasesize != ERASE || info.writesize != 2048 || info.oobsize != 64) {
-		fprintf(stderr, "%s: unexpected geometry or writable MTD\n", path);
+		fprintf(stderr, "%s: unexpected geometry or write permissions\n", path);
 		exit(1);
 	}
 	return fd;
@@ -42,14 +43,15 @@ static int bad(int fd, int64_t offset)
 	return result;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	uint8_t record[8192], sum = 0, spare[64];
 	struct mtd_oob_buf oob = { .length = sizeof(spare), .ptr = spare };
-	int table = open_partition("/dev/mtd3", 2);
-	int root = open_partition("/dev/mtd10", ROOT_COUNT);
+	int writable = argc == 2 && !strcmp(argv[1], "--writable-root");
+	int table = open_partition("/dev/mtd3", 2, 0);
+	int root = open_partition("/dev/mtd10", ROOT_COUNT, writable);
 	int off = bad(table, 0) ? ERASE : 0;
-	int errors = 0, unknown = 0, marked = 0;
+	int errors = 0, unknown = 0, marked = 0, has_ubi = 0;
 
 	if (bad(table, off) || pread(table, record, sizeof(record), off) != sizeof(record)) {
 		fprintf(stderr, "Cannot read vendor BBT\n");
@@ -72,6 +74,13 @@ int main(void)
 		int state = record[6 + ROOT_FIRST + i];
 		int marker = bad(root, i * ERASE);
 
+		if (writable && !marker && !has_ubi) {
+			uint8_t magic[4];
+
+			if (pread(root, magic, sizeof(magic), (off_t)i * ERASE) != sizeof(magic))
+				return 1;
+			has_ubi = !memcmp(magic, "UBI#", sizeof(magic));
+		}
 		marked += !!marker;
 		if (!state) {
 			unknown++;
@@ -86,5 +95,9 @@ int main(void)
 	close(root);
 	printf("BBT checksum OK, ubiroot blocks=%d bad=%d unknown=%d conflicts=%d\n",
 	       ROOT_COUNT, marked, unknown, errors);
+	if (writable && (!has_ubi || unknown || marked)) {
+		fprintf(stderr, "Writable attach requires existing UBI and a clean block map\n");
+		return 1;
+	}
 	return errors != 0;
 }
