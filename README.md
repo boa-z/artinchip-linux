@@ -1,21 +1,16 @@
 # artinchip-linux
 
-[Mainline D213ECV boot](docs/m3-mainline.md) reached a BusyBox RAM shell on physical hardware with upstream Linux 7.4-rc6.
+The D213ECV-DEMO-V4-0 booted from SPI NAND through U-Boot SPL 2026.10,
+OpenSBI 1.9 and U-Boot 2026.10 into [Linux 7.4-rc6](docs/m3-mainline.md).
+The SPL read the 4,588,979-byte FIT and verified the firmware and Linux
+payloads. Linux mounted the Winbond NAND root volume read-only at `/mnt`.
+After `exit 33`, the BusyBox shell ran with `ubi0:rootfs` at `/` and the
+BusyBox SHA256 digest matched the one recorded before `switch_root`.
 
-The [modern Falcon boot](docs/m3-falcon.md#hardware-result-for-m31) reached `m3-ram#`
-on D213ECV-DEMO-V4-0 after enabling T-Head PLIC delegation in OpenSBI 1.9.
-That hardware run used the vendor NAND SPL. U-Boot 2026.10 launches upstream
-Linux 7.4-rc6 with a RAM root.
-
-The [D213ECV BROM procedure](docs/m3-nandfit.md) uses one local image,
-`artifacts/d213ecv-full-brom.img`. The new U-Boot 2026.10 NAND SPL is under
-hardware test. The image includes the vendor USB loader and DDR PBP,
-Falcon environment, modern firmware, Linux and UBIFS root. Default boot uses
-the SPL preload. Interrupt autoboot and run `nandfit` to read the Linux FIT
-again through U-Boot MTD. With the SPI sampling fix, one physical default
-boot identified the Winbond NAND and mounted `ubi0:rootfs` read-only at `/mnt`.
-After `exit 33`, the board ran the BusyBox shell with that volume mounted at `/`.
-The BusyBox SHA256 digest matched before and after `switch_root`.
+The [BROM procedure and hardware results](docs/m3-nandfit.md) cover one local
+image, `artifacts/d213ecv-full-brom.img`. It retains the vendor DDR PBP and
+USB downloader. Default boot uses the SPL preload. The optional `nandfit`
+command reads the Linux FIT again through U-Boot MTD for comparison.
 
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are

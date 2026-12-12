@@ -38,7 +38,35 @@ artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
 和 `Trying to boot from SPI NAND`。这行在 NAND 探测前打印。后续版本启用 C906
 指令缓存，按原厂设置配置 PB0 至 PB5 的驱动强度。依次查找 `probing SPI NAND`、
 `NAND ready`、`FIT magic d00dfeed`、每 MiB 的读取进度和 `verifying FIT`。
-新版从 NAND 读完 FIT 及启动 Linux 仍待实板确认。
+
+## 现代 NAND SPL 实板验收
+
+2026-12-12 的一次实板记录中，`UDPF` 后 SPL 读出 `d00dfeed`，长度 4588979 字节，
+与本地 `falcon.itb` 一致。OpenSBI、Linux FIT、固件设备树和 U-Boot 的 SHA256
+校验均通过。U-Boot 从 `0x41200000` 自动启动 `conf-2`，内核与设备树摘要匹配。
+Linux 7.4.0-rc6 报告 SBI 3.0、实现版本 `0x10009`。SPI0 模块时钟为 100 MHz，
+PLL-FRA0 为 600 MHz。Linux 识别 `efaa21` 和 12 个分区，`ubiroot` 的 512 块均正常，
+BBT 无未知项或冲突，ECC 纠错和失败计数均为零。坏块预留仍为 10 块，目标 20 块。
+
+默认进入 `m3-ram#`。手动 `exit 33` 后，`/proc/mounts` 确认 `ubi0:rootfs / ubifs ro`，
+`df -h` 显示总计 51.9 MiB、可用 49.0 MiB。切换前后的 BusyBox 摘要相同。
+本次未检测到 microSD。尚未验证连续三次冷启动、该整包在空板全量刷写、可写根启动或持久化。
+
+The local build manifest recorded a modified tree based on `b8fc509`.
+The integration changes were subsequently committed as `4aac51b`. The full
+image digest identifies the local package. The serial log verifies the kernel
+and DTB hashes and the outer FIT length independently.
+
+```text
+64e7fa7d672c91e6a6a5de32fccf560b9c653276  U-Boot and SPL
+cbf9f6734dd85a982c63e3cb5db7ffe09da839ca  OpenSBI
+40426777c8e34ae4dec8b39055ba8995069fd61e  Linux
+558d387f712f728404c567fa2fc9cc86f21d0b8fa7d04cc797e1a36ddddc8f36  d213ecv-full-brom.img
+29f6da087180da3e6392fef7c119c449593895b160477eadaad1d6ed7eda9f7a  falcon.itb
+9252cba37cc06814e00bf3be15721ebb3fe79079324fcc6b8967f769b114b4cb  Image.gz
+1fee26e1d048894434f34ccc77c7980f4b8f7d87577f309a8fd8a9ad3baf2460  d213ecv.dtb
+ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8  /bin/busybox
+```
 
 ## 使用原厂 NAND SPL 的历史实板记录
 
