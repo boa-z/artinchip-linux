@@ -66,7 +66,7 @@ SDK `ge_normal.c` 的 `ge_config_scaler()` 在旋转前使用 RGB 通道 0，输
 
 ## 最新 P1 集成回归
 
-Linux `6fa092203` 使用 QEMU `e1d8e4fd1` 加 C906 ID 补丁。该模型启用 JPEG、slirp 和 I²S TX。设备 qtest 共 78 项通过。`kms-check` 在同一 DRM 设备上打开两个独立文件描述符，经 PRIME 导出并重新导入两个 buffer，分别绘制半屏并比对映射。第二次翻页后关闭并重设 CRTC，读回模式。主机验证四次完整截图，另检查 `KMS PRIME shared mappings OK` 和 `KMS repeated modeset OK`。尚未验证跨设备 DMA-BUF 导入。
+Linux `6fa092203` 使用 QEMU `e1d8e4fd1` 加 C906 ID 补丁。该模型启用 JPEG、slirp 和 I²S TX。设备 qtest 共 78 项通过。`kms-check` 在同一 DRM 设备上打开两个独立文件描述符，经 PRIME 导出并重新导入两个 buffer，分别绘制半屏并比对映射。第二次翻页后关闭并重设 CRTC，读回模式。主机验证四次完整截图，另检查 `KMS PRIME shared mappings OK` 和 `KMS repeated modeset OK`。该次测试限于同一设备。[P2](d213-p2.md) 另有 GE 与 DRM 跨设备 DMA-BUF 回归及 Atomic 提交测试。
 
 [官方开发板说明](https://aicdoc.artinchip.com/topics/product/d213ecV4.html)给出 7 英寸 1024×600 LVDS。[硬件手册](https://www.artinchip.com/upload/files/article/20240219/17083323197441543.pdf)和[原理图第 4 页](https://aicdoc.artinchip.com/out/downloads/D213EC-DEMO-V4-0.pdf)显示 J18 的 LVDS1 差分信号，PA3 经 Q5、Q1 控制 3.3 V VCC_LCD，PC7 经 R20 接背光 EN。测试树采用 `regulator-fixed` 及 `gpio-backlight`。Luban Demo128 的垂直前肩、同步、后肩为 12/3/20，Luban-Lite `panel_simple.c` 为 20/2/12。两者均为 52 MHz。模型暂取前者。`admatec,9904379` 对应 10.1 英寸，禁止将其或示例物理尺寸复制到实板树。取得实际 FPC 料号和规格书后，优先检查已有 `panel-simple` 匹配，再决定是否补充 `panel-lvds` 型号及绑定。
 
