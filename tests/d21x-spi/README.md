@@ -2,7 +2,7 @@
 
 Run this test on the host against the D213 QEMU machine. It builds an
 instrumented Linux Image, boots it directly with OpenSBI and an emulated
-W25N01GV, and checks nineteen transfers before userspace starts. No BROM or
+W25N01GV, and checks twenty-one transfers before userspace starts. No BROM or
 upgrade image is built. The test does not exercise SPL, U-Boot or physical DMA
 cache maintenance.
 
@@ -16,8 +16,8 @@ and synthetic page are for QEMU only.
 
 ## Inputs
 
-- Linux with the D213 RX DMA support and FIFO count fix (`a4c022bdf` on
-  `d21x/spi-review` or the corresponding changes on `d21x/p1`). Use an existing
+- Linux with the D213 RX DMA support and FIFO error IRQ handling
+  (tested with `3194ba381`). Use an existing
   RISC-V build configured with the board initramfs and built-in `SPI_SUN6I`,
   `DMA_SUN6I` and `MTD_SPI_NAND`.
 - The SPI DMA test DTB produced by `D21X_SPI_DMA=1 scripts/d21x-mainline.sh pack`
@@ -49,7 +49,8 @@ missing case or timeout count mismatch.
 The runner fills page `0x800` with a deterministic pattern, leaving the OOB
 erased. Linux issues page read `0x13`, then cache read `0x03` with manual CS
 held across command and data. Each passing read must match the pattern and
-leave the surrounding bytes intact. Counts refer to starts of data exchanges.
+leave the surrounding bytes intact. Counts refer to armed data transfers, including the underrun case where
+no exchange starts.
 
 | Case | Expected result |
 |---|---|
@@ -59,6 +60,7 @@ leave the surrounding bytes intact. Counts refer to starts of data exchanges.
 | Inject `-ENOMEM` during DMA preparation | Mapped SG before failure, unmapped at retry, 32 PIO exchanges, then normal DMA |
 | Suppress DMA completion notification | One DMA start, `-ETIMEDOUT`, no PIO retry, next DMA read succeeds |
 | Disable FIFO RX DRQ | Stalled exchange returns `-ETIMEDOUT`, no PIO retry, next DMA read succeeds |
+| Read empty RX FIFO after DMA submission, without setting XCH | Exactly one RX underrun IRQ (`0x200`), `-EIO`, no PIO retry, next 2048-byte DMA read succeeds |
 | Report one fewer byte in the PIO FIFO | `-EIO`, untouched destination, then successful PIO and DMA reads |
 
 The three cross-page reads use a `vmalloc` buffer and the real SPI core SG

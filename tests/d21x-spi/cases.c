@@ -32,6 +32,8 @@ static const struct d213_test_case d213_cases[] __initconst = {
 	{ "resume",     2048, 0, 1, 0 },
 	{ "no-drq",     2048, 0, 1, 0, D213_MASK_DRQ, -ETIMEDOUT },
 	{ "resume",     2048, 0, 1, 0 },
+	{ "underrun",   2048, 0, 1, 0, D213_RX_UNDERRUN, -EIO },
+	{ "irq-resume", 2048, 0, 1, 0 },
 	{ "short-pio",    64, 0, 0, 1, D213_SHORT_FIFO, -EIO },
 	{ "resume-pio",   64, 0, 0, 1 },
 	{ "resume-dma",   96, 0, 1, 0 },

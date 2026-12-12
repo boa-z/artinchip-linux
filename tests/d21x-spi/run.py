@@ -56,7 +56,8 @@ def boot(args, image, raw):
             log = qemu.communicate()[0]
     text = log.decode(errors='replace')
     print(text)
-    if ('D213 SPI TEST PASS' not in text or text.count('SPI_TEST ') != 19 or
+    if ('D213 SPI TEST PASS' not in text or text.count('SPI_TEST ') != 21 or
+            text.count('D213 FIFO IRQ status=') != 1 or 'D213 FIFO IRQ status=0x200' not in text or
             text.count('timeout transferring') != 2 or text.count('RX DMA timeout') != 1 or
             'WARNING:' in text or 'Kernel panic' in text or 'Oops' in text):
         raise SystemExit('D213 SPI regression failed')
