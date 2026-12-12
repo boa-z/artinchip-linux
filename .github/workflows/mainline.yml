@@ -1,7 +1,7 @@
 name: Mainline RISC-V and D213ECV
 on:
   push:
-    branches: [main, d21x/p1]
+    branches: [main, d21x/p1, d21x/p2]
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   pull_request:
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']

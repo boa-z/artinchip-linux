@@ -14,8 +14,8 @@ def check_display(directory, serial, expect):
         sock.connect(str(directory / 'display.sock'))
         require('QMP' in json.loads(stream.readline()), 'Missing QMP greeting')
 
-        def execute(name, **args):
-            sock.sendall(json.dumps(dict(execute=name, arguments=args)).encode() + b'\n')
+        def execute(command, **args):
+            sock.sendall(json.dumps(dict(execute=command, arguments=args)).encode() + b'\n')
             while True:
                 reply = json.loads(stream.readline())
                 if 'event' not in reply:
@@ -23,6 +23,9 @@ def check_display(directory, serial, expect):
                     return
 
         execute('qmp_capabilities')
+        # The boot-time PLIC write is already logged. Avoid tracing every
+        # audio FIFO write during playback. DMA task tracing is independent.
+        execute('trace-event-set-state', name='memory_region_ops_write', enable=False)
         for channel, code in ((6, 0), (7, 1335), (6, 4095), (7, 2048)):
             execute('qom-set', path='/machine/soc/gpai', property=f'channel{channel}-sample-code', value=code)
             serial.write(f'cat /sys/bus/iio/devices/iio:device0/in_voltage{channel}_raw\r'.encode())
