@@ -5,12 +5,14 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
 jobs=${JOBS:-6}
 [[ $jobs =~ ^[1-8]$ ]]
-rev=716c1ccf2f08af472a8afbacacb3c1c51a5bda43
+rev=1440c0d0f20e829e8c9cfdd717f2595fcfcc5b2d
 archive=.cache/dl/linux/$rev.tar.gz
-work=$PWD/output/m33
+work=$PWD/output/m34
 src=$work/linux-$rev
 build=$work/build
-out=$PWD/artifacts/d21x-m33-initramfs
+profile=m34
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m34-dma; fi
+out=$PWD/artifacts/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
 export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=riscv64-linux- LC_ALL=C TZ=UTC
@@ -22,7 +24,7 @@ prepare() {
         curl --retry 5 -fsSL "https://codeload.github.com/boa-z/linux/tar.gz/$rev" -o "$archive.part"
         mv "$archive.part" "$archive"
     fi
-    echo "c61b620b7f218971393054cf40081716821503ef53d6ef6b8a6b4f559dd55af0  $archive" | sha256sum -c
+    echo "d1855de23eadde2b63120e52f0ef3d3b568069edeefbc3cb3e116ff8f0b14212  $archive" | sha256sum -c
     if [[ ! -d $src ]]; then tar xzf "$archive" -C "$work"; fi
     if [[ ! -x $br/target/bin/busybox ]]; then JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand; fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
@@ -47,7 +49,7 @@ prepare() {
     make -C "$src" O="$build" KCONFIG_ALLCONFIG="$board/kernel.config" alldefconfig
 }
 case ${1:-build} in
-    pack) python3 scripts/d21x-mainline.py pack "$rev" ;;
+    pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     brom) .cache/firmware-venv/bin/python scripts/d21x-mainline.py brom ;;
     chain-fit) python3 scripts/d21x-mainline.py chain-fit ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
@@ -70,9 +72,9 @@ if [[ ${1:-} == chain ]]; then
         d213ecv-m3-uboot-brom.img manifest.json u-boot.bin uboot.config > SHA256SUMS)
 fi
 if [[ ${1:-} == falcon ]]; then
-    dest=artifacts/d21x-m33-falcon
-    cp docs/m3-spinand.md "$dest/README.md"
-    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m33-{modern,restore,kernel}-brom.{img,json} \
+    dest=artifacts/d21x-$profile-falcon
+    cp docs/m3-mmc-dma.md "$dest/README.md"
+    (cd "$dest" && sha256sum Image.gz README.md d213ecv-$profile-{modern,restore,kernel}-brom.{img,json} \
         d213ecv.dtb spl.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
         manifest.json opensbi.config uboot.config > SHA256SUMS)
 fi

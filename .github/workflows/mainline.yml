@@ -48,18 +48,29 @@ jobs:
           scripts/d21x-modern.sh
           scripts/d21x-mainline.sh falcon-fit
           scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
+      - name: Verify SD reads and SPI RX DMA using the same Linux Image
+        env:
+          D21X_SPI_DMA: '1'
+        run: |
+          scripts/d21x-mainline.sh pack
+          scripts/d21x-mainline.sh verify
+          scripts/d21x-mainline.sh falcon-fit
+          scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mainline-linux-${{ github.sha }}
-          path: artifacts/d21x-m33-initramfs/
+          path: artifacts/d21x-m34-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-m33-falcon/falcon.itb
-            artifacts/d21x-m33-falcon/linux.itb
-            artifacts/d21x-m33-falcon/manifest.json
+            artifacts/d21x-m34-falcon/falcon.itb
+            artifacts/d21x-m34-falcon/linux.itb
+            artifacts/d21x-m34-falcon/manifest.json
+            artifacts/d21x-m34-dma-falcon/falcon.itb
+            artifacts/d21x-m34-dma-falcon/linux.itb
+            artifacts/d21x-m34-dma-falcon/manifest.json
             output/d21x-modern/*.config
             output/d21x-modern/SHA256SUMS
           if-no-files-found: error

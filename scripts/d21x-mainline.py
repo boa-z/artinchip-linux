@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Build and verify the mainline FIT and kernel-only BROM package."""
 import gzip
+import os
+import hashlib
 import json
 import shutil
 import struct
@@ -15,8 +17,10 @@ from brom import UPDATER
 from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
-OUT = ROOT / 'artifacts/d21x-m33-initramfs'
-BUILD = ROOT / 'output/m33/build'
+DMA = os.environ.get('D21X_SPI_DMA') == '1'
+PROFILE = 'm34-dma' if DMA else 'm34'
+OUT = ROOT / f'artifacts/d21x-{PROFILE}-initramfs'
+BUILD = ROOT / 'output/m34/build'
 FIT = OUT / 'mainline.itb'
 IMG = OUT / 'd213ecv-m3-brom.img'
 DTB = OUT / 'd213ecv.dtb'
@@ -41,7 +45,18 @@ def validate():
     require(gzip.decompress((OUT / "Image.gz").read_bytes()) == IMAGE.read_bytes(), "Wrong compressed Image")
     header = parse_image(IMAGE.read_bytes())
     dt = check_dtb(DTB)
-    base = '/soc/spi@10400000/flash@0/partitions'
+    spi = '/soc/spi@10400000'
+    dma = '/soc/dma-controller@10000000'
+    sd = '/soc/mmc@10450000'
+    require(fdtget(DTB, sd, 'status') == 'okay' and fdtget(DTB, sd, 'bus-width', 'u') == '4'
+            and fdtget(DTB, sd, 'max-frequency', 'u') == '12500000', 'Unexpected SDMC1 configuration')
+    require(fdtget(DTB, dma, 'status') == ('okay' if DMA else 'disabled') and
+            ('dmas' in output('fdtget', '-p', DTB, spi).splitlines()) == DMA, 'Wrong DMA profile')
+    if DMA:
+        phandle = fdtget(DTB, dma, 'phandle', 'u')
+        require(fdtget(DTB, spi, 'dmas', 'u') == f'{phandle} 10 {phandle} 10' and
+                fdtget(DTB, spi, 'dma-names') == 'rx tx', 'Wrong SPI0 DMA routing')
+    base = spi + '/flash@0/partitions'
     for name, part in partitions().items():
         node = f'{base}/partition@{part["offset"]:x}'
         require(fdtget(DTB, node, 'label') == name and
@@ -54,10 +69,11 @@ def validate():
     for key in ('CMODEL_MEDANY', 'MMU', 'RISCV_SBI', 'RISCV_ALTERNATIVE_EARLY', 'ERRATA_THEAD_MAE',
                 'ERRATA_THEAD_CMO', 'ERRATA_THEAD_GHOSTWRITE', 'SERIAL_8250_CONSOLE', 'SERIAL_OF_PLATFORM',
                 'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT',
-                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'SPI_SUN6I', 'MTD_SPI_NAND', 'MTD_UBI', 'UBIFS_FS', 'DEBUG_FS'):
+                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'SPI_SUN6I', 'DMA_SUN6I',
+                'RISCV_DMA_NONCOHERENT', 'MMC_D21X', 'MMC_BLOCK', 'MTD_SPI_NAND', 'MTD_UBI', 'UBIFS_FS', 'DEBUG_FS'):
         require('CONFIG_' + key + '=y' in lines, 'Missing ' + key)
     require(f'CONFIG_CMDLINE="{ARGS}"' in lines and dt['bootargs_in_file'] == ARGS and
-            not any(line.startswith(('CONFIG_MMC=', 'CONFIG_MTD_PARTITIONED_MASTER=')) for line in lines), 'Unexpected root configuration')
+            not any(line.startswith(('CONFIG_MTD_PARTITIONED_MASTER=')) for line in lines), 'Unexpected root configuration')
     return report, {'header': header, 'layout': layout, 'dt': dt}
 
 
@@ -71,7 +87,7 @@ def pack(rev):
         f'partition@{part["offset"]:x} {{ label = "{name}"; '
         f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
         for name, part in partitions().items()))
-    dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', '-x', 'assembler-with-cpp',
+    dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []), '-x', 'assembler-with-cpp',
                                    '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
                                    BOARD / 'mainline/d213ecv.dts'])
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
@@ -89,7 +105,7 @@ def pack(rev):
     (OUT / 'elf.txt').write_text(elf + '\n')
     (OUT / 'memory.json').write_text(json.dumps(memory, indent=2) + '\n')
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
-                    linux=rev, release=RELEASE, buildroot=json.loads((ROOT / 'sources.lock.json').read_text())['buildroot'],
+                    profile=PROFILE, linux=rev, release=RELEASE, buildroot=json.loads((ROOT / 'sources.lock.json').read_text())['buildroot'],
                     compiler=output('riscv64-linux-gcc', '-dumpfullversion'), busybox=sha256(BUILD / 'busybox'),
                     libc=sha256(BUILD / 'libc.so'), fit=fit, fit_sha256=sha256(FIT), physical_boot='unverified')
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -217,12 +233,26 @@ def smoke(mode, qemu, rom=None):
                 bbt = struct.pack('<HHBB', 0xaa55, 1024, 0, 0) + bytes([1]) * 1024
                 install(stream, 'bbt', bbt.ljust(8190, b'\0') + struct.pack('<H', 0x55aa))
                 install(stream, 'ubiroot', (d / 'root.ubi').read_bytes())
+            if DMA:
+                if mode != 'modern':
+                    trace = d / 'dma.log'
+                    cmd += ['-D', trace]
+                cmd += ['-trace', 'enable=artinchip_dma_task*']
+            with_card = os.environ.get('D21X_NO_SD') != '1'
+            if with_card:
+                card = d / 'card.raw'
+                with card.open('wb') as stream:
+                    stream.write(bytes(range(256)) * 16)
+                    stream.truncate(64 * 1024 * 1024)
+                card_before = sha256(card)
+                cmd += ['-drive', f'if=none,id=card,format=raw,file={card}',
+                        '-device', 'sd-card,bus=sdmc1,drive=card']
             before = sha256(raw)
             cmd += ['-drive', f'if=none,id=nand,format=raw,file={raw}',
                     '-device', 'w25n01gv,bus=qspi0,drive=nand']
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
-        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING: CPU:')) as (expect, serial):
+        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
                 expect(b'U-Boot 2026.10')
@@ -262,7 +292,7 @@ def smoke(mode, qemu, rom=None):
                 for token in (b'sv39', b'0x5b7', b'marchid', b'0x0', b'mimpid', b'0x0'):
                     expect(token)
             if mode in ('modern', 'falcon'):
-                expect(b'D21x M3.3 clocks and GPIO')
+                expect(b'D21x M3.4 clocks and GPIO')
                 if mode == 'falcon':
                     expect(b'uart0 ')
                     expect(b'48000000 ')
@@ -271,6 +301,7 @@ def smoke(mode, qemu, rom=None):
                 expect(b'IRQ ACTIVE LOW')
                 expect(b'd21x-gpio')
             if mode != 'virt':
+                expect(b'RX DMA requested' if DMA else b'(PIO)')
                 expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
                 expect(b'MTD device 10 is write-protected, attach in read-only mode')
                 expect(b'ubi0:rootfs /mnt ubifs ro,')
@@ -279,6 +310,12 @@ def smoke(mode, qemu, rom=None):
                 expect(b'ecc_strength=1')
                 expect(b'ecc_step_size=512')
                 expect(b'ecc_failures=0')
+                expect(b'M3.4 SDMC1 read-only diagnostics')
+                if with_card:
+                    expect(b'mmcblk0 ro=1 sectors=131072')
+                    expect(hashlib.sha256(bytes(range(256)) * 16).hexdigest().encode())
+                else:
+                    expect(b'No microSD block device')
             expect(b'm3-ram# ')
             if mode in ('modern', 'falcon'):
                 # QEMU numbers each bank in strides of 32. Linux uses compact offsets.
@@ -302,6 +339,17 @@ def smoke(mode, qemu, rom=None):
                 serial.write(b'cat /proc/mounts\r')
                 expect(b'ubi0:rootfs / ubifs ro,')
         if mode != 'virt':
+            if DMA:
+                pages = 0
+                with trace.open() as log:
+                    for line in log:
+                        require('artinchip_dma_task_error' not in line, 'DMA descriptor error')
+                        if 'artinchip_dma_task_done channel 0 ' in line and 'length 2048 mode 0x4' in line:
+                            pages += 1
+                require(pages >= 512, 'Too few SPI0 RX DMA completions')
+                print('RX DMA 2048-byte descriptors completed:', pages)
+            if with_card:
+                require(sha256(card) == card_before, 'SD card contents changed')
             require(sha256(raw) == before, 'NAND changed during read-only boot')
             print('Read-only NAND root passed, raw NAND including OOB unchanged')
         if mode == 'modern':
@@ -376,12 +424,12 @@ def chain():
         brom(CHAIN_IMG, CHAIN_FIT)
 
 
-FALCON = OUT.parent / 'd21x-m33-falcon'
+FALCON = OUT.parent / f'd21x-{PROFILE}-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
-KERNEL_IMG = FALCON / 'd213ecv-m33-kernel-brom.img'
-MODERN_IMG = FALCON / 'd213ecv-m33-modern-brom.img'
-RESTORE_IMG = FALCON / 'd213ecv-m33-restore-brom.img'
+KERNEL_IMG = FALCON / f'd213ecv-{PROFILE}-kernel-brom.img'
+MODERN_IMG = FALCON / f'd213ecv-{PROFILE}-modern-brom.img'
+RESTORE_IMG = FALCON / f'd213ecv-{PROFILE}-restore-brom.img'
 
 
 def falcon_files(restore):
@@ -449,6 +497,7 @@ def falcon(package):
         shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
         subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
+                    profile=PROFILE, linux_commit=json.loads((OUT / 'manifest.json').read_text())['linux'],
                     linux=sha256(IMAGE), fits=check_falcon(), physical_boot='unverified')
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if not package:

@@ -10,12 +10,17 @@ cat /proc/cmdline /proc/mounts /proc/cpuinfo
 export PS1='m3-ram# '
 mount -t debugfs debugfs /sys/kernel/debug
 if [ -d /sys/bus/platform/devices/18700000.pinctrl ]; then
-    echo 'D21x M3.3 clocks and GPIO'
-    grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |gpio ' /sys/kernel/debug/clk/clk_summary
+    echo 'D21x M3.4 clocks and GPIO'
+    grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |dma |sdmc1 |gpio ' /sys/kernel/debug/clk/clk_summary
     cat /sys/kernel/debug/gpio /proc/interrupts
 fi
 if [ -e /dev/mtd10 ]; then
-    echo 'M3.3 SPI NAND read-only probe'
+    if [ -d /sys/firmware/devicetree/base/soc/spi@10400000 ] &&
+       [ -e /sys/firmware/devicetree/base/soc/spi@10400000/dmas ]; then
+        echo 'M3.4 SPI NAND read-only probe (RX DMA requested)'
+    else
+        echo 'M3.4 SPI NAND read-only probe (PIO)'
+    fi
     cat /proc/mtd
     cat /sys/class/mtd/mtd10/flags
     if nand-check && ubiattach /dev/ubi_ctrl -m 10; then
@@ -34,6 +39,18 @@ if [ -e /dev/mtd10 ]; then
                 echo "$stat=$(cat /sys/class/mtd/mtd10/$stat)"
             done
         fi
+    fi
+fi
+if [ -d /sys/bus/platform/devices/10450000.mmc ]; then
+    echo 'M3.4 SDMC1 read-only diagnostics'
+    cat /proc/interrupts
+    if [ -b /dev/mmcblk0 ]; then
+        echo "mmcblk0 ro=$(cat /sys/block/mmcblk0/ro) sectors=$(cat /sys/block/mmcblk0/size)"
+        if dd if=/dev/mmcblk0 of=/tmp/sd-head bs=4096 count=1; then
+            sha256sum /tmp/sd-head
+        fi
+    else
+        echo 'No microSD block device'
     fi
 fi
 while :; do
