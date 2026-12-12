@@ -8,4 +8,13 @@ echo 'D213ECV mainline RAM diagnostics'
 uname -a
 cat /proc/cmdline /proc/mounts /proc/cpuinfo
 export PS1='m3-ram# '
-while :; do sh -i; sleep 1; done
+mount -t debugfs debugfs /sys/kernel/debug
+if [ -d /sys/bus/platform/devices/18700000.pinctrl ]; then
+    echo 'D21x M3.2 clocks and GPIO'
+    grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |gpio ' /sys/kernel/debug/clk/clk_summary
+    cat /sys/kernel/debug/gpio /proc/interrupts
+fi
+while :; do
+    setsid sh -c 'exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1'
+    sleep 1
+done

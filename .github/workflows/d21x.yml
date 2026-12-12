@@ -40,7 +40,7 @@ jobs:
           python3 -m unittest discover -s tests -v
       - name: Build the D21x machine
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
           make -C .cache/qemu/roms/artinchip BUILD_DIR="$PWD/output/d21x-rom" "$PWD/output/d21x-rom/artinchip-d21x-nand-rom.bin"
           mkdir .cache/emulator
           cd .cache/emulator

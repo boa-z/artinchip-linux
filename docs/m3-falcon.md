@@ -7,13 +7,12 @@ boot uses the vendor DDR PBP and SPL 2021.10, followed by OpenSBI 1.9, U-Boot
 experimental upgrade for a provisioned board. The full upgrade and rollback
 overwrite custom environment settings and the previous Falcon DTB.
 
-## Hardware result
+## Hardware result for M3.1
 
 The first board trial faulted at `0x20002080` during PLIC probe. On the
 retest with the updated OpenSBI control DTB, Linux mapped 160 interrupts,
 handed UART0 over to ttyS0, passed the W+X check and executed `/init`.
-The operator's serial capture ends at the BusyBox prompt. Selected lines
-in boot order follow.
+The operator then ran interactive commands over UART0. Selected lines follow.
 
 ```text
 [SPL]: Boot device = 5(BD_SPINAND)
@@ -43,28 +42,40 @@ f560b80068cc61de52908ebf7048328d1d47e57a036808b081aaf94d071fc00c  Image.gz
 
 The full upgrade and the kernel-only update carry the same outer FIT.
 The serial log cannot distinguish the USB packages. It establishes NAND
-boot through SPL and a writable RAM root. Linux NAND access, persistence
-and interactive UART receive still need separate checks.
+boot through SPL and a writable RAM root. Linux NAND access and persistence
+still need separate checks. UART interrupts increased from 73 to 142 and timer
+interrupts from 98809 to 99571. Across `sleep 3`, uptime advanced from 395.28
+to 398.30 seconds. Linux reported 114 MiB total and 106 MiB available. The
+firmware occupied 0x40000000–0x4005ffff, the kernel began at 0x40202000 and
+the DTB was at 0x44ea9000. `df` only listed devtmpfs on this RAM boot.
 
-实板已通过 PLIC 初始化并进入 `m3-ram#`。已到达该提示符的板子无需重刷。
-`/init` 通过 `/dev/console` 启动 shell，缺少控制终端时会提示作业控制已关闭。
+## M3.2 实板验证
 
-## PLIC update for boards already running the Falcon experiment
-
-已刷入第一版现代固件，且启动日志包含 `U-Boot 2026.10`、`Version=0x10009`
-以及 `badaddr: 0000000020002080` 的板子，直接使用以下增量包。进入 USB BROM，
-用扫描到的设备路径替换 PORT-PATH。确认 NAND 目标只有 `image.target.kernel`。
+已运行 OpenSBI 1.9 和 U-Boot 2026.10 的板子只更新 `kernel`。该分区包含
+OpenSBI、U-Boot 和带 initramfs 的 Linux。先核对设备路径和写入计划。
 
 ```sh
+sha256sum -c SHA256SUMS
 artinchip-flash scan
-artinchip-flash burn d213ecv-m3-plic-kernel-brom.img --partition kernel --plan --json
-artinchip-flash burn d213ecv-m3-plic-kernel-brom.img --device PORT-PATH --partition kernel
+artinchip-flash burn d213ecv-m32-kernel-brom.img --partition kernel --plan --json
+artinchip-flash burn d213ecv-m32-kernel-brom.img --device PORT-PATH --partition kernel
 ```
 
-切回 NAND，断开升级 USB，断电重启。串口 115200 8N1。保留从上电到
-`riscv-plic: interrupt-controller@20000000: mapped 160 interrupts`、`m3-ram#`
-或下一处故障的日志。内层 Linux 和 DTB 哈希与第一版相同。已启用 Falcon 的板子
-只需执行以上步骤。首次从 V7 切换到现代固件才需要下方多分区升级。
+切回 NAND，断开升级 USB，断电重启。串口 115200 8N1。查看 `D21x M3.2 clocks and GPIO`，
+确认 uart0 为 48000000、gpiochip 有 112 根线、power 对应 GPIO 95。记录以下输出，
+在两次读取中断计数之间短按并松开板载电源键。预期 `d21x-gpio` 计数增加。
+
+```sh
+cat /sys/kernel/debug/clk/clk_summary
+cat /sys/kernel/debug/gpio
+cat /proc/interrupts
+sleep 3
+cat /proc/interrupts
+```
+
+本版实板结果待记录。模拟器通过 GPIO 输入注入确认了 PF15 的两个边沿。
+若需退回已验证的 M3.1，在归档目录用 `d213ecv-m3-plic-kernel-brom.img`
+只刷 `kernel`。多分区 restore 包用于关闭 Falcon，仍运行 M3.2 RAM 内核。
 
 ### Fault evidence
 
@@ -77,9 +88,10 @@ OpenSBI 1.9 selects `PLIC_FLAG_THEAD_DELEGATION` for `thead,c900-plic` in
 `lib/utils/irqchip/fdt_irqchip_plic.c`. This selects the write of bit 0 at
 base + 0x1ffffc in `plic_delegate()`. Only the outer FIT's control DTB uses
 this match to isolate firmware delegation from the Linux edge IRQ quirk.
-The D21x model uses a SiFive PLIC which ignores this register. The `modern`
-test traces the MMIO write because both firmware variants reach a shell in
-that model. The board retest confirms the previously failing probe completes.
+The pinned D21x QEMU model checks delegation. The `modern` test verifies the
+write, then boots a control DTB without the T-Head match. The expected fault
+has cause 5 and a rejected 32-bit PLIC read at offset 0x2080. QEMU reports
+a virtual fault address while this board reports a physical address.
 
 ## USB BROM 首次完整升级（从 V7 切换）
 
@@ -91,14 +103,14 @@ that model. The board retest confirms the previously failing probe completes.
 sha256sum -c SHA256SUMS
 artinchip-flash scan
 artinchip-flash info --device PORT-PATH --json
-artinchip-flash burn d213ecv-m3-modern-brom.img --partition kernel,falcon,env --plan --json
+artinchip-flash burn d213ecv-m32-modern-brom.img --partition kernel,falcon,env --plan --json
 ```
 
 核对 mode 1。除五个 RAM updater 和 image.info 外，只应选中 `kernel`、`falcon`、
 `env;env_r`。必须一起更新。保留 `spl`、`uboot`、`ubiroot`、`recovery`。
 
 ```sh
-artinchip-flash burn d213ecv-m3-modern-brom.img --device PORT-PATH --partition kernel,falcon,env
+artinchip-flash burn d213ecv-m32-modern-brom.img --device PORT-PATH --partition kernel,falcon,env
 ```
 
 完成后切回 NAND，断开升级 USB，断电重启，全程不按键。保存从复位起的串口日志。
@@ -135,12 +147,12 @@ cat /proc/interrupts
 ## 回退
 
 重新进入 BROM，使用相同分区选择。回退包恢复 V7 默认环境 `boot_os=no`，
-通过原厂 OpenSBI 0.9 和 U-Boot 2021.10 启动之前已验证的主线 RAM 内核。
+通过原厂 OpenSBI 0.9 和 U-Boot 2021.10 启动 M3.2 RAM 内核。
 它保留本次实验的 Falcon DTB，正常启动会跳过它。只刷旧 kernel 无法关闭 Falcon。
 
 ```sh
-artinchip-flash burn d213ecv-m3-restore-brom.img --partition kernel,falcon,env --plan --json
-artinchip-flash burn d213ecv-m3-restore-brom.img --device PORT-PATH --partition kernel,falcon,env
+artinchip-flash burn d213ecv-m32-restore-brom.img --partition kernel,falcon,env --plan --json
+artinchip-flash burn d213ecv-m32-restore-brom.img --device PORT-PATH --partition kernel,falcon,env
 ```
 
 ## Load contract and reproduction

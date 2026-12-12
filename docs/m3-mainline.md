@@ -78,12 +78,15 @@ Use the zero-ID C906 fixture and NAND ROM described in `d21x-brom-trace.md`.
 The NAND test models the V7 handoff and boots the verified FIT from a private
 NAND without a root volume. It does not exercise physical USB transport.
 
-The upstream v7.4-rc6 archive is pinned by commit and digest. The stock RV64
+M3.2 pins the [D21x Linux fork](https://github.com/boa-z/linux/commits/d21x/mainline)
+by commit and archive digest. It builds on upstream v7.4-rc6 with D21x CMU,
+pinctrl, GPIO and IRQ support. The FIT uses gzip and verifies the expanded Image. The stock RV64
 MEDANY build emits PC-relative `ghostwrite_state` references, with T-Head
 MAE, CMO and early alternatives enabled. No 6.18 or vendor kernel patch is
 applied. The Image offset selects 0x40200000 so firmware can also reside at
 DDR base. Two firmware reservations support the legacy and modern tests.
 The minimal experimental DTS uses the UART register layout, interrupt and
-clock measured on V7. It relies on the bootloader for mux, reset and clock
-setup. Its 16550 subset is sufficient for the tested console. It makes no
+clock measured on V7. Firmware supplies the PLL and bus settings. The Linux pin
+controller selects UART0 and gpio-keys requests PF15. UART0 retains the
+48 MHz console contract. The SPI0 divider and gates have no Linux consumer yet. Its 16550 subset is sufficient for the tested console. It makes no
 claim about DMA, flow control or a complete upstream binding.

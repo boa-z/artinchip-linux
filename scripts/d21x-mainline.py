@@ -15,8 +15,8 @@ from brom import UPDATER
 from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
-OUT = ROOT / 'artifacts/d21x-mainline-initramfs'
-BUILD = ROOT / 'output/m3/build'
+OUT = ROOT / 'artifacts/d21x-m32-initramfs'
+BUILD = ROOT / 'output/m32/build'
 FIT = OUT / 'mainline.itb'
 IMG = OUT / 'd213ecv-m3-brom.img'
 DTB = OUT / 'd213ecv.dtb'
@@ -34,10 +34,11 @@ def validate():
     report = check_fit(FIT, True)
     require(report['default_configuration'] == 'conf-1' and
             [item['name'] for item in report['images']] == ['kernel', 'fdt-1'], 'Unexpected FIT configuration')
-    for prop, name, path, record in zip(['kernel', 'fdt'], ['kernel', 'fdt-1'], [IMAGE, DTB], report['images']):
+    for prop, name, path, record in zip(['kernel', 'fdt'], ['kernel', 'fdt-1'], [OUT / "Image.gz", DTB], report['images']):
         require(fdtget(FIT, '/configurations/conf-1', prop) == name and record['sha256'] == sha256(path)
                 and fdtget(FIT, f'/images/{name}/hash-1', 'algo') == 'sha256', 'Wrong FIT payload')
     require(report['images'][0]['release'] == RELEASE, 'Unexpected Linux release')
+    require(gzip.decompress((OUT / "Image.gz").read_bytes()) == IMAGE.read_bytes(), "Wrong compressed Image")
     header = parse_image(IMAGE.read_bytes())
     dt = check_dtb(DTB)
     load, entry = [int(fdtget(FIT, '/images/kernel', k, 'x'), 16) for k in ('load', 'entry')]
@@ -45,7 +46,8 @@ def validate():
     lines = set(CONFIG.read_text().splitlines())
     for key in ('CMODEL_MEDANY', 'MMU', 'RISCV_SBI', 'RISCV_ALTERNATIVE_EARLY', 'ERRATA_THEAD_MAE',
                 'ERRATA_THEAD_CMO', 'ERRATA_THEAD_GHOSTWRITE', 'SERIAL_8250_CONSOLE', 'SERIAL_OF_PLATFORM',
-                'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT'):
+                'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT',
+                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'DEBUG_FS'):
         require('CONFIG_' + key + '=y' in lines, 'Missing ' + key)
     require(f'CONFIG_CMDLINE="{ARGS}"' in lines and dt['bootargs_in_file'] == ARGS and
             not any(line.startswith(('CONFIG_MTD=', 'CONFIG_MMC=')) for line in lines), 'Unexpected root configuration')
@@ -55,7 +57,12 @@ def validate():
 def pack(rev):
     for name, path in [('arch/riscv/boot/Image', IMAGE), ('System.map', OUT / 'System.map'), ('.config', CONFIG)]:
         shutil.copyfile(BUILD / name, path)
-    subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB, BOARD / 'mainline/d213ecv.dts'], check=True)
+    (OUT / "Image.gz").write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
+    src = BUILD.parent / ("linux-" + rev)
+    dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', '-x', 'assembler-with-cpp',
+                                   '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
+                                   BOARD / 'mainline/d213ecv.dts'])
+    subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
     shutil.copyfile(BOARD / 'mainline/boot.its', OUT / 'boot.its')
     subprocess.run(['mkimage', '-f', 'boot.its', FIT], cwd=OUT, check=True)
     fit, memory = validate()
@@ -131,6 +138,7 @@ def brom(img=IMG, fit=FIT, extra=None):
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
+    import socket
     from types import SimpleNamespace
     from brom import prepare
     validate()
@@ -158,7 +166,7 @@ def smoke(mode, qemu, rom=None):
                 fit = FIT if restore else FALCON_FIT
                 check_brom(RESTORE_IMG if restore else MODERN_IMG, fit, extra)
                 if not restore:
-                    check_brom(PLIC_IMG, fit)
+                    check_brom(KERNEL_IMG, fit)
                 check_env(extra['env'])
             elif mode == 'chain':
                 fit = CHAIN_FIT
@@ -185,7 +193,9 @@ def smoke(mode, qemu, rom=None):
                     f'if=none,id=nand,format=raw,file={raw}', '-device', 'w25n01gv,bus=qspi0,drive=nand']
         else:
             raise ValueError(mode)
-        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic')) as (expect, serial):
+        if mode in ('modern', 'falcon'):
+            cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
+        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING: CPU:')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
                 expect(b'U-Boot 2026.10')
@@ -221,15 +231,51 @@ def smoke(mode, qemu, rom=None):
             if mode != 'virt':
                 for token in (b'sv39', b'0x5b7', b'marchid', b'0x0', b'mimpid', b'0x0'):
                     expect(token)
+            if mode in ('modern', 'falcon'):
+                expect(b'D21x M3.2 clocks and GPIO')
+                if mode == 'falcon':
+                    expect(b'uart0 ')
+                    expect(b'48000000 ')
+                expect(b'112 GPIOs')
+                expect(b'gpio-95 ')
+                expect(b'IRQ ACTIVE LOW')
+                expect(b'd21x-gpio')
             expect(b'm3-ram# ')
+            if mode in ('modern', 'falcon'):
+                # QEMU numbers each bank in strides of 32. Linux uses compact offsets.
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.settimeout(5)
+                    sock.connect(str(d / 'gpio.sock'))
+                    with sock.makefile('rb') as reply:
+                        for count, level in enumerate((0, 1), 1):
+                            sock.sendall(f'set_irq_in /machine/soc/gpio pin-in 175 {level}\n'.encode())
+                            require(reply.readline().strip() == b'OK', 'PF15 injection failed')
+                            serial.write(b'grep d21x-gpio /proc/interrupts\r')
+                            expect(f' {count}  d21x-gpio'.encode())
+                            expect(b'95 Edge')
+                            expect(b'm3-ram# ')
+
             serial.write(b'uname -r\r')
             expect(b'\n' + RELEASE.encode() + b'\r')
         if mode == 'modern':
-            # The model's SiFive PLIC ignores the T-Head control register.
-            # A successful shell alone cannot catch missing delegation.
+            # Verify the delegation write, then repeat with only the firmware match removed.
             with trace.open() as log:
                 require(any('addr 0x201ffffc value 0x1 size 4 ' in line for line in log),
                         'Missing T-Head supervisor PLIC delegation write')
+            control = d / 'no-delegation.dtb'
+            shutil.copyfile(SBI_DTB, control)
+            subprocess.run(['fdtput', '-t', 's', control, '/soc/interrupt-controller@20000000',
+                            'compatible', 'riscv,plic0'], check=True)
+            cmd[cmd.index('-dtb') + 1] = control
+            cmd += ['-d', 'invalid_mem']
+            with console(cmd, reject=(b'm3-ram#', b'mapped 160 interrupts')) as (expect, _):
+                expect(b'Linux version ' + RELEASE.encode())
+                expect(b'load access fault')
+                expect(b'cause: 0000000000000005')
+            with trace.open() as log:
+                require(any('Invalid read at addr 0x2080, size 4' in line and 'plic' in line for line in log),
+                        'Expected denial at PLIC context 1 enable register')
+            print('Expected PLIC fault confirmed without delegation')
         print(mode, 'RAM shell passed')
 
 
@@ -283,16 +329,16 @@ def chain():
         brom(CHAIN_IMG, CHAIN_FIT)
 
 
-FALCON = OUT.parent / 'd21x-mainline-falcon'
+FALCON = OUT.parent / 'd21x-m32-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
-PLIC_IMG = FALCON / 'd213ecv-m3-plic-kernel-brom.img'
-MODERN_IMG = FALCON / 'd213ecv-m3-modern-brom.img'
-RESTORE_IMG = FALCON / 'd213ecv-m3-restore-brom.img'
+KERNEL_IMG = FALCON / 'd213ecv-m32-kernel-brom.img'
+MODERN_IMG = FALCON / 'd213ecv-m32-modern-brom.img'
+RESTORE_IMG = FALCON / 'd213ecv-m32-restore-brom.img'
 
 
 def falcon_files(restore):
-    return {'falcon': FALCON / 'd213ecv.dtb', 'env': FALCON / ('normal.env' if restore else 'falcon.env')}
+    return {'falcon': FALCON / 'spl.dtb', 'env': FALCON / ('normal.env' if restore else 'falcon.env')}
 
 
 def check_falcon():
@@ -334,19 +380,22 @@ def falcon(package):
     FALCON.mkdir(exist_ok=True)
     for name in ('fw_dynamic.bin', 'u-boot.bin', 'opensbi.config', 'uboot.config'):
         shutil.copyfile(FW / name, FALCON / name)
-    dtb = FALCON / DTB.name
-    shutil.copyfile(DTB, dtb)
-    subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
-                    '/reserved-memory/firmware@47fe0000'], check=True)
-    # D211 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
-    subprocess.run(['fdtput', '-t', 's', dtb, '/soc/clint@24000000', 'compatible', 'thead,c900-clint'], check=True)
-    # SPL's display driver reads this property from NAND before OpenSBI runs.
-    subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
-                    'reg', '0', '47700000', '0', '258000'], check=True)
+    linux_dtb = FALCON / DTB.name
+    shutil.copyfile(DTB, linux_dtb)
+    spl = FALCON / 'spl.dtb'
+    subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', spl, BOARD / 'mainline/firmware.dts'], check=True)
+    for dtb in (spl, linux_dtb):
+        subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
+                        '/reserved-memory/firmware@47fe0000'], check=True)
+        # D211 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
+        subprocess.run(['fdtput', '-t', 's', dtb, '/soc/clint@24000000', 'compatible', 'thead,c900-clint'], check=True)
+        # SPL's display driver reads this property from NAND before OpenSBI runs.
+        subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
+                        'reg', '0', '47700000', '0', '258000'], check=True)
     (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
     # OpenSBI enables supervisor PLIC access only for the T-Head compatible.
     # Keep the Linux DTB unchanged to isolate this from Linux's edge IRQ quirk.
-    shutil.copyfile(dtb, SBI_DTB)
+    shutil.copyfile(spl, SBI_DTB)
     subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
                     'compatible', 'thead,c900-plic'], check=True)
     for name in ('linux', 'falcon'):
@@ -357,7 +406,7 @@ def falcon(package):
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if not package:
         return
-    brom(PLIC_IMG, FALCON_FIT)
+    brom(KERNEL_IMG, FALCON_FIT)
     from brom import extract
     payloads = extract(V7 / 'd213ecv-brom.img', json.loads((V7 / 'firmware-manifest.json').read_text()), 'artinchip-flash')
     normal = payloads['image.target.env']

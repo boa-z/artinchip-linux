@@ -1,87 +1,31 @@
 // SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
-/dts-v1/;
+#include "firmware.dts"
+#include "d21x.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
 
 / {
-	model = "ArtInChip D213ECV-DEMO-V4-0";
-	compatible = "artinchip,d213ecv-demo-v4-0", "artinchip,d213";
-	#address-cells = <2>;
-	#size-cells = <2>;
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&power_pins>;
 
-	aliases { serial0 = &uart0; };
-	chosen {
-		stdout-path = "serial0:115200n8";
-		bootargs = "console=ttyS0,115200n8 earlycon rdinit=/init";
-	};
-
-	memory@40000000 {
-		device_type = "memory";
-		reg = <0 0x40000000 0 0x8000000>;
-	};
-
-	reserved-memory {
-		#address-cells = <2>;
-		#size-cells = <2>;
-		ranges;
-		/* Support either resident firmware layout. */
-		firmware@40000000 {
-			reg = <0 0x40000000 0 0x200000>;
-			no-map;
-		};
-		firmware@47fe0000 {
-			reg = <0 0x47fe0000 0 0x20000>;
-			no-map;
+		key-power {
+			label = "power";
+			linux,code = <KEY_POWER>;
+			gpios = <&pinctrl 95 GPIO_ACTIVE_LOW>;
 		};
 	};
+};
 
-	cpus {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		timebase-frequency = <4000000>;
-		cpu@0 {
-			device_type = "cpu";
-			compatible = "thead,c906", "riscv";
-			reg = <0>;
-			status = "okay";
-			mmu-type = "riscv,sv39";
-			riscv,isa = "rv64imafdc_zicsr_zifencei";
-			riscv,isa-base = "rv64i";
-			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicsr", "zifencei";
-			intc: interrupt-controller {
-				compatible = "riscv,cpu-intc";
-				interrupt-controller;
-				#address-cells = <0>;
-				#interrupt-cells = <1>;
-			};
-		};
+&pinctrl {
+	power_pins: power-pins {
+		pins = "PF15";
+		bias-pull-up;
 	};
+};
 
-	soc {
-		compatible = "simple-bus";
-		#address-cells = <2>;
-		#size-cells = <2>;
-		ranges;
-		clint@24000000 {
-			compatible = "riscv,clint0";
-			reg = <0 0x24000000 0 0x10000>;
-			interrupts-extended = <&intc 3 &intc 7>;
-		};
-		plic: interrupt-controller@20000000 {
-			compatible = "riscv,plic0";
-			reg = <0 0x20000000 0 0x400000>;
-			#interrupt-cells = <1>;
-			#address-cells = <0>;
-			interrupt-controller;
-			interrupts-extended = <&intc 0xffffffff &intc 9>;
-			riscv,ndev = <159>;
-		};
-		uart0: serial@18710000 {
-			compatible = "ns16550a";
-			reg = <0 0x18710000 0 0x400>;
-			reg-shift = <2>;
-			reg-io-width = <4>;
-			clock-frequency = <48000000>;
-			interrupts-extended = <&plic 76>;
-			status = "okay";
-		};
-	};
+&uart0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart0_pins>;
 };

@@ -5,12 +5,12 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
 jobs=${JOBS:-6}
 [[ $jobs =~ ^[1-8]$ ]]
-rev=292ac9b693fa0ccb541abb54c60a8507507ce364
-archive=.cache/dl/linux/7.4-rc6.tar.gz
-work=$PWD/output/m3
+rev=dd3453d60deed953a575cc9996f7fadae993f1a8
+archive=.cache/dl/linux/$rev.tar.gz
+work=$PWD/output/m32
 src=$work/linux-$rev
 build=$work/build
-out=$PWD/artifacts/d21x-mainline-initramfs
+out=$PWD/artifacts/d21x-m32-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
 export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=riscv64-linux- LC_ALL=C TZ=UTC
@@ -19,10 +19,10 @@ export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERS
 prepare() {
     mkdir -p "$build" "$out" .cache/dl/linux
     if [[ ! -f $archive ]]; then
-        curl --retry 5 -fsSL "https://codeload.github.com/torvalds/linux/tar.gz/$rev" -o "$archive.part"
+        curl --retry 5 -fsSL "https://codeload.github.com/boa-z/linux/tar.gz/$rev" -o "$archive.part"
         mv "$archive.part" "$archive"
     fi
-    echo "4b2e091fcdad03f9dacd75578aa4d9ba848c0d31cff4e8c1e805eca9398408bd  $archive" | sha256sum -c
+    echo "361f5d117c9a7b94f506c7092d69b7bfd8a6c265698f889ca3189c1512deeeb1  $archive" | sha256sum -c
     if [[ ! -d $src ]]; then tar xzf "$archive" -C "$work"; fi
     if [[ ! -x $br/target/bin/busybox ]]; then JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand; fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
@@ -35,7 +35,7 @@ prepare() {
         echo 'file /bin/busybox busybox 0755 0 0'
         echo 'file /lib/libc.so libc.so 0755 0 0'
         echo 'slink /lib/ld-musl-riscv64.so.1 libc.so 0777 0 0'
-        for app in sh uname mount cat ls dmesg grep sleep free df echo head tail; do
+        for app in sh uname mount cat ls dmesg grep sleep free df echo head tail setsid; do
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"
@@ -55,7 +55,7 @@ case ${1:-build} in
 esac
 if [[ ${1:-} == pack || ${1:-} == brom ]]; then
     cp docs/m3-mainline.md "$out/README.md"
-    (cd "$out" && sha256sum Image System.map boot.its d213ecv.dtb elf.txt linux.config mainline.itb manifest.json memory.json README.md > SHA256SUMS)
+    (cd "$out" && sha256sum Image Image.gz System.map boot.its d213ecv.dtb elf.txt linux.config mainline.itb manifest.json memory.json README.md > SHA256SUMS)
     if [[ $1 == brom ]]; then (cd "$out" && sha256sum brom.json d213ecv-m3-brom.img >> SHA256SUMS); fi
 fi
 if [[ ${1:-} == chain ]]; then
@@ -65,9 +65,9 @@ if [[ ${1:-} == chain ]]; then
         d213ecv-m3-uboot-brom.img manifest.json u-boot.bin uboot.config > SHA256SUMS)
 fi
 if [[ ${1:-} == falcon ]]; then
-    dest=artifacts/d21x-mainline-falcon
+    dest=artifacts/d21x-m32-falcon
     cp docs/m3-falcon.md "$dest/README.md"
-    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m3-{modern,restore,plic-kernel}-brom.{img,json} \
-        d213ecv.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
+    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m32-{modern,restore,kernel}-brom.{img,json} \
+        d213ecv.dtb spl.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
         manifest.json opensbi.config uboot.config > SHA256SUMS)
 fi

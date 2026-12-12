@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install -y bison flex libssl-dev python3-venv device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev
           python3 -m venv .cache/firmware-venv
           .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
-      - name: Build Buildroot userspace and check the upstream Linux FIT
+      - name: Build Buildroot userspace and check the D21x Linux FIT
         run: |
           python3 -m unittest discover -s tests -v
           scripts/build.sh build d213ecv-demo128-nand
@@ -37,13 +37,13 @@ jobs:
         run: scripts/d21x-mainline.sh test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git e2ec690cd506de9977ef9649f9f59579424d9398 .cache/qemu
           patch --batch --fuzz=0 -d .cache/qemu -p1 < board/artinchip/d213ecv-demo128-nand/qemu-c906-id.patch
           mkdir .cache/emulator
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
           ninja -j4 qemu-system-riscv64
-      - name: Validate the Falcon FIT and boot via modern OpenSBI and U-Boot in RAM
+      - name: Check Falcon boot, PF15 interrupts and PLIC delegation
         run: |
           scripts/d21x-modern.sh
           scripts/d21x-mainline.sh falcon-fit
@@ -51,15 +51,15 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mainline-linux-${{ github.sha }}
-          path: artifacts/d21x-mainline-initramfs/
+          path: artifacts/d21x-m32-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-mainline-falcon/falcon.itb
-            artifacts/d21x-mainline-falcon/linux.itb
-            artifacts/d21x-mainline-falcon/manifest.json
+            artifacts/d21x-m32-falcon/falcon.itb
+            artifacts/d21x-m32-falcon/linux.itb
+            artifacts/d21x-m32-falcon/manifest.json
             output/d21x-modern/*.config
             output/d21x-modern/SHA256SUMS
           if-no-files-found: error
