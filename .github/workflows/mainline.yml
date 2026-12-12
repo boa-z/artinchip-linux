@@ -43,7 +43,7 @@ jobs:
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
           ninja -j4 qemu-system-riscv64
-      - name: Check Falcon boot, PF15 interrupts and PLIC delegation
+      - name: Check read-only SPI NAND boot, PF15 interrupts and PLIC delegation
         run: |
           scripts/d21x-modern.sh
           scripts/d21x-mainline.sh falcon-fit
@@ -51,15 +51,15 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mainline-linux-${{ github.sha }}
-          path: artifacts/d21x-m32-initramfs/
+          path: artifacts/d21x-m33-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-m32-falcon/falcon.itb
-            artifacts/d21x-m32-falcon/linux.itb
-            artifacts/d21x-m32-falcon/manifest.json
+            artifacts/d21x-m33-falcon/falcon.itb
+            artifacts/d21x-m33-falcon/linux.itb
+            artifacts/d21x-m33-falcon/manifest.json
             output/d21x-modern/*.config
             output/d21x-modern/SHA256SUMS
           if-no-files-found: error

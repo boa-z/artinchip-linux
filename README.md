@@ -7,10 +7,10 @@ on D213ECV-DEMO-V4-0 after enabling T-Head PLIC delegation in OpenSBI 1.9.
 The vendor SPL reads the FIT from SPI NAND. U-Boot 2026.10 launches upstream
 Linux 7.4-rc6 with a RAM root.
 
-[M3.2 board validation](docs/m3-falcon.md#m32-实板验证) adds D21x clocks,
-resets, pin control and GPIO interrupts. Use `d213ecv-m32-kernel-brom.img`
-for existing Falcon installations and `d213ecv-m32-modern-brom.img` for
-V7 upgrades. Both boot a RAM root. Neither provisions blank NAND.
+[M3.3 board validation](docs/m3-spinand.md) adds read-only SPI NAND to the D21x clocks,
+resets, pin control and GPIO interrupts. Use `d213ecv-m33-kernel-brom.img`
+for existing Falcon installations and `d213ecv-m33-modern-brom.img` for
+V7 upgrades. Both start in RAM and support a read-only UBIFS shell. Neither provisions blank NAND.
 
 The [U-Boot 2026.10 chain test](docs/m3-uboot.md) updates only the kernel partition on V7 boards and retains the resident OpenSBI 0.9.
 

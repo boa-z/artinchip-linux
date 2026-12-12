@@ -12,11 +12,11 @@ from pathlib import Path
 
 from boot_contract import check_dtb
 from brom import UPDATER
-from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, require, sha256, verify_image, write_image
+from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
-OUT = ROOT / 'artifacts/d21x-m32-initramfs'
-BUILD = ROOT / 'output/m32/build'
+OUT = ROOT / 'artifacts/d21x-m33-initramfs'
+BUILD = ROOT / 'output/m33/build'
 FIT = OUT / 'mainline.itb'
 IMG = OUT / 'd213ecv-m3-brom.img'
 DTB = OUT / 'd213ecv.dtb'
@@ -41,16 +41,23 @@ def validate():
     require(gzip.decompress((OUT / "Image.gz").read_bytes()) == IMAGE.read_bytes(), "Wrong compressed Image")
     header = parse_image(IMAGE.read_bytes())
     dt = check_dtb(DTB)
+    base = '/soc/spi@10400000/flash@0/partitions'
+    for name, part in partitions().items():
+        node = f'{base}/partition@{part["offset"]:x}'
+        require(fdtget(DTB, node, 'label') == name and
+                fdtget(DTB, node, 'reg', 'x') == f'{part["offset"]:x} {part["size"]:x}' and
+                'read-only' in output('fdtget', '-p', DTB, node).splitlines(),
+                'Incorrect or writable partition ' + name)
     load, entry = [int(fdtget(FIT, '/images/kernel', k, 'x'), 16) for k in ('load', 'entry')]
     layout = check_layout(header, load, entry, FIT.stat().st_size, extra_reserved=dt['reserved'])
     lines = set(CONFIG.read_text().splitlines())
     for key in ('CMODEL_MEDANY', 'MMU', 'RISCV_SBI', 'RISCV_ALTERNATIVE_EARLY', 'ERRATA_THEAD_MAE',
                 'ERRATA_THEAD_CMO', 'ERRATA_THEAD_GHOSTWRITE', 'SERIAL_8250_CONSOLE', 'SERIAL_OF_PLATFORM',
                 'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT',
-                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'DEBUG_FS'):
+                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'SPI_SUN6I', 'MTD_SPI_NAND', 'MTD_UBI', 'UBIFS_FS', 'DEBUG_FS'):
         require('CONFIG_' + key + '=y' in lines, 'Missing ' + key)
     require(f'CONFIG_CMDLINE="{ARGS}"' in lines and dt['bootargs_in_file'] == ARGS and
-            not any(line.startswith(('CONFIG_MTD=', 'CONFIG_MMC=')) for line in lines), 'Unexpected root configuration')
+            not any(line.startswith(('CONFIG_MMC=', 'CONFIG_MTD_PARTITIONED_MASTER=')) for line in lines), 'Unexpected root configuration')
     return report, {'header': header, 'layout': layout, 'dt': dt}
 
 
@@ -59,8 +66,13 @@ def pack(rev):
         shutil.copyfile(BUILD / name, path)
     (OUT / "Image.gz").write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
     src = BUILD.parent / ("linux-" + rev)
+    layout = OUT / 'nand-layout.dtsi'
+    layout.write_text(''.join(
+        f'partition@{part["offset"]:x} {{ label = "{name}"; '
+        f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
+        for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', '-x', 'assembler-with-cpp',
-                                   '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
+                                   '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
                                    BOARD / 'mainline/d213ecv.dts'])
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
     shutil.copyfile(BOARD / 'mainline/boot.its', OUT / 'boot.its')
@@ -181,6 +193,17 @@ def smoke(mode, qemu, rom=None):
             if extra:
                 parts['env'] = parts['env_r'] = extra['env'].read_bytes()
                 parts['falcon'] = extra['falcon'].read_bytes()
+            cmd += ['-M', machine + ',boot-nand=on', '-bios', rom]
+        else:
+            raise ValueError(mode)
+        if mode != 'virt':
+            if mode == 'modern':
+                parts = {}
+                shutil.copyfile(ROOT / 'output/d213ecv-demo128-nand/images/rootfs.ubifs', d / 'root.ubifs')
+            (d / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\n'
+                                       'vol_type=dynamic\nvol_name=rootfs\nvol_size=63234048\n')
+            subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi',
+                            'ubi.cfg'], cwd=d, check=True)
             raw = d / 'nand.raw'
             install = runpy.run_path(str(ROOT / 'scripts/d21x-smoke.py'))['install']
             with raw.open('wb') as stream:
@@ -188,11 +211,15 @@ def smoke(mode, qemu, rom=None):
                     stream.write(b'\xff' * (1024 * 1024 + 32768))
                 for key, data in parts.items():
                     install(stream, key, data)
-                install(stream, 'kernel', fit.read_bytes())
-            cmd += ['-M', machine + ',boot-nand=on', '-bios', rom, '-drive',
-                    f'if=none,id=nand,format=raw,file={raw}', '-device', 'w25n01gv,bus=qspi0,drive=nand']
-        else:
-            raise ValueError(mode)
+                if mode != 'modern':
+                    install(stream, 'kernel', fit.read_bytes())
+                # Synthetic V7 table for an all-good 128 MiB fixture.
+                bbt = struct.pack('<HHBB', 0xaa55, 1024, 0, 0) + bytes([1]) * 1024
+                install(stream, 'bbt', bbt.ljust(8190, b'\0') + struct.pack('<H', 0x55aa))
+                install(stream, 'ubiroot', (d / 'root.ubi').read_bytes())
+            before = sha256(raw)
+            cmd += ['-drive', f'if=none,id=nand,format=raw,file={raw}',
+                    '-device', 'w25n01gv,bus=qspi0,drive=nand']
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
         with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING: CPU:')) as (expect, serial):
@@ -225,6 +252,9 @@ def smoke(mode, qemu, rom=None):
                     expect(b'SBI specification v0.3 detected')
             if mode in ('modern', 'falcon'):
                 expect(b'riscv-plic: interrupt-controller@20000000: mapped 160 interrupts')
+            if mode != 'virt':
+                expect(b'Winbond SPI NAND was found. ID: efaa21')
+                expect(b'Creating 12 MTD partitions')
             expect(b'D213ECV mainline RAM diagnostics')
             expect(ARGS.encode() + b'\r')
             expect(b'rootfs / rootfs rw')
@@ -232,7 +262,7 @@ def smoke(mode, qemu, rom=None):
                 for token in (b'sv39', b'0x5b7', b'marchid', b'0x0', b'mimpid', b'0x0'):
                     expect(token)
             if mode in ('modern', 'falcon'):
-                expect(b'D21x M3.2 clocks and GPIO')
+                expect(b'D21x M3.3 clocks and GPIO')
                 if mode == 'falcon':
                     expect(b'uart0 ')
                     expect(b'48000000 ')
@@ -240,6 +270,15 @@ def smoke(mode, qemu, rom=None):
                 expect(b'gpio-95 ')
                 expect(b'IRQ ACTIVE LOW')
                 expect(b'd21x-gpio')
+            if mode != 'virt':
+                expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
+                expect(b'MTD device 10 is write-protected, attach in read-only mode')
+                expect(b'ubi0:rootfs /mnt ubifs ro,')
+                expect(b'/mnt/bin/busybox')
+                expect(b'Use exit 33')
+                expect(b'ecc_strength=1')
+                expect(b'ecc_step_size=512')
+                expect(b'ecc_failures=0')
             expect(b'm3-ram# ')
             if mode in ('modern', 'falcon'):
                 # QEMU numbers each bank in strides of 32. Linux uses compact offsets.
@@ -257,6 +296,14 @@ def smoke(mode, qemu, rom=None):
 
             serial.write(b'uname -r\r')
             expect(b'\n' + RELEASE.encode() + b'\r')
+            if mode != 'virt':
+                serial.write(b'exit 33\r')
+                expect(b'm3-ubifs-ro# ')
+                serial.write(b'cat /proc/mounts\r')
+                expect(b'ubi0:rootfs / ubifs ro,')
+        if mode != 'virt':
+            require(sha256(raw) == before, 'NAND changed during read-only boot')
+            print('Read-only NAND root passed, raw NAND including OOB unchanged')
         if mode == 'modern':
             # Verify the delegation write, then repeat with only the firmware match removed.
             with trace.open() as log:
@@ -329,12 +376,12 @@ def chain():
         brom(CHAIN_IMG, CHAIN_FIT)
 
 
-FALCON = OUT.parent / 'd21x-m32-falcon'
+FALCON = OUT.parent / 'd21x-m33-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
-KERNEL_IMG = FALCON / 'd213ecv-m32-kernel-brom.img'
-MODERN_IMG = FALCON / 'd213ecv-m32-modern-brom.img'
-RESTORE_IMG = FALCON / 'd213ecv-m32-restore-brom.img'
+KERNEL_IMG = FALCON / 'd213ecv-m33-kernel-brom.img'
+MODERN_IMG = FALCON / 'd213ecv-m33-modern-brom.img'
+RESTORE_IMG = FALCON / 'd213ecv-m33-restore-brom.img'
 
 
 def falcon_files(restore):

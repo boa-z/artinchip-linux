@@ -10,11 +10,42 @@ cat /proc/cmdline /proc/mounts /proc/cpuinfo
 export PS1='m3-ram# '
 mount -t debugfs debugfs /sys/kernel/debug
 if [ -d /sys/bus/platform/devices/18700000.pinctrl ]; then
-    echo 'D21x M3.2 clocks and GPIO'
+    echo 'D21x M3.3 clocks and GPIO'
     grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |gpio ' /sys/kernel/debug/clk/clk_summary
     cat /sys/kernel/debug/gpio /proc/interrupts
 fi
+if [ -e /dev/mtd10 ]; then
+    echo 'M3.3 SPI NAND read-only probe'
+    cat /proc/mtd
+    cat /sys/class/mtd/mtd10/flags
+    if nand-check && ubiattach /dev/ubi_ctrl -m 10; then
+        ubinfo -a
+        if mount -t ubifs -o ro ubi0:rootfs /mnt; then
+            grep ' /mnt ' /proc/mounts
+            ls -l /mnt/linuxrc /mnt/sbin/init
+            sha256sum /mnt/bin/busybox
+            if chroot /mnt /bin/busybox uname -r &&
+               [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] &&
+               [ "$(cat /sys/class/ubi/ubi0/ro_mode)" = 1 ]; then
+                echo 'Use exit 33 to switch to the read-only UBIFS shell'
+                ready=yes
+            fi
+            for stat in ecc_strength ecc_step_size corrected_bits ecc_failures; do
+                echo "$stat=$(cat /sys/class/mtd/mtd10/$stat)"
+            done
+        fi
+    fi
+fi
 while :; do
     setsid sh -c 'exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1'
+    if [ "$?" = 33 ] && [ "$ready" = yes ] && grep -q '^ubi0:rootfs /mnt ubifs ro,' /proc/mounts; then
+        export PATH=/bin:/sbin:/usr/bin:/usr/sbin PS1='m3-ubifs-ro# '
+        mount -o move /sys /mnt/sys && mount -o move /proc /mnt/proc &&
+            mount -o move /dev /mnt/dev && exec switch_root /mnt /bin/sh -c '
+                while :; do
+                    /bin/busybox setsid sh -c "exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1"
+                    sleep 1
+                done'
+    fi
     sleep 1
 done
