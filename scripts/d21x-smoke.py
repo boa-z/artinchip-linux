@@ -61,7 +61,12 @@ def boot(cmd, release, cold, second, require_uboot=False, trace=False):
             expect(b'Boot experimental Linux from NAND')
         if trace:
             expect(b'Starting kernel ...')
-            for n in range(5):
+            expect(b'E0\r\nE1\r\nV0')
+            expect(b'\r\nV18000000000000000\r\nV20000000040000000\r\nV3')
+            expect(b'\r\nV4')
+            expect(b'\r\nV58')
+            expect(b'\r\nV6\r\nV7\r\n')
+            for n in range(2, 5):
                 expect(f'E{n}\r\n'.encode())
         if not cold or require_uboot:
             expect(b'Linux version ' + release.encode() + b' ')
@@ -149,7 +154,7 @@ if __name__ == '__main__':
     mode.add_argument('--base', type=Path, help='optional factory NAND raw file for SPL and U-Boot')
     mode.add_argument('--brom', type=Path, help='stage-0 artifact directory for a blank NAND test')
     parser.add_argument('--rom', type=Path, help='D21x executable NAND ROM from QEMU')
-    parser.add_argument('--trace', action='store_true', help='require kernel-only plan and E0 through E5 on both boots')
+    parser.add_argument('--trace', action='store_true', help='require kernel-only plan and VM markers on both boots')
     args = parser.parse_args()
     if args.trace and not args.brom:
         parser.error('--trace requires --brom')

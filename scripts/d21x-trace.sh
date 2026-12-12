@@ -19,13 +19,14 @@ export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 
 board=board/artinchip/d213ecv-demo128-nand
 cp -a --reflink=auto "$kernel/." "$trace/"
 patch --batch --fuzz=0 -p1 -d "$trace" < "$board/debug-patches/0001-riscv-opt-in-early-uart-markers.patch"
+patch --batch --fuzz=0 -p1 -d "$trace" < "$board/d21x-vm-trace.patch"
 "$trace/scripts/config" --file "$trace/.config" --enable D213ECV_EARLY_DEBUG
 make -C "$trace" olddefconfig
 grep -qx CONFIG_D213ECV_EARLY_DEBUG=y "$trace/.config"
 make -C "$trace" -j"$jobs" Image
-cp "$trace/arch/riscv/boot/Image" "$work/trace-Image"
-cp "$trace/.config" "$work/trace.config"
-out=artifacts/d21x-trace
+cp "$trace/arch/riscv/boot/Image" "$work/vm-Image"
+cp "$trace/.config" "$work/vm.config"
+out=artifacts/d21x-vm-trace
 mkdir -p "$out"
 boot=$kernel/arch/riscv/boot
 cmp "$kernel/.config" artifacts/d21x/linux.config
@@ -37,9 +38,11 @@ make_fit() {
 make_fit "$boot/Image" 0x40000000 base
 cmp artifacts/d21x/kernel.itb "$out/base.itb"
 make_fit "$boot/Image" 0x40200000 offset
-make_fit "$work/trace-Image" 0x40000000 trace
-make_fit "$work/trace-Image" 0x40200000 trace2
-cp "$work/trace.config" artifacts/d21x/{linux.config,OpenSBI.LICENSE,manifest.json} "$out/"
+make_fit "$work/vm-Image" 0x40000000 trace
+make_fit "$work/vm-Image" 0x40200000 trace2
+cp "$work/vm.config" "$out/trace.config"
+cp "$board/d21x-vm-trace.patch" "$trace/System.map" "$out/"
+cp artifacts/d21x/{linux.config,OpenSBI.LICENSE,manifest.json} "$out/"
 cp "$board/debug-patches/0001-riscv-opt-in-early-uart-markers.patch" "$out/"
 git rev-parse HEAD > "$out/trace-source.txt"
-(cd "$out" && sha256sum *.itb *.json *.txt *.config *.patch OpenSBI.LICENSE > SHA256SUMS)
+(cd "$out" && sha256sum *.itb *.json *.txt *.config *.patch System.map OpenSBI.LICENSE > SHA256SUMS)

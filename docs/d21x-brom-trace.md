@@ -1,7 +1,7 @@
 # D213ECV-DEMO-V4-0 BROM diagnostic / BROM 诊断镜像
 
 For the 128 MiB DDR3 / W25N01GV board already reaching `Starting kernel ...`
-with the D21x BROM candidate. Use the file in `artifacts/d21x-brom-trace/`.
+with the D21x BROM candidate. Use the file in `artifacts/d21x-brom-vm/`.
 Its basename also occurs in the baseline directory. Verify the checksum here.
 The container includes the vendor DDR updater. Keep it local for evaluation.
 The physical USB transfer, NAND write and Linux 6.18.67 boot need board logs.
@@ -47,6 +47,34 @@ before device cleanup and the call to Linux in `arch/riscv/lib/bootm.c`.
 | E4 | Before `start_kernel` / 检查早期架构初始化、SBI 与控制台 |
 | E5 | `register_console` returned / 早期控制台注册调用已返回 |
 
+The first physical trace reached E0 and E1. The new build keeps the same entry
+and prints V0 through V7 between E1 and E2. V0 through V5 carry 16 hexadecimal
+digits each. Capture them verbatim. T-Head page attributes can differ from QEMU.
+
+实板首版到达 E1。新版在 E1 和 E2 间增加以下标记，原样回传整行，勿省略数值。
+
+| Tag | Reached / 已到达 |
+|---|---|
+| V0 | `setup_vm` before `set_satp_mode`, DTB physical address / 设备树地址 |
+| V1 | Selected SATP mode, 8 in the high nibble means Sv39 / 分页模式 |
+| V2 | Kernel physical base before early alternatives / 即将读取 SBI CPU 信息并应用勘误 |
+| V3 | `PAGE_KERNEL_EXEC` after alternatives / 内核可执行页属性 |
+| V4 | Trampoline PMD before mapping the full kernel / 跳板页表项 |
+| V5 | Planned kernel SATP after DTB and UART mappings / 目标内核页表值 |
+| V6 | `setup_vm` returned / 开始重定位 |
+| V7 | Before `sfence.vma` and first trampoline SATP write / 即将切换页表 |
+
+A final V7 leaves both the translation switch and the first virtual UART
+access in scope. The trampoline has no UART mapping. No physical UART access
+is attempted there. VC, VP and VT report `scause`, `sepc` and `stval` only
+for fatal traps delegated to S-mode with paging off during the instrumented
+window. The handler parks after printing. M-mode failures and bus stalls can
+remain silent. Map VP to the matching `artifacts/d21x-vm-trace/System.map`
+by subtracting the load address and adding the linked `_start` address.
+
+若止于 V7，仍需区分页表切换和首次虚拟 UART 访问。VC、VP、VT 分别为异常码、
+出错指令地址和异常值，仅对该窗口中关闭分页时进入 S 模式的异常有效。打印后需复位。
+
 If E4 is the last marker, interrupt autoboot on reset and try this one-time
 change. Omitting the earlycon baud preserves the UART divisor set by U-Boot.
 Use each command only if the preceding step succeeded. Never run `saveenv`.
@@ -69,7 +97,7 @@ Build the baseline as in `docs/d21x-brom.md`, then use the same host PATH.
 ```sh
 scripts/d21x-trace.sh
 .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py
-.cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-trace \
+.cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-vm \
   --qemu "$D21X_QEMU" --rom "$romdir/artinchip-d21x-nand-rom.bin"
 ```
 

@@ -63,15 +63,15 @@ jobs:
           export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
           scripts/d21x-trace.sh
           .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py
-          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-trace \
+          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-vm \
             --rom output/d21x-rom/artinchip-d21x-nand-rom.bin --qemu .cache/emulator/qemu-system-riscv64 \
             --flash .cache/flash/usr/bin/artinchip-flash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d213ecv-trace-${{ github.sha }}
           path: |
-            artifacts/d21x-trace/
-            artifacts/d21x-brom-trace/firmware-manifest.json
+            artifacts/d21x-vm-trace/
+            artifacts/d21x-brom-vm/firmware-manifest.json
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

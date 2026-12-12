@@ -1,0 +1,115 @@
+Subject: [PATCH] riscv: record D213ECV pre-MMU progress and fatal S-mode traps
+
+GPL-2.0-only. D21x diagnostic builds only, after the E0-E5 patch.
+--- a/arch/riscv/kernel/head.S
++++ b/arch/riscv/kernel/head.S
+@@ -105,2 +105,9 @@
+ 	or a0, a0, a1
++#ifdef CONFIG_D213ECV_EARLY_DEBUG
++	/* Preserve both satp operands and the relocated return address. */
++	m2_byte 86, 0
++	m2_byte 55, 0
++	m2_byte 13, 0
++	m2_byte 10, 0
++#endif
+ 	sfence.vma
+@@ -322,4 +329,14 @@
+ 	csrw CSR_TVEC, a3
++#ifdef CONFIG_D213ECV_EARLY_DEBUG
++	la a3, .Lm2_fault
++	csrw CSR_TVEC, a3
++#endif
+ 	m2_mark 1, 0
+ 	call setup_vm
++#ifdef CONFIG_D213ECV_EARLY_DEBUG
++	m2_byte 86, 0
++	m2_byte 54, 0
++	m2_byte 13, 0
++	m2_byte 10, 0
++#endif
+ #ifdef CONFIG_MMU
+@@ -346,2 +363,56 @@
+ 	tail start_kernel
++
++#ifdef CONFIG_D213ECV_EARLY_DEBUG
++	/* Only while satp is bare. Park on nested faults as in stock head.S. */
++	.balign 4
++.Lm2_fault:
++	la t0, .Lsecondary_park
++	csrw CSR_TVEC, t0
++	csrr t0, CSR_SATP
++	bnez t0, .Lsecondary_park
++	li a0, 'C'
++	csrr a1, CSR_CAUSE
++	call m2_phys_event
++	li a0, 'P'
++	csrr a1, CSR_EPC
++	call m2_phys_event
++	li a0, 'T'
++	csrr a1, CSR_TVAL
++	call m2_phys_event
++	j .Lsecondary_park
++
++	/* a0 = ASCII tag, a1 = value. No stack, SBI or virtual accesses. */
++SYM_FUNC_START(m2_phys_event)
++	m2_byte 86, 0
++	mv a2, a0
++	li a3, 17
++.Lm2_digit:
++	li t0, 0x18710000
++	li t1, 65536
++.Lm2_poll:
++	lw t2, 20(t0)
++	andi t2, t2, 0x20
++	bnez t2, .Lm2_emit
++	addi t1, t1, -1
++	bnez t1, .Lm2_poll
++	ret
++.Lm2_emit:
++	sw a2, 0(t0)
++	fence iorw, iorw
++	addi a3, a3, -1
++	beqz a3, .Lm2_end
++	srli a2, a1, 60
++	slli a1, a1, 4
++	li t1, 10
++	bltu a2, t1, .Lm2_decimal
++	addi a2, a2, 39
++.Lm2_decimal:
++	addi a2, a2, 48
++	j .Lm2_digit
++.Lm2_end:
++	m2_byte 13, 0
++	m2_byte 10, 0
++	ret
++SYM_FUNC_END(m2_phys_event)
++#endif
+ 
+--- a/arch/riscv/mm/init.c
++++ b/arch/riscv/mm/init.c
+@@ -42,2 +42,5 @@
+ unsigned long m2_uart_va;
++extern void m2_phys_event(unsigned long tag, unsigned long value);
++#else
++#define m2_phys_event(tag, value) do { } while (0)
+ #endif
+@@ -1169,3 +1172,5 @@
+ #if defined(CONFIG_64BIT) && !defined(CONFIG_XIP_KERNEL)
++	m2_phys_event('0', dtb_pa);
+ 	set_satp_mode(dtb_pa);
++	m2_phys_event('1', satp_mode);
+ 	set_mmap_rnd_bits_max();
+@@ -1214,3 +1219,5 @@
+ 
++	m2_phys_event('2', kernel_map.phys_addr);
+ 	apply_early_boot_alternatives();
++	m2_phys_event('3', pgprot_val(PAGE_KERNEL_EXEC));
+ 	pt_ops_set_early();
+@@ -1259,2 +1266,3 @@
+ 	 */
++	m2_phys_event('4', pmd_val(trampoline_pmd[pmd_index(kernel_map.virt_addr)]));
+ 	create_kernel_page_table(early_pg_dir, true);
+@@ -1299,2 +1307,3 @@
+ #endif
++	m2_phys_event('5', satp_mode | PFN_DOWN((uintptr_t)early_pg_dir));
+ 	pt_ops_set_fixmap();
