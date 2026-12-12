@@ -10,6 +10,7 @@ The [V6 SPI0 PIO kernel](docs/d21x-nand-pio.md) booted Linux 6.18.67 from
 SPI NAND on this board. The operator logged into Buildroot as root and
 confirmed the release with `uname -a`. The UBIFS root mounted read-write and
 a file written under `/root` survived a software reboot.
+The [V7 candidate and DMAengine experiment](docs/d21x-daily.md) have passed D21x QEMU tests and await board validation.
 The default DDMA build has a known hardware timeout. For the base build, use the [D21x build, QEMU and flash guide (English / 中文)](docs/d21x.md).
 `d213ecv-stage1.img` updates the kernel and root filesystem through an existing
 U-Boot with `artinchip-flash`. The D21x model passed normal and Falcon boots

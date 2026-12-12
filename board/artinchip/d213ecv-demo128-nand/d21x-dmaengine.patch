@@ -1,0 +1,17 @@
+Subject: [PATCH] spi: artinchip: report a completed SPI0 DMAengine page read
+
+GPL-2.0-only. Rescue diagnostic only. Distinguish a successful DMAengine
+transfer from the FIFO fallback when DMA channels are unavailable.
+
+--- a/drivers/spi/spi-artinchip.c
++++ b/drivers/spi/spi-artinchip.c
+@@ -2075,6 +2075,9 @@
+ 	}
+ 
+ 	ret = aic_spi_mem_wait_done(mem, aicspi, tx_dlen + rx_dlen, "data");
++	if (!ret && !aicspi->id && use_dma && rx_dlen == 2048 &&
++	    !IS_ENABLED(CONFIG_ARTINCHIP_DDMA))
++		dev_info_once(aicspi->dev, "SPI0 DMAengine page read complete\n");
+ out:
+ 	if (use_dma)
+ 		spi_controller_dma_unmap_mem_op_data(aicspi->ctlr, op, &sg);

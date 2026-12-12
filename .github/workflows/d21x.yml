@@ -32,7 +32,7 @@ jobs:
           scripts/fetch-ci-reference.sh https://github.com/boa-z/luban.git 6812c56d060c7e88e5e5e831a7c915227485b788 .cache/luban \
             source/opensbi source/uboot-2021.10 source/linux-5.10/include/dt-bindings \
             target/d211/common target/d211/demo128_nand tools/scripts
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/d211-linux-6.18.git d8e6fff434d60e0e5198d70296d8d94df548962d .cache/linux
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/d211-linux-6.18.git d9141acd5ef5311e8180a39037dfa7322381f582 .cache/linux
           git -C .cache/linux fetch --depth=1 origin 573e4b4f97db681be4b38664b6fb78b8dbd12620
       - name: Build OS and validate flash container
         run: |
@@ -93,10 +93,30 @@ jobs:
           .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --thead-mae --pio \
             --brom artifacts/d21x-brom-nand-pio --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
             --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - name: Check daily console handoff and NAND persistence
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
+          scripts/d21x-trace.sh --daily-pio
+          .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py --daily-pio
+          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --pio \
+            --brom artifacts/d21x-brom-daily-pio --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
+            --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - name: Exercise DMAengine page reads and rescue without a root volume
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
+          scripts/d21x-trace.sh --rescue-dmaengine
+          .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py --rescue-dmaengine
+          .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --thead-mae --rescue --dmaengine \
+            --brom artifacts/d21x-brom-rescue-dmaengine --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
+            --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d213ecv-trace-${{ github.sha }}
           path: |
+            artifacts/d21x-daily-pio-trace/trace.itb
+            artifacts/d21x-brom-daily-pio/firmware-manifest.json
+            artifacts/d21x-rescue-dmaengine-trace/trace.itb
+            artifacts/d21x-brom-rescue-dmaengine/firmware-manifest.json
             artifacts/d21x-nand-pio-trace/trace.itb
             artifacts/d21x-brom-nand-pio/firmware-manifest.json
             artifacts/d21x-rescue-pio-trace/trace.itb

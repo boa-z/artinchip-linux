@@ -9,7 +9,7 @@ reference=$(realpath "${1:?provide a d211-linux-6.18 Git checkout}")
 vendor=$(realpath "${2:?provide a Luban Git checkout}")
 release=6.18.67
 base=573e4b4f97db681be4b38664b6fb78b8dbd12620
-tip=d8e6fff434d60e0e5198d70296d8d94df548962d
+tip=d9141acd5ef5311e8180a39037dfa7322381f582
 luban=6812c56d060c7e88e5e5e831a7c915227485b788
 board=$PWD/board/artinchip/d213ecv-demo128-nand
 work=$PWD/output/d21x-$release
@@ -27,15 +27,16 @@ if [[ ! -e $archive ]]; then
 fi
 echo "5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c  $archive" | sha256sum -c
 git -C "$reference" diff --no-renames --full-index --no-ext-diff --no-color "$base" "$tip" -- . ':!drivers/net/wireless' > "$work/soc.patch"
-echo "650eba9e07268f5d0fef9e40b1ac9acfc84bd13799b7f7e7a102e81d381f3de6  $work/soc.patch" | sha256sum -c
+echo "4b4f6d7d3ce95efcdcf4a2585444d3e18a193e2077cb5b8b3d4ff2760f76bdd9  $work/soc.patch" | sha256sum -c
 kernel=$work/linux-$release
 if [[ ! -f $kernel/.prepared ]]; then
     tar -xf "$archive" -C "$work"
     patch --batch --fuzz=0 -p1 -d "$kernel" < "$work/soc.patch"
-    patch --batch --fuzz=0 -p1 -d "$kernel" < "$board/hashes/linux/0001-spi-artinchip-use-chipselect-accessor.patch"
-    touch "$kernel/.prepared"
+    echo "$tip" > "$kernel/.prepared"
+elif [[ $(cat "$kernel/.prepared") != "$tip" ]]; then
+    echo "Stale kernel sources. Move $kernel aside and rerun." >&2
+    exit 1
 fi
-scripts/d21x-early.sh "$kernel"
 cp -r "$board/dts/artinchip" "$kernel/arch/riscv/boot/dts/"
 cat "$board/d21x-cpu.dtsi" >> "$kernel/arch/riscv/boot/dts/artinchip/d213ecv-demo128-nand.dts"
 cd "$kernel"

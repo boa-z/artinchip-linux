@@ -105,7 +105,9 @@ def prepare(args, tmp):
     out = args.brom
     manifest = json.loads((out / 'firmware-manifest.json').read_text())
     payloads = extract(out / 'd213ecv-brom.img', manifest, args.flash)
-    if args.trace:
+    if args.pio and not args.trace:
+        require(manifest['kernel_source'].get('profile') == 'daily-pio', 'Expected daily PIO build')
+    if args.trace or args.pio:
         require('diagnostic' in manifest['kernel_source'], 'Expected a trace build')
         plan = json.loads(subprocess.check_output([args.flash, 'burn', out / 'd213ecv-brom.img',
                                                    '--partition', 'kernel', '--plan', '--json']))
