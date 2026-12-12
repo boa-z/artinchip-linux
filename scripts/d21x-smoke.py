@@ -52,15 +52,21 @@ def console(cmd):
                 proc.kill()
 
 
-def boot(cmd, release, cold, second, require_uboot=False):
+def boot(cmd, release, cold, second, require_uboot=False, trace=False):
     with console(cmd) as (expect, serial):
         if require_uboot:
             expect(b'D21x boot ROM: SPI NAND SPL')
             expect(b'U-Boot SPL 2021.10')
             expect(b'Jumping to U-Boot via RISC-V OpenSBI')
             expect(b'Boot experimental Linux from NAND')
+        if trace:
+            expect(b'Starting kernel ...')
+            for n in range(5):
+                expect(f'E{n}\r\n'.encode())
         if not cold or require_uboot:
             expect(b'Linux version ' + release.encode() + b' ')
+            if trace:
+                expect(b'E5\r\n')
             expect(b'UBIFS: mounted UBI device 0')
         expect(b'artinchip-linux login:')
         serial.write(b'root\r')
@@ -131,7 +137,7 @@ def emulate(args, tmp, fit, root, release, boot_parts=None):
                 'console=ttyS0,115200 earlycon=sbi mtdparts=spi0.0:64m@32m(ubiroot) '
                 'ubi.mtd=ubiroot root=ubi0:rootfs rootfstype=ubifs rw init=/linuxrc panic=-1']
     for second in (False, True):
-        boot(cmd, release, cold, second, require_uboot=bool(boot_parts))
+        boot(cmd, release, cold, second, require_uboot=bool(boot_parts), trace=args.trace)
     print('D21x QEMU login, UBIFS write and persistence passed')
 
 
@@ -143,7 +149,10 @@ if __name__ == '__main__':
     mode.add_argument('--base', type=Path, help='optional factory NAND raw file for SPL and U-Boot')
     mode.add_argument('--brom', type=Path, help='stage-0 artifact directory for a blank NAND test')
     parser.add_argument('--rom', type=Path, help='D21x executable NAND ROM from QEMU')
+    parser.add_argument('--trace', action='store_true', help='require kernel-only plan and E0 through E5 on both boots')
     args = parser.parse_args()
+    if args.trace and not args.brom:
+        parser.error('--trace requires --brom')
     if bool(args.brom) != bool(args.rom):
         parser.error('--brom and --rom must be used together')
     with tempfile.TemporaryDirectory() as directory:

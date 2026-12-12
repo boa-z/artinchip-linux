@@ -1,0 +1,80 @@
+# D213ECV-DEMO-V4-0 BROM diagnostic / BROM 诊断镜像
+
+For the 128 MiB DDR3 / W25N01GV board already reaching `Starting kernel ...`
+with the D21x BROM candidate. Use the file in `artifacts/d21x-brom-trace/`.
+Its basename also occurs in the baseline directory. Verify the checksum here.
+The container includes the vendor DDR updater. Keep it local for evaluation.
+The physical USB transfer, NAND write and Linux 6.18.67 boot need board logs.
+
+仅适用于已刷入本项目 BROM 基线、能够进入 U-Boot 的上述板型。诊断目录和基线目录
+有同名文件，请在诊断目录核对 SHA256。先备份现有 kernel，保留可用的恢复镜像。
+进入 USB BROM 模式，使用 artinchip-flash 0.2.2，将 PORT-PATH 替换成实际设备路径。
+
+```sh
+sha256sum -c SHA256SUMS
+artinchip-flash scan
+artinchip-flash info --device PORT-PATH --json
+artinchip-flash burn d213ecv-brom.img --partition kernel --plan --json
+```
+
+Check Stage 0, mode 1, five RAM updater entries, image.info and only one
+selected NAND target, `image.target.kernel`. Stop on mismatch. The following
+command replaces kernel. Omitting the selector risks replacing the boot chain,
+environment and root filesystem. No Recovery target is included.
+
+确认 Stage 0、mode 1、五个 RAM updater、image.info，唯一选中的 NAND 目标应为 kernel。
+下条命令实际写入。务必保留 `--partition kernel`，避免覆盖引导链、环境和根文件系统。
+
+```sh
+artinchip-flash burn d213ecv-brom.img --device PORT-PATH --partition kernel --log-file burn.log
+```
+
+Switch back to NAND and capture UART0 at 115200 8N1 from power-on. Record the
+kernel hash and last marker. Each marker is positive evidence only. A silent
+UART or a failed MMIO access can hide progress. U-Boot prints its final line
+before device cleanup and the call to Linux in `arch/riscv/lib/bootm.c`.
+
+切回 NAND，断电重启，从上电开始记录 UART0 115200 8N1，回传完整日志和内核哈希。
+标记缺失也可能是串口不可用。失败时复位，必要时通过 BROM 只刷回原基线的 kernel。
+
+| Last marker | Reached / 已到达 |
+|---|---|
+| none | Check U-Boot cleanup, entry and UART / 检查交接、入口和 UART |
+| E0 | `_start_kernel` / 已进入 Linux 汇编入口 |
+| E1 | Before `setup_vm` / 即将建页表，尚未确认 MMU 切换 |
+| E2 | Returned from `relocate_enable_mmu` / 已通过虚拟地址访问 UART |
+| E3 | Before `soc_early_init` / 即将初始化 SoC |
+| E4 | Before `start_kernel` / 检查早期架构初始化、SBI 与控制台 |
+| E5 | `register_console` returned / 早期控制台注册调用已返回 |
+
+If E4 is the last marker, interrupt autoboot on reset and try this one-time
+change. Omitting the earlycon baud preserves the UART divisor set by U-Boot.
+Use each command only if the preceding step succeeded. Never run `saveenv`.
+
+若止于 E4，复位打断倒计时，逐条执行，失败即停。临时沿用 U-Boot 串口分频，不保存环境。
+
+```text
+setenv earlycon uart8250,mmio32,0x18710000
+run set_nand_bootargs
+printenv bootargs
+loadknl mtd kernel 0x41200000
+iminfo 0x41200000
+bootm 0x41200000#conf-1
+```
+
+## Reproduce / 复现
+
+Build the baseline as in `docs/d21x-brom.md`, then use the same host PATH.
+
+```sh
+scripts/d21x-trace.sh
+.cache/firmware-venv/bin/python scripts/d21x-brom-trace.py
+.cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-trace \
+  --qemu "$D21X_QEMU" --rom "$romdir/artinchip-d21x-nand-rom.bin"
+```
+
+The BROM diagnostic uses `trace.itb` at 0x40000000. The separate SD controls
+`base.itb` and `offset.itb` use the original Image at 0x40000000 and 0x40200000.
+`trace2.itb` uses instrumentation at 0x40200000. Only the first trace FIT is
+exercised by this model test. The header offset alone does not establish a
+load-address failure. QEMU does not validate the physical flash transport.

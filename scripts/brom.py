@@ -105,6 +105,13 @@ def prepare(args, tmp):
     out = args.brom
     manifest = json.loads((out / 'firmware-manifest.json').read_text())
     payloads = extract(out / 'd213ecv-brom.img', manifest, args.flash)
+    if args.trace:
+        require('diagnostic' in manifest['kernel_source'], 'Expected a trace build')
+        plan = json.loads(subprocess.check_output([args.flash, 'burn', out / 'd213ecv-brom.img',
+                                                   '--partition', 'kernel', '--plan', '--json']))
+        selected = [(c['name'], c['partition']) for c in plan['components'] if c['selected']]
+        require(plan['mode'] == 1 and selected == [('image.updater.' + k, '') for k in UPDATER] +
+                [('image.info', ''), ('image.target.kernel', 'kernel')], 'Expected kernel-only BROM plan')
     components = {key: payloads['image.target.' + key] for key in TARGETS}
     fit, root, env, spl = [tmp / name for name in ('kernel.itb', 'root.ubifs', 'env.bin', 'spl.aic')]
     for path, key in [(fit, 'kernel'), (root, 'rootfs'), (env, 'env'), (spl, 'spl')]:

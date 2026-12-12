@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Package a BROM diagnostic with the same boot chain as the tested candidate."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from boot_contract import check_config
+from firmware import ROOT, check_fit, fdtget, require, sha256
+
+
+def main():
+    base = ROOT / 'artifacts/d21x-brom'
+    debug = ROOT / 'artifacts/d21x-trace'
+    for directory in (base, debug):
+        subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=directory, check=True)
+    original = json.loads((base / 'firmware-manifest.json').read_text())
+    source = original['kernel_source'].copy()
+    fit = debug / 'trace.itb'
+    baseline = debug / 'base.itb'
+    require(check_fit(baseline, True) == source['fit'], 'Wrong BROM baseline')
+    report = check_fit(fit, True)
+    images = report['images']
+    require(images[1:] == source['fit']['images'][1:] and images[0]['release'] == source['linux']
+            and images[0]['sha256'] != source['fit']['images'][0]['sha256'], 'Expected only Linux to change')
+    for prop in ('load', 'entry'):
+        require(fdtget(fit, '/images/kernel', prop, 'x') == '40000000', 'Unexpected trace address')
+    config = debug / 'trace.config'
+    patch, = debug.glob('*.patch')
+    source.pop('firmware')  # Stage 1 container belongs to the uninstrumented build.
+    source.update(fit=report, config=check_config(config, diagnostic=True),
+                  diagnostic={'base_brom': original['firmware']['sha256'], 'patch': sha256(patch),
+                              'config': sha256(config), 'fit': sha256(fit),
+                              'revision': (debug / 'trace-source.txt').read_text().strip()})
+    with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
+        stage = Path(tmp) / 'package'
+        manifest = Path(tmp) / 'trace.json'
+        manifest.write_text(json.dumps(source))
+        subprocess.run([sys.executable, 'scripts/firmware.py', 'pack', '--components',
+                        '.cache/vendor-boot/d21x-components', '--rootfs',
+                        'output/d213ecv-demo128-nand/images/rootfs.ubifs', '--kernel', fit,
+                        '--output', stage, '--system-update', '--d21x-brom', manifest], cwd=ROOT, check=True)
+        result = json.loads((stage / 'firmware-manifest.json').read_text())
+
+        def unchanged(build):
+            return [c for c in build['firmware']['components'] if c['name'] not in ('image.info', 'image.target.kernel')]
+
+        require(unchanged(original) == unchanged(result), 'Unexpected change outside kernel')
+        dest = base.with_name('d21x-brom-trace')
+        dest.mkdir(exist_ok=True)
+        for item in stage.iterdir():
+            item.replace(dest / item.name)
+        print(sha256(dest / 'd213ecv-brom.img'), 'd21x-brom-trace/d213ecv-brom.img')
+
+
+if __name__ == '__main__':
+    main()

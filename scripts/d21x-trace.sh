@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Build diagnostic FITs from the completed D21x build without changing its tree.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$(id -u)" != 0
+jobs=${JOBS:-4}
+[[ "$jobs" =~ ^[1-8]$ ]]
+release=6.18.67
+work=$PWD/output/d21x-$release
+kernel=$work/linux-$release
+trace=$(mktemp -d "$work/trace.XXXXXXXX")
+trap 'rm -rf "$trace"' EXIT
+host=$PWD/output/d213ecv-demo128-nand/host
+export PATH="$host/bin:$PATH"
+export ARCH=riscv CROSS_COMPILE="$host/bin/riscv64-linux-" LC_ALL=C TZ=UTC
+export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
+export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
+board=board/artinchip/d213ecv-demo128-nand
+cp -a --reflink=auto "$kernel/." "$trace/"
+patch --batch --fuzz=0 -p1 -d "$trace" < "$board/debug-patches/0001-riscv-opt-in-early-uart-markers.patch"
+"$trace/scripts/config" --file "$trace/.config" --enable D213ECV_EARLY_DEBUG
+make -C "$trace" olddefconfig
+grep -qx CONFIG_D213ECV_EARLY_DEBUG=y "$trace/.config"
+make -C "$trace" -j"$jobs" Image
+cp "$trace/arch/riscv/boot/Image" "$work/trace-Image"
+cp "$trace/.config" "$work/trace.config"
+out=artifacts/d21x-trace
+mkdir -p "$out"
+boot=$kernel/arch/riscv/boot
+cmp "$kernel/.config" artifacts/d21x/linux.config
+make_fit() {
+    python3 scripts/make-kernel-fit.py --kernel "$1" --load "$2" --output "$out/$3.itb" \
+        --dtb "$boot/dts/artinchip/d213ecv-demo128-nand.dtb" \
+        --opensbi "$work/sbi/platform/generic/firmware/fw_dynamic.bin"
+}
+make_fit "$boot/Image" 0x40000000 base
+cmp artifacts/d21x/kernel.itb "$out/base.itb"
+make_fit "$boot/Image" 0x40200000 offset
+make_fit "$work/trace-Image" 0x40000000 trace
+make_fit "$work/trace-Image" 0x40200000 trace2
+cp "$work/trace.config" artifacts/d21x/{linux.config,OpenSBI.LICENSE,manifest.json} "$out/"
+cp "$board/debug-patches/0001-riscv-opt-in-early-uart-markers.patch" "$out/"
+git rev-parse HEAD > "$out/trace-source.txt"
+(cd "$out" && sha256sum *.itb *.json *.txt *.config *.patch OpenSBI.LICENSE > SHA256SUMS)
