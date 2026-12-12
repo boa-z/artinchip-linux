@@ -71,7 +71,7 @@ def main():
     };
     configurations {
         default = "conf-1";
-        conf-1 { firmware = "opensbi"; kernel = "kernel"; fdt = "fdt-1"; };
+        conf-1 { description = "Boot Linux kernel with FDT blob"; firmware = "opensbi"; kernel = "kernel"; fdt = "fdt-1"; };
     };
 };
 '''

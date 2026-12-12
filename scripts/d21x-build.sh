@@ -16,9 +16,8 @@ work=$PWD/output/d21x-$release
 host=$PWD/output/d213ecv-demo128-nand/host
 archive=$PWD/.cache/dl/linux/linux-$release.tar.xz
 mkdir -p "$work" "$(dirname "$archive")"
-if [[ ! -x $host/bin/riscv64-linux-gcc ]]; then
-    JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand
-fi
+JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand
+export PATH="$host/bin:$PATH"
 export ARCH=riscv CROSS_COMPILE="$host/bin/riscv64-linux-" LC_ALL=C TZ=UTC
 export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
 export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
@@ -42,7 +41,7 @@ cd "$kernel"
 make d211_demo128_nand_defconfig
 scripts/kconfig/merge_config.sh -m .config "$board/linux-minimal.fragment" "$board/d21x.fragment"
 make olddefconfig
-make -j"$jobs" Image.gz artinchip/d213ecv-demo128-nand.dtb
+make -j"$jobs" Image artinchip/d213ecv-demo128-nand.dtb
 test "$(cat include/config/kernel.release)" = "$release"
 mkdir -p "$work/opensbi"
 git -C "$vendor" archive "$luban:source/opensbi" | tar -xf - -C "$work/opensbi"
@@ -59,7 +58,8 @@ end=$(awk '$3 == "_fw_end" {print $1}' <<<"$symbols")
     exit 1
 }
 cd "$work/../.."
-python3 scripts/make-kernel-fit.py --kernel "$kernel/arch/riscv/boot/Image.gz" \
+python3 scripts/make-kernel-fit.py --kernel "$kernel/arch/riscv/boot/Image" \
     --dtb "$kernel/arch/riscv/boot/dts/artinchip/d213ecv-demo128-nand.dtb" \
     --opensbi "$sbi.bin" \
     --legacy-baseline --output artifacts/d21x/kernel.itb
+.cache/firmware-venv/bin/python scripts/d21x-pack.py "$release" "$base" "$tip" "$luban"

@@ -1,0 +1,54 @@
+name: D213ECV stage 1 and NAND boot
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: d21x-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare dependencies
+        run: |
+          scripts/host-deps.sh --install
+          sudo apt-get install -y bison flex libssl-dev python3-venv device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev
+          python3 -m venv .cache/firmware-venv
+          .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
+          curl -fsSL --retry 3 https://github.com/boa-z/artinchip-flash/releases/download/v0.2.2/artinchip-flash-cli-linux-x64.deb -o .cache/flash.deb
+          echo '913d45eeeac5ee8c869235298c6a9d1763e3b2a12e192e7322ed5fdfd962fb7b  .cache/flash.deb' | sha256sum -c
+          dpkg-deb -x .cache/flash.deb .cache/flash
+      - name: Fetch pinned sources
+        run: |
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/luban.git 6812c56d060c7e88e5e5e831a7c915227485b788 .cache/luban source/opensbi
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/d211-linux-6.18.git d8e6fff434d60e0e5198d70296d8d94df548962d .cache/linux
+          git -C .cache/linux fetch --depth=1 origin 573e4b4f97db681be4b38664b6fb78b8dbd12620
+      - name: Build OS and validate flash container
+        run: |
+          scripts/d21x-build.sh .cache/linux .cache/luban
+          (cd artifacts/d21x && sha256sum -c SHA256SUMS)
+          python3 -m unittest discover -s tests -v
+      - name: Build the D21x machine
+        run: |
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
+          mkdir .cache/emulator
+          cd .cache/emulator
+          ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
+          ninja -j4 qemu-system-riscv64
+      - name: Verify CLI plan and boot twice with emulated W25N01GV
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PWD/output/d213ecv-demo128-nand/host/sbin:$PATH"
+          python3 scripts/d21x-smoke.py --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: d213ecv-stage1-${{ github.sha }}
+          path: artifacts/d21x/
+          if-no-files-found: error

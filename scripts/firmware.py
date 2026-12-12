@@ -230,6 +230,31 @@ def system_update_env(source, destination):
     return result
 
 
+def nand_config(target, version):
+    cfg = {'spi-nand': {'size': '128m', 'partitions': {}}, 'image': {
+        'info': {'platform': 'd211', 'product': 'demo128_nand', 'version': version,
+                 'media': {'type': 'spi-nand', 'device_id': 0,
+                           'array_organization': [{'page': '2k', 'block': '128k'}]}},
+        'updater': {}, 'target': target}}
+    for name, p in partitions().items():
+        # The vendor parser accepts unit-suffixed or hexadecimal sizes.
+        entry = {'size': hex(p['size'])}
+        if 'volume' in p:
+            entry['ubi'] = {p['volume']: {'size': '-'}}
+        cfg['spi-nand']['partitions'][name] = entry
+    return cfg
+
+
+def write_image(stage, cfg, system_update=False):
+    (stage / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
+    subprocess.run([sys.executable, str(ROOT / 'tools/vendor/aic/mk_image.py'),
+                    '-d', str(stage), '-c', str(stage / 'image_cfg.json'), '-o', str(stage)], check=True)
+    images = list(stage.glob('*.img'))
+    require(len(images) == 1, 'Vendor packer did not produce exactly one NAND image')
+    result = verify_image(images[0], allow_system_update=system_update)
+    return images[0], result
+
+
 def pack(args):
     parts = partitions()
     system_update = getattr(args, 'system_update', False)
@@ -282,29 +307,14 @@ def pack(args):
                     ('env', 'nand-env.bin', ['env', 'env_r']),
                     ('logo', 'logo.itb', ['logo'])):
                 target[key] = {'file': filename, 'attr': ['mtd', 'required'], 'part': targets}
-        cfg = {'spi-nand': {'size': '128m', 'partitions': {}}, 'image': {
-            'info': {'platform': 'd211', 'product': 'demo128_nand', 'version': '1.0.0',
-                     'media': {'type': 'spi-nand', 'device_id': 0,
-                               'array_organization': [{'page': '2k', 'block': '128k'}]}},
-            'updater': {}, 'target': target}}
-        for name, p in parts.items():
-            # The vendor parser accepts unit-suffixed or hexadecimal sizes.
-            entry = {'size': hex(p['size'])}
-            if 'volume' in p:
-                entry['ubi'] = {p['volume']: {'size': '-'}}
-            cfg['spi-nand']['partitions'][name] = entry
+        cfg = nand_config(target, '1.0.0')
         for key, name, address, run in (
                 ('ddr', names[0], '0x00103000', True), ('env', names[1], '0x41000000', False),
                 ('uboot', names[2], '0x41100000', False), ('logo', names[3], '0x42400000', False),
                 ('spl', names[4], '0x40000000', True)):
             cfg['image']['updater'][key] = {'file': name, 'ram': address,
                                           'attr': ['required', 'run'] if run else ['required']}
-        (stage / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
-        subprocess.run([sys.executable, str(ROOT / 'tools/vendor/aic/mk_image.py'),
-                        '-d', str(stage), '-c', str(stage / 'image_cfg.json'), '-o', str(stage)], check=True)
-        images = list(stage.glob('*.img'))
-        require(len(images) == 1, 'Vendor packer did not produce exactly one NAND image')
-        result = verify_image(images[0], allow_system_update=system_update)
+        image, result = write_image(stage, cfg, system_update)
         if system_update:
             payloads = {record['name']: record['sha256'] for record in result['components']}
             require(payloads.get('image.updater.env') == provenance['sha256']['env.bin'],
@@ -314,7 +324,7 @@ def pack(args):
         filename = ('d213ecv-linux510-system-update.img' if vendor510 else
                     'd213ecv-linux618-system-update.img' if system_update else 'd213ecv-demo128-nand.img')
         final = args.output / filename
-        shutil.copyfile(images[0], final)
+        shutil.copyfile(image, final)
         shutil.copyfile(stage / 'image_cfg.json', args.output / 'image_cfg.json')
     commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
     dirty = bool(subprocess.check_output(['git', '-C', str(ROOT), 'status', '--porcelain'], text=True))
