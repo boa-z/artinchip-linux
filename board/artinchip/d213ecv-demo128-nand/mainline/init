@@ -1,0 +1,11 @@
+#!/bin/sh
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+echo 'D213ECV mainline RAM diagnostics'
+uname -a
+cat /proc/cmdline /proc/mounts /proc/cpuinfo
+export PS1='m3-ram# '
+while :; do sh -i; sleep 1; done

@@ -1,5 +1,7 @@
 # artinchip-linux
 
+[Mainline D213ECV boot](docs/m3-mainline.md) reached a BusyBox RAM shell on physical hardware with upstream Linux 7.4-rc6.
+
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are
 the integration boundaries. M1 imports pinned reference boot/kernel sources,

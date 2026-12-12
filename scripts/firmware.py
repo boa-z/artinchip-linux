@@ -165,7 +165,7 @@ def check_env(path):
     return {'crc': 'passed', 'partition_layout': 'factory', 'root_mtd': 10}
 
 
-def verify_image(path, allow_system_update=False):
+def verify_image(path, allow_system_update=False, *, kernel_only=False):
     data = path.read_bytes()
     require(len(data) >= 2048, 'Truncated firmware header')
     require(data[:8].rstrip(b'\0') == b'AIC.FW', 'Invalid AiBurn image magic')
@@ -205,7 +205,11 @@ def verify_image(path, allow_system_update=False):
             require(part == '', 'RAM updater or header targets a NAND partition')
         records.append({'name': name, 'partition': part, 'bytes': size,
                         'sha256': hashlib.sha256(data[pos:pos + size]).hexdigest()})
-    require('image.target.rootfs' in seen, 'No rootfs update in firmware')
+    if kernel_only:
+        require(not allow_system_update and seen == updaters | {'image.info', 'image.target.kernel'},
+                'Expected five RAM updaters and only a kernel target')
+    else:
+        require('image.target.rootfs' in seen, 'No rootfs update in firmware')
     if allow_system_update:
         require(set(allowed).issubset(seen), 'System update requires SPL, U-Boot, both environments, logo, kernel and rootfs')
     return {'components': records, 'recovery_targeted': False,
@@ -253,13 +257,13 @@ def nand_config(target, version):
     return cfg
 
 
-def write_image(stage, cfg, system_update=False):
+def write_image(stage, cfg, system_update=False, *, kernel_only=False):
     (stage / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
     subprocess.run([sys.executable, str(ROOT / 'tools/vendor/aic/mk_image.py'),
                     '-d', str(stage), '-c', str(stage / 'image_cfg.json'), '-o', str(stage)], check=True)
     images = list(stage.glob('*.img'))
     require(len(images) == 1, 'Vendor packer did not produce exactly one NAND image')
-    result = verify_image(images[0], allow_system_update=system_update)
+    result = verify_image(images[0], allow_system_update=system_update, kernel_only=kernel_only)
     return images[0], result
 
 

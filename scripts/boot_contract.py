@@ -23,7 +23,15 @@ def check_dtb(path):
     isa = prop(path, cpu, 'riscv,isa')
     require(isa.startswith('rv64'), 'DTB CPU ISA is not RV64')
     require(cells(path, '/cpus', 'timebase-frequency')[0] > 0, 'DTB timer frequency invalid')
-    require(prop(path, uart, 'compatible') == 'artinchip,aic-uart-v1.0', 'DTB UART match mismatch')
+    if prop(path, '/', 'compatible').split()[0] == 'artinchip,d213ecv-demo-v4-0':
+        plic = '/soc/interrupt-controller@20000000'
+        require(prop(path, uart, 'compatible') == 'ns16550a' and cells(path, uart, 'clock-frequency') == [48000000],
+                'Mainline UART mismatch')
+        require(cells(path, uart, 'interrupts-extended') == [cells(path, plic, 'phandle')[0], 76] and
+                cells(path, plic, '#interrupt-cells') == [1] and cells(path, plic, 'riscv,ndev') == [159],
+                'Mainline UART interrupt mismatch')
+    else:
+        require(prop(path, uart, 'compatible') == 'artinchip,aic-uart-v1.0', 'DTB UART match mismatch')
     require(cells(path, uart, 'reg')[:2] == [0, 0x18710000], 'DTB UART address mismatch')
     require(cells(path, uart, 'reg-shift') == [2] and cells(path, uart, 'reg-io-width') == [4], 'DTB UART access mismatch')
     require(prop(path, uart, 'status') == 'okay', 'DTB console UART disabled')
