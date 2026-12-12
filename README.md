@@ -15,6 +15,8 @@ command reads the Linux FIT again through U-Boot MTD for comparison.
 The [P1 development branch](docs/d213-p1.md) adds Linux DRM/KMS, V4L2,
 ASoC and peripheral tests on QEMU. The P0 hardware result above applies
 only to the earlier image. The synthetic display profile is for simulation.
+The [P2 integration](docs/d213-p2.md) adds GE to DRM buffer sharing, RGB565,
+grayscale JPEG, DVP buffer lifetime checks, I²S rate changes and SMBus reads.
 See the
 [platform architecture and full BROM build](docs/architecture.md),
 [hardware naming](docs/hardware-naming.md), [Buildroot targets](docs/buildroot-targets.md)
