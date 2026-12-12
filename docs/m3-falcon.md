@@ -4,10 +4,50 @@ For a D213ECV-DEMO-V4-0 with the V7 Daily PIO boot partitions already installed.
 The packaged USB updater still uses the V7 DDR PBP, SPL and U-Boot. Normal NAND
 boot uses the vendor DDR PBP and SPL 2021.10, followed by OpenSBI 1.9, U-Boot
 2026.10 and upstream Linux 7.4-rc6 with an in-memory BusyBox root. This is an
-experimental upgrade for a provisioned board. The first board trial reached OpenSBI 1.9, U-Boot 2026.10 and Linux before
-a supervisor load access fault during PLIC probe. Board verification of the
-updated control DTB is pending. The full upgrade and rollback overwrite custom
-environment settings and the previous Falcon DTB.
+experimental upgrade for a provisioned board. The full upgrade and rollback
+overwrite custom environment settings and the previous Falcon DTB.
+
+## Hardware result
+
+The first board trial faulted at `0x20002080` during PLIC probe. On the
+retest with the updated OpenSBI control DTB, Linux mapped 160 interrupts,
+handed UART0 over to ttyS0, passed the W+X check and executed `/init`.
+The operator's serial capture ends at the BusyBox prompt. Selected lines
+in boot order follow.
+
+```text
+[SPL]: Boot device = 5(BD_SPINAND)
+Jumping to Linux via RISC-V OpenSBI
+U-Boot 2026.10 (Jan 01 2026 - 00:00:00 +0000)
+SBI specification v3.0 detected
+SBI implementation ID=0x1 Version=0x10009
+riscv-plic: interrupt-controller@20000000: mapped 160 interrupts with 1 handlers for 2 contexts.
+printk: console [ttyS0] enabled
+Checked W+X mappings: passed, no W+X pages found
+Run /init as init process
+D213ECV mainline RAM diagnostics
+Linux (none) 7.4.0-rc6 #1 PREEMPT_DYNAMIC 2026-01-01 00:00:00 UTC riscv64 GNU/Linux
+console=ttyS0,115200n8 earlycon rdinit=/init
+rootfs / rootfs rw,size=56716k,nr_inodes=14179 0 0
+m3-ram#
+```
+
+Both serial captures show the same SHA256 values for the two inner FIT
+payloads. U-Boot verified both. These match the local artifacts built at
+`78074ef3b7be0dc53fc3c70bbd67f316e13ac760`.
+
+```text
+f560b80068cc61de52908ebf7048328d1d47e57a036808b081aaf94d071fc00c  Image.gz
+2bc33447011ca5283f54b41bd9f5e793771dfd3df84cc17702e37ffb19702ae5  d213ecv.dtb
+```
+
+The full upgrade and the kernel-only update carry the same outer FIT.
+The serial log cannot distinguish the USB packages. It establishes NAND
+boot through SPL and a writable RAM root. Linux NAND access, persistence
+and interactive UART receive still need separate checks.
+
+实板已通过 PLIC 初始化并进入 `m3-ram#`。已到达该提示符的板子无需重刷。
+`/init` 通过 `/dev/console` 启动 shell，缺少控制终端时会提示作业控制已关闭。
 
 ## PLIC update for boards already running the Falcon experiment
 
@@ -39,7 +79,7 @@ base + 0x1ffffc in `plic_delegate()`. Only the outer FIT's control DTB uses
 this match to isolate firmware delegation from the Linux edge IRQ quirk.
 The D21x model uses a SiFive PLIC which ignores this register. The `modern`
 test traces the MMIO write because both firmware variants reach a shell in
-that model. Confirmation of the access permission change requires real silicon.
+that model. The board retest confirms the previously failing probe completes.
 
 ## USB BROM 首次完整升级（从 V7 切换）
 
@@ -86,8 +126,10 @@ cat /proc/cmdline
 cat /proc/mounts
 cat /proc/cpuinfo
 cat /proc/interrupts
+cat /proc/uptime
 sleep 2
 cat /proc/uptime
+cat /proc/interrupts
 ```
 
 ## 回退
