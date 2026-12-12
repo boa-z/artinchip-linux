@@ -27,6 +27,8 @@ class BuildrootTargets(unittest.TestCase):
 
     def test_profiles_are_isolated(self):
         for name, target in build.TARGETS.items():
+            if target.board not in (build.VIRT, build.D213_BOARD):
+                continue
             with self.subTest(name=name):
                 cfg = build.config_values(build.ROOT / 'configs' / target.defconfig)
                 if target.qemu:

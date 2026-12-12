@@ -202,7 +202,8 @@ def artifacts(output, profile):
                     'BR2_GCC_VERSION', 'BR2_BINUTILS_VERSION', 'BR2_BUSYBOX_VERSION')
     commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
     dirty = bool(subprocess.check_output(['git', '-C', str(ROOT), 'status', '--porcelain'], text=True))
-    qemu = subprocess.check_output(['qemu-system-riscv64', '--version'], text=True).splitlines()[0]
+    qemu = (subprocess.check_output(['qemu-system-riscv64', '--version'], text=True).splitlines()[0]
+            if shutil.which('qemu-system-riscv64') else None)
     packages = sorted(p.name for p in (output / 'build').iterdir()
                       if p.is_dir() and (p / '.stamp_built').exists())
     manifest = {'project_commit': commit, 'working_tree_dirty': dirty, 'profile': profile,
@@ -212,7 +213,8 @@ def artifacts(output, profile):
                 'sha256': {p.name: digest(p) for p in sorted(dest.iterdir()) if p.is_file()}}
     if not target.qemu:
         sources = ROOT / target.board.directory / 'vendor-sources.json'
-        manifest['vendor_sources'] = json.loads(sources.read_text())
+        if sources.is_file():
+            manifest['vendor_sources'] = json.loads(sources.read_text())
         manifest['hardware_boot'] = 'not_verified'
         if kernel:
             release = next((output / 'build').glob('linux-*/include/config/kernel.release'))

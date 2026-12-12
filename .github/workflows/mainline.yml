@@ -13,11 +13,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   boot:
-    name: D213ECV ${{ matrix.mode }}
+    name: ${{ matrix.board }} ${{ matrix.mode }}
     strategy:
       fail-fast: false
       matrix:
+        board: [d213ecv-demo-v4-0]
+        mode: [pio, rx-dma]
         include:
+          - board: d213ecv-demo-v4-0
+            target: d213ecv-demo128-nand
+            build: scripts/d21x-mainline.sh
+            firmware: scripts/d21x-modern.sh
+            qtest: artinchip-d21x-test
           - mode: pio
             dma: '0'
             preload: '0'
@@ -25,6 +32,10 @@ jobs:
             dma: '1'
             preload: '1'
     env:
+      TARGET: ${{ matrix.target }}
+      MAINLINE: ${{ matrix.build }}
+      FIRMWARE: ${{ matrix.firmware }}
+      QTEST: ${{ matrix.qtest }}
       D21X_SPI_DMA: ${{ matrix.dma }}
       D21X_PRELOAD_ONLY: ${{ matrix.preload }}
     runs-on: ubuntu-24.04
@@ -48,20 +59,19 @@ jobs:
           python3 -m unittest discover -s tests -v
       - name: Build Buildroot userspace and check the D21x Linux FIT
         run: |
-          scripts/build.sh build d213ecv-demo128-nand
-          python3 scripts/firmware.py rootfs output/d213ecv-demo128-nand/images/rootfs.ubifs
-          scripts/d21x-mainline.sh build
-          scripts/d21x-mainline.sh pack
-          scripts/d21x-mainline.sh verify
-      - name: Validate the Linux board DTB and packaged DTB
-        run: PATH="$PWD/.cache/dtvenv/bin:$PATH" scripts/d21x-mainline.sh schema
+          scripts/build.sh build "$TARGET"
+          python3 scripts/firmware.py rootfs "output/$TARGET/images/rootfs.ubifs"
+          "$MAINLINE" build
+          "$MAINLINE" pack
+          "$MAINLINE" verify
       - name: Boot the Image on QEMU virt
         if: matrix.mode == 'pio'
-        run: scripts/d21x-mainline.sh test virt qemu-system-riscv64
+        run: |
+          "$MAINLINE" test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
           scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git e2ec690cd506de9977ef9649f9f59579424d9398 .cache/qemu
-          patch --batch --fuzz=0 -d .cache/qemu -p1 < board/artinchip/d213ecv-demo128-nand/qemu-c906-id.patch
+          patch --batch --fuzz=0 -d .cache/qemu -p1 < "board/artinchip/$TARGET/qemu-c906-id.patch"
           mkdir .cache/emulator
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
@@ -70,10 +80,11 @@ jobs:
         if: matrix.mode == 'pio'
         working-directory: .cache/emulator
         run: |
-          ninja -j4 tests/qtest/artinchip-d21x-test
-          QTEST_QEMU_BINARY=./qemu-system-riscv64 tests/qtest/artinchip-d21x-test
+          ninja -j4 "tests/qtest/$QTEST"
+          QTEST_QEMU_BINARY=./qemu-system-riscv64 "tests/qtest/$QTEST"
       - name: Verify U-Boot FIT loading, SD and read-only UBIFS
         run: |
-          scripts/d21x-modern.sh
-          scripts/d21x-mainline.sh falcon-fit
-          scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
+          "$FIRMWARE"
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
