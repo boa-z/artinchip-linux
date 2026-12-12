@@ -10,8 +10,8 @@ archive=.cache/dl/linux/$rev.tar.gz
 work=$PWD/output/m34
 src=$work/linux-$rev
 build=$work/build
-profile=m34
-if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m34-dma; fi
+profile=m35
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-dma; fi
 out=$PWD/artifacts/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
@@ -73,7 +73,7 @@ if [[ ${1:-} == chain ]]; then
 fi
 if [[ ${1:-} == falcon ]]; then
     dest=artifacts/d21x-$profile-falcon
-    cp docs/m3-mmc-dma.md "$dest/README.md"
+    cp docs/m3-board-uboot.md "$dest/README.md"
     (cd "$dest" && sha256sum Image.gz README.md d213ecv-$profile-{modern,restore,kernel}-brom.{img,json} \
         d213ecv.dtb spl.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
         manifest.json opensbi.config uboot.config > SHA256SUMS)

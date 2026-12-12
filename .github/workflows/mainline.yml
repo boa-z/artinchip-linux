@@ -59,18 +59,18 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mainline-linux-${{ github.sha }}
-          path: artifacts/d21x-m34-initramfs/
+          path: artifacts/d21x-m35-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-m34-falcon/falcon.itb
-            artifacts/d21x-m34-falcon/linux.itb
-            artifacts/d21x-m34-falcon/manifest.json
-            artifacts/d21x-m34-dma-falcon/falcon.itb
-            artifacts/d21x-m34-dma-falcon/linux.itb
-            artifacts/d21x-m34-dma-falcon/manifest.json
-            output/d21x-modern/*.config
-            output/d21x-modern/SHA256SUMS
+            artifacts/d21x-m35-falcon/falcon.itb
+            artifacts/d21x-m35-falcon/linux.itb
+            artifacts/d21x-m35-falcon/manifest.json
+            artifacts/d21x-m35-dma-falcon/falcon.itb
+            artifacts/d21x-m35-dma-falcon/linux.itb
+            artifacts/d21x-m35-dma-falcon/manifest.json
+            output/d21x-modern35/*.config
+            output/d21x-modern35/SHA256SUMS
           if-no-files-found: error

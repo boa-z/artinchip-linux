@@ -18,7 +18,7 @@ from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, par
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
-PROFILE = 'm34-dma' if DMA else 'm34'
+PROFILE = 'm35-dma' if DMA else 'm35'
 OUT = ROOT / f'artifacts/d21x-{PROFILE}-initramfs'
 BUILD = ROOT / 'output/m34/build'
 FIT = OUT / 'mainline.itb'
@@ -27,6 +27,8 @@ DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
 RELEASE = '7.4.0-rc6'
+UBOOT = '67e34c36a2efb76270392260bddaa2b8bb49a5ac'
+OPENSBI = 'cbf9f6734dd85a982c63e3cb5db7ffe09da839ca'
 ARGS = 'console=ttyS0,115200n8 earlycon rdinit=/init'
 
 
@@ -163,6 +165,38 @@ def brom(img=IMG, fit=FIT, extra=None):
     print(sha256(img), img.name)
 
 
+def check_board_handoff(cmd, tmp):
+    """Exercise the board console and reject a damaged kernel in a private FIT copy."""
+    from d21x_console import console
+    fit = FALCON / 'linux.itb'
+    data = bytearray(fit.read_bytes())
+    kernel = (FALCON / 'Image.gz').read_bytes()
+    data[data.index(kernel) + len(kernel) // 2] ^= 1
+    damaged = tmp / 'damaged.itb'
+    damaged.write_bytes(data)
+    probe = [str(arg).replace(str(fit), str(damaged)) for arg in cmd]
+    with console(probe, reject=(b'Starting kernel', b'Kernel panic')) as (expect, serial):
+        expect(b'0x0000000040040000-0x000000004005ffff M: (F,R,W) S/U: ()')
+        expect(b'0x0000000040000000-0x000000004003ffff M: (F,R,X) S/U: ()')
+        expect(b'Domain0 Next Address        : 0x0000000040200000')
+        expect(b'Domain0 Next Mode           : S-mode')
+        expect(b'Hit any key')
+        serial.write(b' ')
+        expect(b'=> ')
+        for command, markers in [
+                (b'sbi', (b'SBI 3.0', b'OpenSBI 1.9', b'Vendor ID 5b7', b'Timer Extension',
+                          b'IPI Extension', b'RFENCE Extension', b'Debug Console Extension')),
+                (b'dm tree', (b'ns16550_serial', b'serial@18710000', b'riscv_cpu', b'riscv_timer')),
+                (b'bdinfo', (b'0x0000000040000000', b'0x0000000008000000', b'115200 bps',
+                             b'[0x40000000-0x4005ffff]', b'[0x47700000-0x47957fff]')),
+                (b'bootm 41200000#conf-2', (b'sha256 error!', b'Bad Data Hash'))]:
+            serial.write(command + b'\r')
+            for marker in markers:
+                expect(marker)
+            expect(b'=> ')
+    print('D213ECV firmware handoff and damaged FIT rejection passed')
+
+
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
@@ -177,7 +211,7 @@ def smoke(mode, qemu, rom=None):
         if mode == 'virt':
             cmd += ['-M', 'virt', '-kernel', IMAGE]
         elif mode == 'modern':
-            fw = ROOT / 'output/d21x-modern'
+            fw = FW
             subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=fw, check=True)
             check_falcon()
             trace = d / 'mmio.log'
@@ -255,12 +289,16 @@ def smoke(mode, qemu, rom=None):
         with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
-                expect(b'U-Boot 2026.10')
+                expect(b'U-Boot 2026.10-d213ecv')
+                expect(b'DRAM:  112 MiB (total 128 MiB)')
+                expect(b'In:    serial@18710000')
                 expect(b"Using 'conf-2' configuration")
             if mode == 'falcon':
                 expect(b'U-Boot SPL 2021.10')
                 expect(b'Jumping to Linux via RISC-V OpenSBI')
-                expect(b'U-Boot 2026.10')
+                expect(b'U-Boot 2026.10-d213ecv')
+                expect(b'DRAM:  112 MiB (total 128 MiB)')
+                expect(b'In:    serial@18710000')
                 expect(b"Using 'conf-2' configuration")
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
@@ -357,6 +395,8 @@ def smoke(mode, qemu, rom=None):
             with trace.open() as log:
                 require(any('addr 0x201ffffc value 0x1 size 4 ' in line for line in log),
                         'Missing T-Head supervisor PLIC delegation write')
+            if not DMA:
+                check_board_handoff(cmd, d)
             control = d / 'no-delegation.dtb'
             shutil.copyfile(SBI_DTB, control)
             subprocess.run(['fdtput', '-t', 's', control, '/soc/interrupt-controller@20000000',
@@ -377,7 +417,7 @@ def smoke(mode, qemu, rom=None):
 CHAIN = OUT.parent / 'd21x-mainline-uboot'
 CHAIN_IMG = CHAIN / 'd213ecv-m3-uboot-brom.img'
 CHAIN_FIT = CHAIN / 'chain.itb'
-FW = ROOT / 'output/d21x-modern'
+FW = ROOT / 'output/d21x-modern35'
 
 
 def check_chain():
@@ -417,7 +457,7 @@ def chain():
     report = check_chain()
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
                     linux=sha256(IMAGE), fit_sha256=sha256(CHAIN_FIT),
-                    uboot='5508406582f6f7120dce0c4b3059819a41788db2', fit=report,
+                    uboot=UBOOT, fit=report,
                     sbi='resident vendor 0.9', physical_boot='unverified')
     (CHAIN / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if sys.argv[1] == 'chain':
@@ -437,6 +477,13 @@ def falcon_files(restore):
 
 
 def check_falcon():
+    cfg = set((FW / 'uboot.config').read_text().splitlines())
+    require({'CONFIG_TARGET_D213ECV=y', 'CONFIG_RISCV_SMODE=y', 'CONFIG_OF_BOARD=y',
+             'CONFIG_ENV_IS_NOWHERE=y', 'CONFIG_DM_SERIAL=y', 'CONFIG_RISCV_TIMER=y',
+             'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_TEXT_BASE=0x40200000',
+             'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"', 'CONFIG_SYS_BOOTM_LEN=0x1000000',
+             'CONFIG_SHA256=y', 'CONFIG_FIT_FULL_CHECK=y'} <= cfg, 'Wrong D213ECV U-Boot configuration')
+    require((FW / 'u-boot.bin').stat().st_size < 0x1000000, 'U-Boot overlaps the preloaded FIT')
     inner = FALCON / 'linux.itb'
     dtb = FALCON / DTB.name
     require(check_dtb(dtb)['reserved'] == [('aic-logo@47700000', 0x47700000, 0x47958000)], 'Missing SPL framebuffer')
@@ -497,7 +544,8 @@ def falcon(package):
         shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
         subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
-                    profile=PROFILE, linux_commit=json.loads((OUT / 'manifest.json').read_text())['linux'],
+                    profile=PROFILE, uboot=UBOOT, opensbi=OPENSBI,
+                    linux_commit=json.loads((OUT / 'manifest.json').read_text())['linux'],
                     linux=sha256(IMAGE), fits=check_falcon(), physical_boot='unverified')
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if not package:
