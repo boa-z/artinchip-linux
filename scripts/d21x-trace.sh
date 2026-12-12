@@ -23,8 +23,11 @@ patch --batch --fuzz=0 -p1 -d "$trace" < "$board/d21x-vm-trace.patch"
 scripts/d21x-early.sh "$trace"
 "$trace/scripts/config" --file "$trace/.config" --enable D213ECV_EARLY_DEBUG
 variant=medany
-if [[ ${1:-} == --rescue ]]; then
-    variant=rescue
+if [[ ${1:-} == --rescue || ${1:-} == --rescue-pio ]]; then
+    variant=${1#--}
+    if [[ $variant == rescue-pio ]]; then
+        patch --batch --fuzz=0 -p1 -d "$trace" < "$board/d21x-spi0-pio.patch"
+    fi
     scripts/d21x-rescue.sh "$trace"
 fi
 make -C "$trace" olddefconfig
@@ -32,6 +35,9 @@ grep -qx CONFIG_D213ECV_EARLY_DEBUG=y "$trace/.config"
 make -C "$trace" -j"$jobs" Image
 out=artifacts/d21x-$variant-trace
 mkdir -p "$out"
+if [[ $variant == rescue-pio ]]; then
+    cp "$board/d21x-spi0-pio.patch" "$out/"
+fi
 boot=$kernel/arch/riscv/boot
 cmp "$kernel/.config" artifacts/d21x/linux.config
 make_fit() {

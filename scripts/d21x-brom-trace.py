@@ -15,8 +15,10 @@ from firmware import ROOT, check_fit, fdtget, require, sha256
 def main():
     base = ROOT / 'artifacts/d21x-brom'
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--rescue', action='store_true')
-    variant = 'rescue' if parser.parse_args().rescue else 'medany'
+    mode = parser.add_mutually_exclusive_group()
+    for name in ('rescue', 'rescue-pio'):
+        mode.add_argument('--' + name, action='store_const', dest='variant', const=name)
+    variant = parser.parse_args().variant or 'medany'
     debug = ROOT / f'artifacts/d21x-{variant}-trace'
     for directory in (base, debug):
         subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=directory, check=True)
@@ -40,7 +42,10 @@ def main():
                               'symbols': sha256(debug / 'System.map'),
                               'config': sha256(config), 'fit': sha256(fit),
                               'revision': (debug / 'trace-source.txt').read_text().strip()})
-    if variant == 'rescue':
+    if variant == 'rescue-pio':
+        require('d21x-spi0-pio.patch' in patches, 'Missing SPI0 PIO patch')
+        source['diagnostic']['spi0_pio'] = True
+    if variant.startswith('rescue'):
         require('CONFIG_INITRAMFS_SOURCE="d21x-rescue/list"' in config.read_text(), 'Missing rescue initramfs')
         source['diagnostic']['rescue'] = True
     with tempfile.TemporaryDirectory(dir=base.parent) as tmp:

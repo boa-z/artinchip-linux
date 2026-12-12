@@ -1,0 +1,17 @@
+Subject: [PATCH] spi: artinchip: isolate SPI0 memory transfers from DDMA
+
+GPL-2.0-only. Diagnostic builds only. Use the existing FIFO path before
+mapping buffers or starting DDMA. Preserve the clock and bus width.
+
+--- a/drivers/spi/spi-artinchip.c
++++ b/drivers/spi/spi-artinchip.c
+@@ -1918,4 +1918,9 @@
+ 
+ 	use_dma = aic_spi_use_dma(aicspi, tx_buf, rx_buf, op->data.nbytes);
++	if (aicspi->id == 0 && use_dma) {
++		dev_info_once(aicspi->dev, "SPI0 memory PIO diagnostic: bypass DDMA for %u bytes\n",
++			      op->data.nbytes);
++		use_dma = false;
++	}
+ 
+ 	if (op->cmd.nbytes)

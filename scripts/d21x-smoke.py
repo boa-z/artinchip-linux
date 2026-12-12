@@ -52,7 +52,7 @@ def console(cmd):
                 proc.kill()
 
 
-def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False, rescue=False):
+def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False, rescue=False, pio=False):
     with console(cmd) as (expect, serial):
         if require_uboot:
             expect(b'D21x boot ROM: SPI NAND SPL')
@@ -72,6 +72,8 @@ def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae
             expect(b'Linux version ' + release.encode() + b' ')
             if trace:
                 expect(b'E5\r\n')
+            if pio:
+                expect(b'SPI0 memory PIO diagnostic: bypass DDMA for 2048 bytes')
             if rescue:
                 expect(b'=== D213ECV RAM diagnostics ===')
                 expect(b'UBIFS mount failed' if second else b'UBIFS rootfs mounted read-only at /mnt')
@@ -155,7 +157,7 @@ def emulate(args, tmp, fit, root, release, boot_parts=None):
             with raw.open('r+b') as nand:
                 install(nand, 'ubiroot', b'')
         boot(cmd, release, cold, second, require_uboot=bool(boot_parts), trace=args.trace,
-             thead_mae=args.thead_mae, rescue=args.rescue)
+             thead_mae=args.thead_mae, rescue=args.rescue, pio=args.pio)
     if args.rescue:
         print('RAM shell passed with valid and missing ubiroot')
         return
@@ -173,7 +175,10 @@ if __name__ == '__main__':
     parser.add_argument('--trace', action='store_true', help='require kernel-only plan and VM markers on both boots')
     parser.add_argument('--thead-mae', action='store_true', help='require T-Head memory attributes in trampoline PMD')
     parser.add_argument('--rescue', action='store_true', help='exercise RAM shell with and without UBIFS')
+    parser.add_argument('--pio', action='store_true', help='require SPI0 page transfer via PIO')
     args = parser.parse_args()
+    if args.pio and not args.trace:
+        parser.error('--pio requires --trace')
     if args.rescue and not args.trace:
         parser.error('--rescue requires --trace')
     if args.thead_mae and not args.trace:
