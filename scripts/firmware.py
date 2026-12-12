@@ -70,7 +70,7 @@ def fdtget(path, node, prop, kind='s'):
     return subprocess.check_output(['fdtget', '-t', kind, str(path), node, prop], text=True).strip()
 
 
-def check_fit(path, require_hashes=False):
+def check_fit(path, require_hashes=False, *, chain_binary=None):
     require(path.stat().st_size <= partitions()['kernel']['size'], 'FIT exceeds kernel partition')
     listing = subprocess.check_output(['dumpimage', '-l', str(path)], text=True)
     require('FIT description:' in listing, 'Not a recognized FIT')
@@ -107,6 +107,9 @@ def check_fit(path, require_hashes=False):
                           else hashlib.new(algo, data).digest())
                 require(actual == value, 'FIT payload hash mismatch')
             records.append({'name': name, 'type': kind, 'hashes': len(hashes), 'sha256': sha256(payload)})
+            if chain_binary is not None and name == 'uboot':
+                require(kind == 'kernel' and sha256(payload) == sha256(chain_binary), 'Wrong S-mode payload')
+                continue
             if kind == 'kernel' and fdtget(path, node, 'arch') == 'riscv':
                 import gzip
                 from riscv_image import parse_image

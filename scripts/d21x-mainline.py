@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Build and verify the mainline FIT and kernel-only BROM package."""
+import gzip
 import json
 import shutil
 import subprocess
@@ -77,24 +78,24 @@ V7 = ROOT / 'artifacts/d21x-brom-daily-pio'
 V7_HASH = '2391b82e76b8bb5d6ec0994e27c7d296c220f077251d6ceb11e2755e33d45d1e'
 
 
-def check_brom():
-    records = verify_image(IMG, kernel_only=True)
-    plan = json.loads(output('artinchip-flash', 'burn', IMG, '--partition', 'kernel', '--plan', '--json'))
+def check_brom(img=IMG, fit=FIT):
+    records = verify_image(img, kernel_only=True)
+    plan = json.loads(output('artinchip-flash', 'burn', img, '--partition', 'kernel', '--plan', '--json'))
     expected = [('image.updater.' + key, '') for key in UPDATER] + [('image.info', ''), ('image.target.kernel', 'kernel')]
     require(plan['mode'] == 1 and [(c['name'], c['partition']) for c in plan['components'] if c['selected']] == expected,
             'Unexpected BROM flash plan')
-    require(records['components'][-1]['sha256'] == sha256(FIT), 'Wrong kernel in BROM container')
+    require(records['components'][-1]['sha256'] == sha256(fit), 'Wrong kernel in BROM container')
     return records
 
 
-def brom():
+def brom(img=IMG, fit=FIT):
     import struct
     validate()
     base = V7 / 'd213ecv-brom.img'
     require(sha256(base) == V7_HASH, 'Use the archived V7 Daily PIO container')
     original = verify_image(base, allow_system_update=True)
     data = base.read_bytes()
-    cfg = nand_config({'kernel': {'file': FIT.name, 'attr': ['mtd', 'required'], 'part': ['kernel']}}, RELEASE)
+    cfg = nand_config({'kernel': {'file': fit.name, 'attr': ['mtd', 'required'], 'part': ['kernel']}}, RELEASE)
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         stage = Path(tmp)
         for i, (key, address) in enumerate(UPDATER.items()):
@@ -108,13 +109,13 @@ def brom():
                 check_env(file)
             cfg['image']['updater'][key] = dict(file=file.name, ram=f'0x{ram:08x}',
                                                 attr=['required', 'run'] if key in ('ddr', 'spl') else ['required'])
-        shutil.copyfile(FIT, stage / FIT.name)
+        shutil.copyfile(fit, stage / fit.name)
         image, result = write_image(stage, cfg, kernel_only=True)
         require(result['components'][:5] == original['components'][:5], 'V7 updater changed')
-        image.replace(IMG)
-    manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(), 'physical_boot': 'unverified'}
-    (OUT / 'brom.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    print(sha256(IMG), IMG.name)
+        image.replace(img)
+    manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(img, fit), 'physical_boot': 'unverified'}
+    (img.parent / 'brom.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    print(sha256(img), img.name)
 
 
 def smoke(mode, qemu, rom=None):
@@ -132,10 +133,24 @@ def smoke(mode, qemu, rom=None):
         elif mode == 'modern':
             fw = ROOT / 'output/d21x-modern'
             subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=fw, check=True)
+            # OpenSBI supplies exact PMP regions via U-Boot's control FDT.
+            # Avoid adding the two legacy guard regions a second time.
+            for path in (DTB, IMAGE, OUT / 'boot.its'):
+                shutil.copyfile(path, d / path.name)
+            subprocess.run(['fdtput', '-r', d / DTB.name, '/reserved-memory/firmware@40000000',
+                            '/reserved-memory/firmware@47fe0000'], check=True)
+            subprocess.run(['mkimage', '-f', 'boot.its', 'modern.itb'], cwd=d, check=True)
+            check_fit(d / 'modern.itb', True)
             cmd += ['-M', machine, '-bios', fw / 'fw_dynamic.bin', '-kernel', fw / 'u-boot.bin',
-                    '-device', f'loader,file={FIT},addr=0x41200000,force-raw=on']
-        elif mode == 'nand':
-            check_brom()
+                    '-device', f'loader,file={d}/modern.itb,addr=0x41200000,force-raw=on']
+        elif mode in ('nand', 'chain'):
+            fit = FIT
+            if mode == 'chain':
+                fit = CHAIN_FIT
+                check_chain()
+                check_brom(CHAIN_IMG, fit)
+            else:
+                check_brom()
             args = SimpleNamespace(brom=V7, flash='artinchip-flash', trace=False, pio=True, qemu=qemu)
             usb, (_, root, _, parts) = prepare(args, d)
             with console(usb) as (expect, _):
@@ -147,12 +162,12 @@ def smoke(mode, qemu, rom=None):
                     stream.write(b'\xff' * (1024 * 1024 + 32768))
                 for key, data in parts.items():
                     install(stream, key, data)
-                install(stream, 'kernel', FIT.read_bytes())
+                install(stream, 'kernel', fit.read_bytes())
             cmd += ['-M', machine + ',boot-nand=on', '-bios', rom, '-drive',
                     f'if=none,id=nand,format=raw,file={raw}', '-device', 'w25n01gv,bus=qspi0,drive=nand']
         else:
             raise ValueError(mode)
-        with console(cmd) as (expect, serial):
+        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
                 expect(b'U-Boot 2026.10')
@@ -160,12 +175,18 @@ def smoke(mode, qemu, rom=None):
                 serial.write(b' ')
                 expect(b'=> ')
                 serial.write(b'bootm 41200000#conf-1\r')
-            if mode == 'nand':
+            if mode in ('nand', 'chain'):
                 expect(b'U-Boot SPL 2021.10')
                 expect(b'Boot experimental Linux from NAND')
+                if mode == 'chain':
+                    expect(b'Starting kernel')
+                    expect(b'U-Boot 2026.10')
+                    expect(b'conf-2')
             if mode != 'virt':
                 expect(b'Starting kernel')
             expect(b'Linux version ' + RELEASE.encode())
+            if mode != 'virt':
+                expect(b'SBI specification v3.0 detected' if mode == 'modern' else b'SBI specification v0.3 detected')
             expect(b'D213ECV mainline RAM diagnostics')
             expect(ARGS.encode() + b'\r')
             expect(b'rootfs / rootfs rw')
@@ -178,8 +199,60 @@ def smoke(mode, qemu, rom=None):
         print(mode, 'RAM shell passed')
 
 
+CHAIN = OUT.parent / 'd21x-mainline-uboot'
+CHAIN_IMG = CHAIN / 'd213ecv-m3-uboot-brom.img'
+CHAIN_FIT = CHAIN / 'chain.itb'
+FW = ROOT / 'output/d21x-modern'
+
+
+def check_chain():
+    report = check_fit(CHAIN_FIT, True, chain_binary=FW / 'u-boot.bin')
+    require(report['default_configuration'] == 'conf-1' and
+            [item['name'] for item in report['images']] == ['uboot', 'kernel', 'fdt-1'], 'Bad chain FIT')
+    for record in report['images']:
+        node = '/images/' + record['name']
+        compression = 'gzip' if record['name'] == 'kernel' else 'none'
+        require(fdtget(CHAIN_FIT, node + '/hash-1', 'algo') == 'sha256' and
+                fdtget(CHAIN_FIT, node, 'arch') == 'riscv' and
+                fdtget(CHAIN_FIT, node, 'compression') == compression, 'Invalid FIT image properties')
+    for conf, name in [('conf-1', 'uboot'), ('conf-2', 'kernel')]:
+        node = '/configurations/' + conf
+        require(fdtget(CHAIN_FIT, node, 'kernel') == name and fdtget(CHAIN_FIT, node, 'fdt') == 'fdt-1', 'Bad boot order')
+        for key in ('load', 'entry'):
+            require(fdtget(CHAIN_FIT, '/images/' + name, key, 'x') == '40200000', 'Unexpected chain address')
+    require(report['images'][1]['sha256'] == sha256(CHAIN / 'Image.gz') and
+            report['images'][2]['sha256'] == sha256(DTB), 'Unexpected chain payload')
+    require(gzip.decompress((CHAIN / 'Image.gz').read_bytes()) == IMAGE.read_bytes(), 'Different Linux Image')
+    cfg = (CHAIN / 'uboot.config').read_text().splitlines()
+    require({'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"',
+             'CONFIG_TEXT_BASE=0x40200000', 'CONFIG_RISCV_SMODE=y'} <= set(cfg), 'Wrong second stage config')
+    return report
+
+
+def chain():
+    validate()
+    subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
+    CHAIN.mkdir(exist_ok=True)
+    shutil.copyfile(BOARD / 'mainline/chain.its', CHAIN / 'chain.its')
+    shutil.copyfile(DTB, CHAIN / DTB.name)
+    for file in ['u-boot.bin', 'uboot.config']:
+        shutil.copyfile(FW / file, CHAIN / file)
+    (CHAIN / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
+    subprocess.run(['mkimage', '-f', 'chain.its', CHAIN_FIT], cwd=CHAIN, check=True)
+    report = check_chain()
+    manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
+                    linux=sha256(IMAGE), fit_sha256=sha256(CHAIN_FIT),
+                    uboot='5508406582f6f7120dce0c4b3059819a41788db2', fit=report,
+                    sbi='resident vendor 0.9', physical_boot='unverified')
+    (CHAIN / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    if sys.argv[1] == 'chain':
+        brom(CHAIN_IMG, CHAIN_FIT)
+
+
 if __name__ == '__main__':
-    if sys.argv[1] == 'pack':
+    if sys.argv[1] in ('chain', 'chain-fit'):
+        chain()
+    elif sys.argv[1] == 'pack':
         pack(sys.argv[2])
     elif sys.argv[1] == 'brom':
         brom()

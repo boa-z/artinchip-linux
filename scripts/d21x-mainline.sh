@@ -44,7 +44,8 @@ prepare() {
 case ${1:-build} in
     pack) python3 scripts/d21x-mainline.py pack "$rev" ;;
     brom) .cache/firmware-venv/bin/python scripts/d21x-mainline.py brom ;;
-    test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    chain-fit) python3 scripts/d21x-mainline.py chain-fit ;;
+    chain|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     config) prepare ;;
     build) prepare; make -C "$src" O="$build" -j"$jobs" Image ;;
     verify) python3 scripts/d21x-mainline.py verify ;;
@@ -55,4 +56,10 @@ if [[ ${1:-} == pack || ${1:-} == brom ]]; then
     cp docs/m3-mainline.md "$out/README.md"
     (cd "$out" && sha256sum Image System.map boot.its d213ecv.dtb elf.txt linux.config mainline.itb manifest.json memory.json README.md > SHA256SUMS)
     if [[ $1 == brom ]]; then (cd "$out" && sha256sum brom.json d213ecv-m3-brom.img >> SHA256SUMS); fi
+fi
+if [[ ${1:-} == chain ]]; then
+    dest=artifacts/d21x-mainline-uboot
+    cp docs/m3-uboot.md "$dest/README.md"
+    (cd "$dest" && sha256sum Image.gz README.md brom.json chain.itb chain.its d213ecv.dtb \
+        d213ecv-m3-uboot-brom.img manifest.json u-boot.bin uboot.config > SHA256SUMS)
 fi

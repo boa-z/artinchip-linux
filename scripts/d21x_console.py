@@ -10,7 +10,7 @@ from firmware import require
 
 
 @contextmanager
-def console(cmd):
+def console(cmd, *, reject=()):
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, bufsize=0) as proc, selectors.DefaultSelector() as sel:
         sel.register(proc.stdout, selectors.EVENT_READ)
@@ -25,6 +25,8 @@ def console(cmd):
                 require(data, f'QEMU exited before {token!r}')
                 print(data.decode(errors='replace'), end='', flush=True)
                 pending.extend(data)
+                for marker in reject:
+                    require(marker not in pending, f"Unexpected serial output {marker!r}")
             del pending[:pending.index(token) + len(token)]
 
         try:

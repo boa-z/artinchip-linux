@@ -2,6 +2,8 @@
 
 [Mainline D213ECV boot](docs/m3-mainline.md) reached a BusyBox RAM shell on physical hardware with upstream Linux 7.4-rc6.
 
+The [U-Boot 2026.10 chain test](docs/m3-uboot.md) updates only the kernel partition on V7 boards and retains the resident OpenSBI 0.9.
+
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are
 the integration boundaries. M1 imports pinned reference boot/kernel sources,

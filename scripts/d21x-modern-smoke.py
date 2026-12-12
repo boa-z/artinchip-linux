@@ -27,7 +27,7 @@ def main():
         expect(b'Domain0 Next Address        : 0x0000000040200000')
         expect(b'U-Boot 2026.10')
         expect(b'Model: ArtInChip D213ECV-DEMO-V4-0')
-        expect(b'DRAM:  128 MiB')
+        expect(b'DRAM:  112 MiB (total 128 MiB)')
         expect(b'Hit any key')
         serial.write(b' ')
         expect(b'=> ')

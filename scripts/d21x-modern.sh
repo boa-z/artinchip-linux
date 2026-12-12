@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Model only. Never replace the BROM or NAND payloads with these files.
+# Only the S-mode binary is also tested as a FIT payload under the vendor boot chain.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
@@ -33,6 +33,7 @@ uboot_make() {
 }
 uboot_make qemu-riscv64_smode_defconfig
 "$src/u-boot/scripts/config" --file "$src/uboot/.config" -d TOOLS_MKEFICAPSULE \
+    --set-val SYS_MEM_TOP_HIDE 0x1000000 --set-str BOOTCOMMAND "bootm 41200000#conf-2" \
     --set-val PRE_CON_BUF_ADDR 0x41000000 --set-val CUSTOM_SYS_INIT_SP_ADDR 0x40200000 \
     --set-val SYS_MONITOR_BASE 0x40200000 --set-val TEXT_BASE 0x40200000 --set-val SYS_LOAD_ADDR 0x41200000
 uboot_make olddefconfig
