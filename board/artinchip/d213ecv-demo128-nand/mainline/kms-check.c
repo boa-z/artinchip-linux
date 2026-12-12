@@ -4,6 +4,7 @@
 #include <drm/drm_fourcc.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/dma-buf.h>
 #include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,24 +14,67 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#define CARD "/dev/dri/card0"
 #define WIDTH 1024
 #define HEIGHT 600
-#define CHECK(expr) do { if (!(expr)) { perror(#expr); exit(1); } } while (0)
+#define CHECK(expr) do { \
+	errno = 0; \
+	if (!(expr)) { \
+		fprintf(stderr, "%s: %s\n", #expr, errno ? strerror(errno) : "check failed"); \
+		exit(1); \
+	} \
+} while (0)
+
+static uint8_t *map_dumb(int fd, uint32_t handle, uint64_t size)
+{
+	struct drm_mode_map_dumb map = { .handle = handle };
+	uint8_t *base;
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &map));
+	CHECK((base = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, map.offset)) != MAP_FAILED);
+	return base;
+}
+
+static void sync_buffer(int fd, uint64_t flags)
+{
+	struct dma_buf_sync sync = { .flags = flags };
+	int ret;
+
+	do {
+		ret = ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync);
+	} while (ret < 0 && (errno == EINTR || errno == EAGAIN));
+	if (ret < 0) {
+		perror("DMA_BUF_IOCTL_SYNC");
+		exit(1);
+	}
+}
 
 static uint32_t bars(int fd, unsigned int invert)
 {
 	struct drm_mode_create_dumb create = { .width = WIDTH, .height = HEIGHT, .bpp = 32 };
-	struct drm_mode_map_dumb map = {0};
+	struct drm_prime_handle export = { .flags = DRM_CLOEXEC | DRM_RDWR };
+	struct drm_prime_handle import = {0};
+	struct drm_gem_close release = {0};
 	struct drm_mode_fb_cmd2 fb = { .width = WIDTH, .height = HEIGHT,
 		.pixel_format = DRM_FORMAT_XRGB8888 };
-	uint8_t *base;
+	uint8_t *producer, *consumer;
+	int peer;
 
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &create));
-	map.handle = create.handle;
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &map));
-	base = mmap(NULL, create.size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, map.offset);
-	CHECK(base != MAP_FAILED);
+	/* A separate open gives the producer its own GEM handle namespace. */
+	CHECK((peer = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
+	CHECK(!ioctl(peer, DRM_IOCTL_MODE_CREATE_DUMB, &create));
+	CHECK(create.pitch >= WIDTH * 4 && create.size >= (uint64_t)create.pitch * HEIGHT);
+	export.handle = create.handle;
+	CHECK(!ioctl(peer, DRM_IOCTL_PRIME_HANDLE_TO_FD, &export));
+	import.fd = export.fd;
+	CHECK(!ioctl(fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &import));
+	producer = map_dumb(peer, create.handle, create.size);
+	consumer = map_dumb(fd, import.handle, create.size);
+
+	/* Draw through both mappings. Each half must be visible to its peer. */
+	sync_buffer(export.fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE);
 	for (int y = 0; y < HEIGHT; y++) {
+		uint8_t *base = y < HEIGHT / 2 ? producer : consumer;
 		uint32_t *row = (uint32_t *)(base + y * create.pitch);
 
 		for (int x = 0; x < WIDTH; x++) {
@@ -39,26 +83,55 @@ static uint32_t bars(int fd, unsigned int invert)
 			row[x] = (n & 4 ? 0xff0000 : 0) | (n & 2 ? 0xff00 : 0) | (n & 1 ? 0xff : 0);
 		}
 	}
-	CHECK(!munmap(base, create.size));
-	fb.handles[0] = create.handle;
+	sync_buffer(export.fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE);
+	sync_buffer(export.fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
+	for (int y = 0; y < HEIGHT; y++) {
+		size_t offset = y * create.pitch;
+
+		CHECK(!memcmp(producer + offset, consumer + offset, WIDTH * 4));
+	}
+	sync_buffer(export.fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+	CHECK(!munmap(producer, create.size));
+	CHECK(!munmap(consumer, create.size));
+	CHECK(!close(export.fd));
+	CHECK(!close(peer));
+
+	/* Scanout must survive the producer, dma-buf fd and imported handle. */
+	fb.handles[0] = import.handle;
 	fb.pitches[0] = create.pitch;
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ADDFB2, &fb));
+	release.handle = import.handle;
+	CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
 	return fb.fb_id;
+}
+
+static void modeset(int fd, struct drm_mode_crtc *request)
+{
+	struct drm_mode_crtc actual = { .crtc_id = request->crtc_id };
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_SETCRTC, request));
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCRTC, &actual));
+	CHECK(actual.mode_valid == request->mode_valid && actual.fb_id == request->fb_id);
+	if (actual.mode_valid)
+		CHECK(actual.mode.hdisplay == WIDTH && actual.mode.vdisplay == HEIGHT &&
+		      actual.mode.clock == request->mode.clock);
 }
 
 int main(int argc, char **argv)
 {
-	int fd = open("/dev/dri/card0", O_RDWR);
-	struct pollfd p = { .fd = fd, .events = POLLIN };
+	int fd;
+	struct pollfd p = { .events = POLLIN };
 	uint32_t connector, crtc, fb[2], previous = 0;
 	struct drm_mode_card_res res = { .connector_id_ptr = (uintptr_t)&connector,
 		.count_connectors = 1, .crtc_id_ptr = (uintptr_t)&crtc, .count_crtcs = 1 };
 	struct drm_mode_crtc set = { .set_connectors_ptr = (uintptr_t)&connector,
 		.count_connectors = 1, .mode_valid = 1 };
 	struct drm_mode_get_connector get = {0};
+	struct drm_mode_crtc disable = {0};
 	int step = argc == 2 && !strcmp(argv[1], "--step");
 
-	CHECK(fd >= 0);
+	CHECK((fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
+	p.fd = fd;
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res));
 	CHECK(res.count_connectors == 1 && res.count_crtcs == 1);
 	get.connector_id = connector;
@@ -70,9 +143,10 @@ int main(int argc, char **argv)
 	CHECK(set.mode.hdisplay == WIDTH && set.mode.vdisplay == HEIGHT && set.mode.clock == 52000);
 	fb[0] = bars(fd, 0);
 	fb[1] = bars(fd, 7);
-	set.crtc_id = crtc;
+	puts("KMS PRIME shared mappings OK");
+	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &set));
+	modeset(fd, &set);
 	for (unsigned int i = 1; i <= 4; i++) {
 		struct drm_mode_crtc_page_flip flip = { .crtc_id = crtc, .fb_id = fb[i % 2],
 			.flags = DRM_MODE_PAGE_FLIP_EVENT, .user_data = i };
@@ -90,10 +164,16 @@ int main(int argc, char **argv)
 			CHECK(getchar() != EOF);
 		else
 			sleep(1);
+		if (i == 2) {
+			modeset(fd, &disable);
+			modeset(fd, &set);
+		}
 	}
-	set.count_connectors = set.mode_valid = set.fb_id = 0;
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_SETCRTC, &set));
-	close(fd);
+	modeset(fd, &disable);
+	for (unsigned int i = 0; i < 2; i++)
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
+	CHECK(!close(fd));
+	puts("KMS repeated modeset OK");
 	puts("KMS 1024x600 double buffer OK");
 	return 0;
 }
