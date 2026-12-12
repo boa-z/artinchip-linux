@@ -38,7 +38,7 @@
 		};
 		fdt-1 {
 			description = "OpenSBI control DTB";
-			data = /incbin/("d213ecv.dtb");
+			data = /incbin/("opensbi.dtb");
 			type = "flat_dt";
 			arch = "riscv";
 			compression = "none";

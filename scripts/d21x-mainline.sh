@@ -67,7 +67,7 @@ fi
 if [[ ${1:-} == falcon ]]; then
     dest=artifacts/d21x-mainline-falcon
     cp docs/m3-falcon.md "$dest/README.md"
-    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m3-{modern,restore}-brom.{img,json} \
-        d213ecv.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
+    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m3-{modern,restore,plic-kernel}-brom.{img,json} \
+        d213ecv.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
         manifest.json opensbi.config uboot.config > SHA256SUMS)
 fi

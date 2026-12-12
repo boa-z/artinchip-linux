@@ -123,7 +123,8 @@ def brom(img=IMG, fit=FIT, extra=None):
         require(result['components'][:5] == original['components'][:5], 'V7 updater changed')
         image.replace(img)
     manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(img, fit, extra), 'physical_boot': 'unverified'}
-    (img.with_suffix('.json') if extra else img.parent / 'brom.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    metadata = img.with_suffix('.json') if img.parent == FALCON else img.parent / 'brom.json'
+    metadata.write_text(json.dumps(manifest, indent=2) + '\n')
     print(sha256(img), img.name)
 
 
@@ -143,7 +144,9 @@ def smoke(mode, qemu, rom=None):
             fw = ROOT / 'output/d21x-modern'
             subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=fw, check=True)
             check_falcon()
-            cmd += ['-M', machine, '-bios', fw / 'fw_dynamic.bin', '-kernel', fw / 'u-boot.bin',
+            trace = d / 'mmio.log'
+            cmd += ['-M', machine, '-bios', fw / 'fw_dynamic.bin', '-dtb', SBI_DTB, '-kernel', fw / 'u-boot.bin',
+                    '-trace', 'enable=memory_region_ops_write', '-D', trace,
                     '-device', f'loader,file={FALCON}/linux.itb,addr=0x41200000,force-raw=on']
         elif mode in ('nand', 'chain', 'falcon', 'restore'):
             fit = FIT
@@ -154,6 +157,8 @@ def smoke(mode, qemu, rom=None):
                 check_falcon()
                 fit = FIT if restore else FALCON_FIT
                 check_brom(RESTORE_IMG if restore else MODERN_IMG, fit, extra)
+                if not restore:
+                    check_brom(PLIC_IMG, fit)
                 check_env(extra['env'])
             elif mode == 'chain':
                 fit = CHAIN_FIT
@@ -208,6 +213,8 @@ def smoke(mode, qemu, rom=None):
                     expect(b'SBI implementation ID=0x1 Version=0x10009')
                 else:
                     expect(b'SBI specification v0.3 detected')
+            if mode in ('modern', 'falcon'):
+                expect(b'riscv-plic: interrupt-controller@20000000: mapped 160 interrupts')
             expect(b'D213ECV mainline RAM diagnostics')
             expect(ARGS.encode() + b'\r')
             expect(b'rootfs / rootfs rw')
@@ -217,6 +224,12 @@ def smoke(mode, qemu, rom=None):
             expect(b'm3-ram# ')
             serial.write(b'uname -r\r')
             expect(b'\n' + RELEASE.encode() + b'\r')
+        if mode == 'modern':
+            # The model's SiFive PLIC ignores the T-Head control register.
+            # A successful shell alone cannot catch missing delegation.
+            with trace.open() as log:
+                require(any('addr 0x201ffffc value 0x1 size 4 ' in line for line in log),
+                        'Missing T-Head supervisor PLIC delegation write')
         print(mode, 'RAM shell passed')
 
 
@@ -272,6 +285,8 @@ def chain():
 
 FALCON = OUT.parent / 'd21x-mainline-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
+SBI_DTB = FALCON / 'opensbi.dtb'
+PLIC_IMG = FALCON / 'd213ecv-m3-plic-kernel-brom.img'
 MODERN_IMG = FALCON / 'd213ecv-m3-modern-brom.img'
 RESTORE_IMG = FALCON / 'd213ecv-m3-restore-brom.img'
 
@@ -285,13 +300,16 @@ def check_falcon():
     dtb = FALCON / DTB.name
     require(check_dtb(dtb)['reserved'] == [('aic-logo@47700000', 0x47700000, 0x47958000)], 'Missing SPL framebuffer')
     require(gzip.decompress((FALCON / 'Image.gz').read_bytes()) == IMAGE.read_bytes(), 'Wrong Linux image')
+    plic = '/soc/interrupt-controller@20000000'
+    require(fdtget(SBI_DTB, plic, 'compatible') == 'thead,c900-plic' and
+            fdtget(dtb, plic, 'compatible') == 'riscv,plic0', 'Unexpected PLIC delegation contract')
     reports = []
     for fit, default, refs, blobs in [
         (inner, 'conf-2', {'kernel': 'kernel', 'fdt': 'fdt-1'},
          [('kernel', FALCON / 'Image.gz', '40200000'), ('fdt-1', dtb, None)]),
         (FALCON_FIT, 'conf-1', {'kernel': 'linux-fit', 'firmware': 'opensbi', 'loadables': 'uboot', 'fdt': 'fdt-1'},
          [('opensbi', FW / 'fw_dynamic.bin', '40000000'), ('linux-fit', inner, '41200000'),
-          ('uboot', FW / 'u-boot.bin', '40200000'), ('fdt-1', dtb, '44000000')])]:
+          ('uboot', FW / 'u-boot.bin', '40200000'), ('fdt-1', SBI_DTB, '44000000')])]:
         report = check_fit(fit, True)
         require(report['default_configuration'] == default and len(report['images']) == len(blobs), 'Wrong FIT')
         for key, value in refs.items():
@@ -326,6 +344,11 @@ def falcon(package):
     subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
                     'reg', '0', '47700000', '0', '258000'], check=True)
     (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
+    # OpenSBI enables supervisor PLIC access only for the T-Head compatible.
+    # Keep the Linux DTB unchanged to isolate this from Linux's edge IRQ quirk.
+    shutil.copyfile(dtb, SBI_DTB)
+    subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
+                    'compatible', 'thead,c900-plic'], check=True)
     for name in ('linux', 'falcon'):
         shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
         subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)
@@ -334,6 +357,7 @@ def falcon(package):
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if not package:
         return
+    brom(PLIC_IMG, FALCON_FIT)
     from brom import extract
     payloads = extract(V7 / 'd213ecv-brom.img', json.loads((V7 / 'firmware-manifest.json').read_text()), 'artinchip-flash')
     normal = payloads['image.target.env']

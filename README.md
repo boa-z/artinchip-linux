@@ -2,7 +2,7 @@
 
 [Mainline D213ECV boot](docs/m3-mainline.md) reached a BusyBox RAM shell on physical hardware with upstream Linux 7.4-rc6.
 
-The [modern BROM experiment](docs/m3-falcon.md) boots OpenSBI 1.9 and U-Boot 2026.10 via the V7 SPL on simulated NAND. It updates the kernel, Falcon DTB and both environment copies.
+The [modern BROM experiment](docs/m3-falcon.md) reached Linux via OpenSBI 1.9 and U-Boot 2026.10 on hardware. A kernel-only update for the PLIC probe fault awaits a board retest.
 
 The [U-Boot 2026.10 chain test](docs/m3-uboot.md) updates only the kernel partition on V7 boards and retains the resident OpenSBI 0.9.
 

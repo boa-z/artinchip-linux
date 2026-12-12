@@ -4,11 +4,44 @@ For a D213ECV-DEMO-V4-0 with the V7 Daily PIO boot partitions already installed.
 The packaged USB updater still uses the V7 DDR PBP, SPL and U-Boot. Normal NAND
 boot uses the vendor DDR PBP and SPL 2021.10, followed by OpenSBI 1.9, U-Boot
 2026.10 and upstream Linux 7.4-rc6 with an in-memory BusyBox root. This is an
-experimental upgrade for a provisioned board. Actual USB and board boot await
-operator verification. Custom environment settings and the previous Falcon
-DTB will be overwritten, including on rollback.
+experimental upgrade for a provisioned board. The first board trial reached OpenSBI 1.9, U-Boot 2026.10 and Linux before
+a supervisor load access fault during PLIC probe. Board verification of the
+updated control DTB is pending. The full upgrade and rollback overwrite custom
+environment settings and the previous Falcon DTB.
 
-## USB BROM 刷写
+## PLIC update for boards already running the Falcon experiment
+
+已刷入第一版现代固件，且启动日志包含 `U-Boot 2026.10`、`Version=0x10009`
+以及 `badaddr: 0000000020002080` 的板子，直接使用以下增量包。进入 USB BROM，
+用扫描到的设备路径替换 PORT-PATH。确认 NAND 目标只有 `image.target.kernel`。
+
+```sh
+artinchip-flash scan
+artinchip-flash burn d213ecv-m3-plic-kernel-brom.img --partition kernel --plan --json
+artinchip-flash burn d213ecv-m3-plic-kernel-brom.img --device PORT-PATH --partition kernel
+```
+
+切回 NAND，断开升级 USB，断电重启。串口 115200 8N1。保留从上电到
+`riscv-plic: interrupt-controller@20000000: mapped 160 interrupts`、`m3-ram#`
+或下一处故障的日志。内层 Linux 和 DTB 哈希与第一版相同。已启用 Falcon 的板子
+只需执行以上步骤。首次从 V7 切换到现代固件才需要下方多分区升级。
+
+### Fault evidence
+
+The operator's two FIT hashes match the archived first build at `dcc5439`.
+`epc=ffffffff80162a02` resolves to `plic_toggle.constprop.0` and the return
+address to `plic_probe`. EPC points to an AND in the disable path. The nearby
+load is `lw a6,0(a4)` at `ffffffff801629b0`. Cause 5 and the reported address
+match the first enable word for context 1 (base 0x20000000 + 0x2000 + 0x80).
+OpenSBI 1.9 selects `PLIC_FLAG_THEAD_DELEGATION` for `thead,c900-plic` in
+`lib/utils/irqchip/fdt_irqchip_plic.c`. This selects the write of bit 0 at
+base + 0x1ffffc in `plic_delegate()`. Only the outer FIT's control DTB uses
+this match to isolate firmware delegation from the Linux edge IRQ quirk.
+The D21x model uses a SiFive PLIC which ignores this register. The `modern`
+test traces the MMIO write because both firmware variants reach a shell in
+that model. Confirmation of the access permission change requires real silicon.
+
+## USB BROM 首次完整升级（从 V7 切换）
 
 仅适用于已安装 V7 的 128 MiB DDR3、128 MiB SPI NAND 板。请保留回退包。
 如需保留自定义环境和旧 Falcon DTB，请先备份。串口 115200 8N1，进入 USB BROM 模式。
