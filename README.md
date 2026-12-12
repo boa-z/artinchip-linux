@@ -12,10 +12,14 @@ image, `artifacts/d213ecv-full-brom.img`. It retains the vendor DDR PBP and
 USB downloader. Default boot uses the SPL preload. The optional `nandfit`
 command reads the Linux FIT again through U-Boot MTD for comparison.
 
-An independent, upstream-oriented embedded Linux platform for future ArtInChip
-D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are
-the integration boundaries. M1 imports pinned reference boot/kernel sources,
-but never invokes or requires the complete Luban build system.
+Active D21x development uses the [D213 mainline series](docs/d213-p0.md).
+The hardware report above covers the previous image. See the
+[platform architecture and full BROM build](docs/architecture.md),
+[hardware naming](docs/hardware-naming.md), [Buildroot targets](docs/buildroot-targets.md)
+and [component pins](docs/components.md). D211 and D213 share the D21x driver
+family. Only D213 has a current board target.
+
+## Earlier board work
 
 The current and only physical validation target is **D213ECV-DEMO-V4-0**.
 The [V6 SPI0 PIO kernel](docs/d21x-nand-pio.md) booted Linux 6.18.67 from

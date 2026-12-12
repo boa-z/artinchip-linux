@@ -33,7 +33,9 @@ bootm 0x41200000#conf-1
 
 Stop on any error. Reset restores the installed boot path. Do not save the environment.
 
-## Reproduce
+## Current build
+
+See [the current D213 series](d213-p0.md) and [platform build](architecture.md). The current kernel includes SPI NAND and SD support. The initial RAM measurements and M3.2 configuration below are historical.
 
 Use the project's host dependencies, `dtc`, `flex`, `bison`, `libssl-dev`,
 the firmware virtual environment and artinchip-flash 0.2.2. The BROM step
@@ -52,6 +54,8 @@ scripts/d21x-mainline.sh test falcon "$D21X_QEMU" "$D21X_ROM"
 `config` prepares the kernel and `clean` removes only its build directory.
 Use the zero-ID C906 fixture and NAND ROM described in `d21x-brom-trace.md`.
 The NAND test builds private NAND from the full image, including its root volume. It does not exercise physical USB transport.
+
+## M3.2 history
 
 M3.2 pins the [D21x Linux fork](https://github.com/boa-z/linux/commits/d21x/mainline)
 by commit and archive digest. It builds on upstream v7.4-rc6 with D21x CMU,

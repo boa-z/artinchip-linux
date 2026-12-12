@@ -51,10 +51,10 @@ Linux 的 `include/dt-bindings/clock/artinchip,d213-cmu.h` 为时钟和复位共
 
 - **网口与存储。** QFN100 的 EMAC1 使用 PF0–9，其中 PF0–5 与 SDC2 冲突。QFN128 的 GMAC1 也占用这组引脚。SDC0 的 PB0–5 与 SPI0 重叠，SDC1 的 PC0–5 与部分 LCD 信号重叠。QFN88 的 PF0–1 仅列出 SDC2_D1/D0，缺少完整接口。D213 的两档网速不能据此相加为四个独立网口。网口模式、参考时钟、PHY 和 USB 角色、VBUS 供电都须查板图。
 - **ADC 与音频。** 两款 D211 封装的 GPADC 仅列出 0、1、7，PSADC 还可用 8–11。D213 列出 GPADC 0–7、PSADC 0–11。两者共用 PA 引脚，PA0/1 同时可选 AMIC 和 UART0。D211 的 I²S0 在 PE11 上复用输入与输出，PE8/9 与 EMAC0 管理线重叠。PF14 上的 I²S1_DIN 单独不能构成第二套接口。DMIC 规格数量也不直接代表独立数据线数量。
-- **资料版本差异。** [D21x 数据手册 V1.3](https://www.artinchip.com/knowledge/oxy_ex-1/out/download-doc/D21x_Datasheet.pdf)表 3-2 与在线规格表对 QFN88 的 I²S、SD/SDIO 版本和数量存在差异，详见[系统矩阵](d21x-ip.md)。上表按可见复用信号记录 SDMC 线宽，协议、速率、全双工及并发能力待实测。封装引脚齐全也不能证明寄存器布局一致。
+- **资料版本差异。** [D21x 数据手册 V1.3](https://www.artinchip.com/knowledge/oxy_ex-1/out/download-doc/D21x_Datasheet.pdf)表 3-2 与在线规格表对 QFN88 的 I²S、SD/SDIO 版本和数量存在差异，详见本地研究记录 `docs/d21x-ip.md`。上表按可见复用信号记录 SDMC 线宽，协议、速率、全双工及并发能力待实测。封装引脚齐全也不能证明寄存器布局一致。
 
 ## 正式接入 D211 时的 DTSI 拆分
 
 1. 以现有 `d213.dtsi` 为基准，逐项对照 D211 的[地址映射](https://aicdoc.artinchip.com/topics/product/d21x-memorymaps-d21x.html)、IRQ、时钟、复位、DMA 请求线和寄存器行为。把确认相同的节点及片内连线移入 `d21x.dtsi`，让 `d211.dtsi` 与 `d213.dtsi` 包含它，避免复制整棵设备树。
 2. 型号层保留具体 `compatible`、实例差异和硬件限制。封装层约束可用焊盘及复用组。若同一 D211 型号的两个封装需要不同的驱动匹配数据，先在 binding 中定义可区分的硬件描述。板级 DTS 负责内存、晶振、供电、PHY、连接器和实际启用的外设。默认关闭未接线的控制器。
-3. 对比拆分前后的 D213 DTB，检查节点和引用关系，分别构建各板 DTB 并运行 schema 校验。复跑 D213 的 QEMU 与实板启动回归。D211 各封装按实际接线单独记录验证结果，按[开发计划](d21x-mainline-plan.md)区分代码实现、构建检查、QEMU、实板及上游候选。
+3. 对比拆分前后的 D213 DTB，检查节点和引用关系，分别构建各板 DTB 并运行 schema 校验。复跑 D213 的 QEMU 与实板启动回归。D211 各封装按实际接线单独记录验证结果，按本地开发计划 `docs/d21x-mainline-plan.md`区分代码实现、构建检查、QEMU、实板及上游候选。
