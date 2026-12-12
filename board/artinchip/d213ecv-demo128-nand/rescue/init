@@ -1,0 +1,33 @@
+#!/bin/sh
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+echo '=== D213ECV RAM diagnostics ==='
+cat /proc/cmdline
+cat /proc/mtd
+ubinfo -a
+if [ -e /sys/class/ubi/ubi0/mtd_num ]; then
+    n=$(cat /sys/class/ubi/ubi0/mtd_num)
+    echo "ubi0 uses mtd$n"
+    if [ "$(cat /sys/class/mtd/mtd$n/name)" = ubiroot ]; then
+        if mount -t ubifs -o ro ubi0:rootfs /mnt; then
+            echo 'UBIFS rootfs mounted read-only at /mnt'
+            ls -l /mnt/linuxrc /mnt/sbin/init
+        else
+            echo 'UBIFS mount failed'
+        fi
+    else
+        echo 'Unexpected UBI backing partition, skipping mount'
+    fi
+else
+    echo 'ubi0 unavailable'
+fi
+dmesg | grep -Ei 'spi|nand|mtd|ubi|ecc|dma.*(fail|error|timeout)' | tail -80
+echo '=== RAM shell ready ==='
+export PS1='rescue# '
+while :; do
+    sh -i
+    sleep 1
+done

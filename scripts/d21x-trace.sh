@@ -22,12 +22,15 @@ patch --batch --fuzz=0 -p1 -d "$trace" < "$board/debug-patches/0001-riscv-opt-in
 patch --batch --fuzz=0 -p1 -d "$trace" < "$board/d21x-vm-trace.patch"
 scripts/d21x-early.sh "$trace"
 "$trace/scripts/config" --file "$trace/.config" --enable D213ECV_EARLY_DEBUG
+variant=medany
+if [[ ${1:-} == --rescue ]]; then
+    variant=rescue
+    scripts/d21x-rescue.sh "$trace"
+fi
 make -C "$trace" olddefconfig
 grep -qx CONFIG_D213ECV_EARLY_DEBUG=y "$trace/.config"
 make -C "$trace" -j"$jobs" Image
-cp "$trace/arch/riscv/boot/Image" "$work/medany-Image"
-cp "$trace/.config" "$work/medany.config"
-out=artifacts/d21x-medany-trace
+out=artifacts/d21x-$variant-trace
 mkdir -p "$out"
 boot=$kernel/arch/riscv/boot
 cmp "$kernel/.config" artifacts/d21x/linux.config
@@ -39,9 +42,9 @@ make_fit() {
 make_fit "$boot/Image" 0x40000000 base
 cmp artifacts/d21x/kernel.itb "$out/base.itb"
 make_fit "$boot/Image" 0x40200000 offset
-make_fit "$work/medany-Image" 0x40000000 trace
-make_fit "$work/medany-Image" 0x40200000 trace2
-cp "$work/medany.config" "$out/trace.config"
+make_fit "$trace/arch/riscv/boot/Image" 0x40000000 trace
+make_fit "$trace/arch/riscv/boot/Image" 0x40200000 trace2
+cp "$trace/.config" "$out/trace.config"
 cp "$board/d21x-early-medany.patch" "$board/d21x-vm-trace.patch" "$trace/System.map" "$out/"
 cp artifacts/d21x/{linux.config,OpenSBI.LICENSE,manifest.json} "$out/"
 cp "$board/debug-patches/0001-riscv-opt-in-early-uart-markers.patch" "$out/"

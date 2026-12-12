@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Package a BROM diagnostic with the same boot chain as the tested candidate."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -13,7 +14,10 @@ from firmware import ROOT, check_fit, fdtget, require, sha256
 
 def main():
     base = ROOT / 'artifacts/d21x-brom'
-    debug = ROOT / 'artifacts/d21x-medany-trace'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rescue', action='store_true')
+    variant = 'rescue' if parser.parse_args().rescue else 'medany'
+    debug = ROOT / f'artifacts/d21x-{variant}-trace'
     for directory in (base, debug):
         subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=directory, check=True)
     original = json.loads((base / 'firmware-manifest.json').read_text())
@@ -36,6 +40,9 @@ def main():
                               'symbols': sha256(debug / 'System.map'),
                               'config': sha256(config), 'fit': sha256(fit),
                               'revision': (debug / 'trace-source.txt').read_text().strip()})
+    if variant == 'rescue':
+        require('CONFIG_INITRAMFS_SOURCE="d21x-rescue/list"' in config.read_text(), 'Missing rescue initramfs')
+        source['diagnostic']['rescue'] = True
     with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
         stage = Path(tmp) / 'package'
         manifest = Path(tmp) / 'trace.json'
@@ -50,11 +57,11 @@ def main():
             return [c for c in build['firmware']['components'] if c['name'] not in ('image.info', 'image.target.kernel')]
 
         require(unchanged(original) == unchanged(result), 'Unexpected change outside kernel')
-        dest = base.with_name('d21x-brom-medany')
+        dest = base.with_name(f'd21x-brom-{variant}')
         dest.mkdir(exist_ok=True)
         for item in stage.iterdir():
             item.replace(dest / item.name)
-        print(sha256(dest / 'd213ecv-brom.img'), 'd21x-brom-medany/d213ecv-brom.img')
+        print(sha256(dest / 'd213ecv-brom.img'), dest.name + '/d213ecv-brom.img')
 
 
 if __name__ == '__main__':

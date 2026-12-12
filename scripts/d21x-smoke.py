@@ -52,7 +52,7 @@ def console(cmd):
                 proc.kill()
 
 
-def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False):
+def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False, rescue=False):
     with console(cmd) as (expect, serial):
         if require_uboot:
             expect(b'D21x boot ROM: SPI NAND SPL')
@@ -72,6 +72,14 @@ def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae
             expect(b'Linux version ' + release.encode() + b' ')
             if trace:
                 expect(b'E5\r\n')
+            if rescue:
+                expect(b'=== D213ECV RAM diagnostics ===')
+                expect(b'UBIFS mount failed' if second else b'UBIFS rootfs mounted read-only at /mnt')
+                expect(b'=== RAM shell ready ===')
+                expect(b'rescue# ')
+                serial.write(b'uname -r\r')
+                expect(b'\n' + release.encode() + b'\r')
+                return
             expect(b'UBIFS: mounted UBI device 0')
         expect(b'artinchip-linux login:')
         serial.write(b'root\r')
@@ -142,8 +150,15 @@ def emulate(args, tmp, fit, root, release, boot_parts=None):
                 'console=ttyS0,115200 earlycon=sbi mtdparts=spi0.0:64m@32m(ubiroot) '
                 'ubi.mtd=ubiroot root=ubi0:rootfs rootfstype=ubifs rw init=/linuxrc panic=-1']
     for second in (False, True):
+        if second and args.rescue:
+            # Erase only the private model's ubiroot to test the failure path.
+            with raw.open('r+b') as nand:
+                install(nand, 'ubiroot', b'')
         boot(cmd, release, cold, second, require_uboot=bool(boot_parts), trace=args.trace,
-             thead_mae=args.thead_mae)
+             thead_mae=args.thead_mae, rescue=args.rescue)
+    if args.rescue:
+        print('RAM shell passed with valid and missing ubiroot')
+        return
     print('D21x QEMU login, UBIFS write and persistence passed')
 
 
@@ -157,7 +172,10 @@ if __name__ == '__main__':
     parser.add_argument('--rom', type=Path, help='D21x executable NAND ROM from QEMU')
     parser.add_argument('--trace', action='store_true', help='require kernel-only plan and VM markers on both boots')
     parser.add_argument('--thead-mae', action='store_true', help='require T-Head memory attributes in trampoline PMD')
+    parser.add_argument('--rescue', action='store_true', help='exercise RAM shell with and without UBIFS')
     args = parser.parse_args()
+    if args.rescue and not args.trace:
+        parser.error('--rescue requires --trace')
     if args.thead_mae and not args.trace:
         parser.error('--thead-mae requires --trace')
     if args.trace and not args.brom:
