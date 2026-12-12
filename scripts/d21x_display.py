@@ -53,6 +53,7 @@ def check_display(directory, serial, expect):
         expect(b'KMS 1024x600 double buffer OK')
         expect(b'm3-ram# ')
         serial.write(b'qemu-peripherals --disposable-model\r')
+        expect(b'I2C3 FIFO, SMBus block, PEC and recovery OK')
         expect(b'I2C3 NACK and repeated START OK')
         expect(b'RTC alarm IRQ OK')
         expect(b'm3-ram# ')
@@ -84,6 +85,15 @@ def check_peripherals(directory, serial, expect):
         serial.write((f'for v in /sys/class/video4linux/video*; do '
                       f'if grep -qx d213-{engine} $v/name; then '
                       f'{engine}-test /dev/${{v##*/}}; fi; done\r').encode())
+        if engine == 've':
+            for fmt, size in (('NV12', 384), ('GREY', 256), ('NV12', 384)):
+                for job, count in enumerate((size, 0, 0, 0, size)):
+                    expect(f'JPEG {fmt} job {job} flags='.encode())
+                    expect(f' bytes={count}\r'.encode())
+        else:
+            for step in (1, 2):
+                for direction in ('pack', 'expand'):
+                    expect(f'GE RGB565 {direction} 90 degrees step {step} OK'.encode())
         expect(f'D213 {label} M2M PASS'.encode())
         expect(b'm3-ram# ')
     serial.write(b'pwm-test\r')
