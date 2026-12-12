@@ -176,6 +176,100 @@ static void modeset(int fd, struct drm_mode_crtc *request)
 		      actual.mode.clock == request->mode.clock);
 }
 
+/* Discover property IDs on this device. They are not stable across boots. */
+static uint32_t property(int fd, uint32_t object, uint32_t type, const char *name)
+{
+	uint32_t ids[64];
+	uint64_t values[64];
+	struct drm_mode_obj_get_properties obj = {
+		.obj_id = object, .obj_type = type, .count_props = 64,
+		.props_ptr = (uintptr_t)ids, .prop_values_ptr = (uintptr_t)values,
+	};
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_OBJ_GETPROPERTIES, &obj));
+	CHECK(obj.count_props <= 64);
+	for (uint32_t i = 0; i < obj.count_props; i++) {
+		struct drm_mode_get_property prop = { .prop_id = ids[i] };
+
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &prop));
+		if (!strcmp(prop.name, name))
+			return prop.prop_id;
+	}
+	fprintf(stderr, "Missing property %s on object %u\n", name, object);
+	exit(1);
+}
+
+struct primary {
+	uint32_t plane, fb_prop;
+};
+
+static struct primary atomic_modeset(int fd, uint32_t connector, struct drm_mode_crtc *set)
+{
+	struct drm_set_client_cap cap = { .capability = DRM_CLIENT_CAP_ATOMIC, .value = 1 };
+	struct primary primary = {0};
+	struct drm_mode_get_plane_res planes = {
+		.plane_id_ptr = (uintptr_t)&primary.plane, .count_planes = 1,
+	};
+	struct drm_mode_create_blob blob = { .data = (uintptr_t)&set->mode, .length = sizeof(set->mode) };
+	struct drm_mode_destroy_blob drop;
+	struct drm_mode_crtc actual = { .crtc_id = set->crtc_id };
+	static const char *const names[] = {
+		"FB_ID", "CRTC_ID", "SRC_X", "SRC_Y", "SRC_W", "SRC_H",
+		"CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H",
+	};
+	uint32_t ids[] = { connector, set->crtc_id, 0 }, counts[] = { 1, 2, 10 }, props[13];
+	uint64_t values[] = {
+		set->crtc_id, 1, 0, set->fb_id, set->crtc_id,
+		0, 0, WIDTH << 16, HEIGHT << 16, 0, 0, WIDTH, HEIGHT,
+	};
+	struct drm_mode_atomic req = {
+		.flags = DRM_MODE_ATOMIC_ALLOW_MODESET | DRM_MODE_ATOMIC_TEST_ONLY,
+		.count_objs = 3, .objs_ptr = (uintptr_t)ids, .count_props_ptr = (uintptr_t)counts,
+		.props_ptr = (uintptr_t)props, .prop_values_ptr = (uintptr_t)values,
+	};
+
+	CHECK(!ioctl(fd, DRM_IOCTL_SET_CLIENT_CAP, &cap));
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &planes) && planes.count_planes == 1);
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_CREATEPROPBLOB, &blob));
+	values[2] = blob.blob_id;
+	ids[2] = primary.plane;
+	props[0] = property(fd, connector, DRM_MODE_OBJECT_CONNECTOR, "CRTC_ID");
+	props[1] = property(fd, set->crtc_id, DRM_MODE_OBJECT_CRTC, "ACTIVE");
+	props[2] = property(fd, set->crtc_id, DRM_MODE_OBJECT_CRTC, "MODE_ID");
+	for (unsigned i = 0; i < counts[2]; ++i)
+		props[3 + i] = property(fd, primary.plane, DRM_MODE_OBJECT_PLANE, names[i]);
+	primary.fb_prop = props[3];
+
+	/* D213 requires a full-screen primary plane at (0,0). */
+	values[9] = 1;
+	CHECK(ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req) == -1 && errno == EINVAL);
+	values[9] = 0;
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCRTC, &actual) && !actual.mode_valid && !actual.fb_id);
+	req.flags = DRM_MODE_ATOMIC_ALLOW_MODESET;
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+	drop.blob_id = blob.blob_id;
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_DESTROYPROPBLOB, &drop));
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCRTC, &actual));
+	CHECK(actual.mode_valid && actual.fb_id == set->fb_id && actual.mode.hdisplay == WIDTH &&
+	      actual.mode.vdisplay == HEIGHT && actual.mode.clock == set->mode.clock);
+	puts("KMS atomic TEST_ONLY and modeset OK");
+	return primary;
+}
+
+static void atomic_flip(int fd, struct primary *primary, uint64_t fb, uint64_t cookie)
+{
+	uint32_t count = 1;
+	struct drm_mode_atomic req = {
+		.flags = DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT,
+		.count_objs = 1, .objs_ptr = (uintptr_t)&primary->plane,
+		.count_props_ptr = (uintptr_t)&count, .props_ptr = (uintptr_t)&primary->fb_prop,
+		.prop_values_ptr = (uintptr_t)&fb, .user_data = cookie,
+	};
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+}
+
 int main(int argc, char **argv)
 {
 	int fd;
@@ -187,6 +281,7 @@ int main(int argc, char **argv)
 		.count_connectors = 1, .mode_valid = 1 };
 	struct drm_mode_get_connector get = {0};
 	struct drm_mode_crtc disable = {0};
+	struct primary primary = {0};
 	int step = argc >= 2 && !strcmp(argv[1], "--step");
 
 	CHECK((fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
@@ -214,10 +309,14 @@ int main(int argc, char **argv)
 			.flags = DRM_MODE_PAGE_FLIP_EVENT, .user_data = i };
 		struct drm_event_vblank event;
 
-		CHECK(!ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip));
+		if (i <= 2)
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip));
+		else
+			atomic_flip(fd, &primary, flip.fb_id, i);
 		CHECK(poll(&p, 1, 3000) == 1);
 		CHECK(read(fd, &event, sizeof(event)) == sizeof(event));
 		CHECK(event.base.type == DRM_EVENT_FLIP_COMPLETE && event.user_data == i);
+		CHECK(event.crtc_id == crtc);
 		CHECK(i == 1 || (int32_t)(event.sequence - previous) > 0);
 		previous = event.sequence;
 		printf("flip %u sequence %u\n", i, previous);
@@ -228,7 +327,7 @@ int main(int argc, char **argv)
 			sleep(1);
 		if (i == 2) {
 			modeset(fd, &disable);
-			modeset(fd, &set);
+			primary = atomic_modeset(fd, connector, &set);
 		}
 	}
 	modeset(fd, &disable);

@@ -39,6 +39,8 @@ def check_display(directory, serial, expect):
         expect(b'GE DMA-BUF alias rejection and rotation OK')
         expect(b'KMS PRIME shared mappings OK')
         for flip in range(1, 5):
+            if flip == 3:
+                expect(b'KMS atomic TEST_ONLY and modeset OK')
             expect(f'flip {flip} sequence '.encode())
             execute('screendump', filename=str(image))
             magic, size, depth, pixels = image.read_bytes().split(b'\n', 3)
