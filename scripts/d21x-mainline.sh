@@ -5,31 +5,33 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
 jobs=${JOBS:-6}
 [[ $jobs =~ ^[1-8]$ ]]
-rev=40426777c8e34ae4dec8b39055ba8995069fd61e
-archive=.cache/dl/linux/$rev.tar.gz
-work=$PWD/output/m35-nand
+rev=$(python3 scripts/components.py revision linux)
+BSP_OUT=$(realpath -m "${BSP_OUT:-$PWD/output}")
+export BSP_OUT
+if [[ -n ${LINUX_BUNDLE:-} && ${1:-} == pack ]]; then
+    echo 'LINUX_BUNDLE is an input for verify, falcon-fit, brom or test. Unset it before pack.' >&2
+    exit 2
+fi
+work=$BSP_OUT/d213-p0
 src=$work/linux-$rev
-build=$work/build
-profile=m35-sample
-if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-sample-dma; fi
-out=$PWD/output/d21x-$profile-initramfs
+build=$work/build-$rev
+profile=d213-p0
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=d213-p0-dma; fi
+out=$BSP_OUT/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
-br=$PWD/output/d213ecv-demo128-nand
-export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=riscv64-linux- LC_ALL=C TZ=UTC
+br=${BUILDROOT_OUT:-$PWD/output/d213ecv-demo128-nand}
+export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=${CROSS_COMPILE:-riscv64-linux-} LC_ALL=C TZ=UTC
 export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
 export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
 prepare() {
-    mkdir -p "$build" "$out" .cache/dl/linux
-    if [[ ! -f $archive ]]; then
-        curl --retry 5 -fsSL "https://codeload.github.com/boa-z/linux/tar.gz/$rev" -o "$archive.part"
-        mv "$archive.part" "$archive"
+    mkdir -p "$build"
+    src=$(python3 scripts/components.py prepare linux "$work")
+    if [[ ! -x $br/target/bin/busybox && -z ${BUILDROOT_OUT:-} ]]; then
+        JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand
     fi
-    echo "a5b19e476d712e19932616c3e5bb01a80dbbffdf4316e9c13cc1ebc6c98fb451  $archive" | sha256sum -c
-    if [[ ! -d $src ]]; then tar xzf "$archive" -C "$work"; fi
-    if [[ ! -x $br/target/bin/busybox ]]; then JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand; fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
     cp "$board/init" "$build/ram-init"
-    riscv64-linux-gcc -Os -Wall -Wextra -Werror -s "$board/nand-check.c" -o "$build/nand-check"
+    "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/nand-check.c" -o "$build/nand-check"
     cp "$br/target/usr/sbin/"{ubiattach,ubinfo} "$build/"
     touch -d "@$SOURCE_DATE_EPOCH" "$build"/{busybox,libc.so,ram-init,ubiattach,ubinfo,nand-check}
     {
@@ -53,7 +55,19 @@ case ${1:-build} in
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
     falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     config) prepare ;;
-    build) prepare; make -C "$src" O="$build" -j"$jobs" Image ;;
+    build) prepare; make -C "$src" O="$build" -j"$jobs" Image dtbs ;;
+    schema)
+        make -C "$src" O="$build" -j"$jobs" W=1 \
+            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml' \
+            dt_binding_check dtbs_check
+        trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")
+        if [[ ${2:-} == falcon ]]; then
+            trees+=("$BSP_OUT/d21x-$profile-falcon/"d213ecv{,-rw}.dtb)
+        fi
+        dt-validate -m -s "$build/Documentation/devicetree/bindings/processed-schema.json" \
+            "${trees[@]}" \
+            2>&1 | tee "$out/schema.log"
+        test ! -s "$out/schema.log" ;;
     verify) python3 scripts/d21x-mainline.py verify ;;
     clean) rm -rf "$build" ;;
     *) exit 2 ;;

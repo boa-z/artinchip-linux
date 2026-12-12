@@ -1,10 +1,28 @@
 // SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
-#include "firmware.dts"
-#include "d21x.dtsi"
+#include "d213ecv-demo-v4-0.dts"
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
 
 / {
+	chosen {
+		bootargs = "console=ttyS0,115200n8 earlycon rdinit=/init";
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+		/* Support either resident firmware layout. */
+		firmware@40000000 {
+			reg = <0 0x40000000 0 0x200000>;
+			no-map;
+		};
+		firmware@47fe0000 {
+			reg = <0 0x47fe0000 0 0x20000>;
+			no-map;
+		};
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 		pinctrl-names = "default";
@@ -23,11 +41,6 @@
 		pins = "PF15";
 		bias-pull-up;
 	};
-};
-
-&uart0 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&uart0_pins>;
 };
 
 &spi0 {

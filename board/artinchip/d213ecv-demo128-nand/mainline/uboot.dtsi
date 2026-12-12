@@ -8,7 +8,7 @@
 
 	soc {
 		cmu: clock-controller@18020000 {
-			compatible = "artinchip,d21x-cmu";
+			compatible = "artinchip,d213-cmu";
 			reg = <0 0x18020000 0 0x1000>;
 			clocks = <&osc>;
 			#clock-cells = <1>;
@@ -16,7 +16,7 @@
 		};
 
 		spi@10400000 {
-			compatible = "artinchip,d21x-spi";
+			compatible = "artinchip,d213-spi";
 			reg = <0 0x10400000 0 0x1000>;
 			#address-cells = <1>;
 			#size-cells = <0>;

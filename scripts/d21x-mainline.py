@@ -12,23 +12,26 @@ import sys
 import tempfile
 from pathlib import Path
 
+from build import D213, D213_BOARD
+from components import revision
 from boot_contract import check_dtb
 from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_command
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
-PROFILE = 'm35-sample-dma' if DMA else 'm35-sample'
-OUT = ROOT / f'output/d21x-{PROFILE}-initramfs'
-BUILD = ROOT / 'output/m35-nand/build'
+PROFILE = 'd213-p0-dma' if DMA else 'd213-p0'
+BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
+BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
+OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
+BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
+CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
+IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-IMG = ROOT / 'artifacts/d213ecv-full-brom.img'
+IMG = Path(os.getenv('BROM_IMAGE', ROOT / 'artifacts/d213ecv-full-brom.img')).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
-RELEASE = '7.4.0-rc6'
-UBOOT = '64e7fa7d672c91e6a6a5de32fccf560b9c653276'
-OPENSBI = 'cbf9f6734dd85a982c63e3cb5db7ffe09da839ca'
 ARGS = 'console=ttyS0,115200n8 earlycon rdinit=/init'
 
 
@@ -36,16 +39,31 @@ def output(*cmd):
     return subprocess.check_output(cmd, text=True).strip()
 
 
-def validate():
+def bundle():
+    manifest = json.loads((OUT / 'manifest.json').read_text())
+    if 'LINUX_BUNDLE' not in os.environ:
+        require(manifest['linux'] == revision('linux'), 'Rebuild Linux and repack the FIT')
+    require(manifest['profile'] == PROFILE and all(manifest[k] == v for k, v in IDENTITY.items()) and
+            manifest['fit_sha256'] == sha256(FIT), 'Mismatched Linux bundle')
+    return manifest
+
+
+def validate(release=None):
+    if release is None:
+        if 'LINUX_BUNDLE' in os.environ:
+            subprocess.run(['sha256sum', '--quiet', '-c', 'SHA256SUMS'], cwd=OUT, check=True)
+        release = bundle()['release']
     report = check_fit(FIT, True)
     require(report['default_configuration'] == 'conf-1' and
             [item['name'] for item in report['images']] == ['kernel', 'fdt-1'], 'Unexpected FIT configuration')
     for prop, name, path, record in zip(['kernel', 'fdt'], ['kernel', 'fdt-1'], [OUT / "Image.gz", DTB], report['images']):
         require(fdtget(FIT, '/configurations/conf-1', prop) == name and record['sha256'] == sha256(path)
                 and fdtget(FIT, f'/images/{name}/hash-1', 'algo') == 'sha256', 'Wrong FIT payload')
-    require(report['images'][0]['release'] == RELEASE, 'Unexpected Linux release')
+    require(report['images'][0]['release'] == release, 'Unexpected Linux release')
     require(gzip.decompress((OUT / "Image.gz").read_bytes()) == IMAGE.read_bytes(), "Wrong compressed Image")
     header = parse_image(IMAGE.read_bytes())
+    require(fdtget(DTB, '/', 'compatible') == f'artinchip,{D213_BOARD.name} artinchip,{D213_BOARD.soc}',
+            'Expected a D213ECV Linux device tree')
     dt = check_dtb(DTB)
     spi = '/soc/spi@10400000'
     dma = '/soc/dma-controller@10000000'
@@ -71,8 +89,8 @@ def validate():
     for key in ('CMODEL_MEDANY', 'MMU', 'RISCV_SBI', 'RISCV_ALTERNATIVE_EARLY', 'ERRATA_THEAD_MAE',
                 'ERRATA_THEAD_CMO', 'ERRATA_THEAD_GHOSTWRITE', 'SERIAL_8250_CONSOLE', 'SERIAL_OF_PLATFORM',
                 'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT',
-                'COMMON_CLK_D21X', 'PINCTRL_D21X', 'KEYBOARD_GPIO', 'SPI_SUN6I', 'DMA_SUN6I',
-                'RISCV_DMA_NONCOHERENT', 'MMC_D21X', 'MMC_BLOCK', 'MTD_SPI_NAND', 'MTD_UBI', 'UBIFS_FS', 'DEBUG_FS'):
+                'ARCH_ARTINCHIP', 'COMMON_CLK_ARTINCHIP_D21X', 'PINCTRL_ARTINCHIP_D21X', 'KEYBOARD_GPIO', 'SPI_SUN6I', 'DMA_SUN6I',
+                'RISCV_DMA_NONCOHERENT', 'MMC_ARTINCHIP_D21X', 'MMC_BLOCK', 'MTD_SPI_NAND', 'MTD_UBI', 'UBIFS_FS', 'DEBUG_FS'):
         require('CONFIG_' + key + '=y' in lines, 'Missing ' + key)
     require(f'CONFIG_CMDLINE="{ARGS}"' in lines and dt['bootargs_in_file'] == ARGS and
             not any(line.startswith(('CONFIG_MTD_PARTITIONED_MASTER=')) for line in lines), 'Unexpected root configuration')
@@ -95,20 +113,23 @@ def pack(rev):
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
     shutil.copyfile(BOARD / 'mainline/boot.its', OUT / 'boot.its')
     subprocess.run(['mkimage', '-f', 'boot.its', FIT], cwd=OUT, check=True)
-    fit, memory = validate()
-    elf = output('riscv64-linux-readelf', '-lhW', BUILD / 'vmlinux')
+    release = (BUILD / 'include/config/kernel.release').read_text().strip()
+    fit, memory = validate(release)
+    elf = output(CROSS + 'readelf', '-lhW', BUILD / 'vmlinux')
     symbols = {row[2]: int(row[0], 16) for row in (l.split() for l in (OUT / 'System.map').read_text().splitlines())
                if len(row) == 3 and row[2] in ('_start', '_end')}
     require('RISC-V' in elf and 'ELF64' in elf and symbols['_end'] - symbols['_start'] == memory['header']['image_size'],
             'ELF/Image span mismatch')
-    reloc = output('riscv64-linux-objdump', '-dr', BUILD / 'arch/riscv/kernel/bugs.o')
+    reloc = output(CROSS + 'objdump', '-dr', BUILD / 'arch/riscv/kernel/bugs.o')
     require(any('R_RISCV_PCREL_HI20' in line and 'ghostwrite_state' in line for line in reloc.splitlines()),
             'Expected PC-relative Ghostwrite access')
     (OUT / 'elf.txt').write_text(elf + '\n')
     (OUT / 'memory.json').write_text(json.dumps(memory, indent=2) + '\n')
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
-                    profile=PROFILE, linux=rev, release=RELEASE, buildroot=json.loads((ROOT / 'sources.lock.json').read_text())['buildroot'],
-                    compiler=output('riscv64-linux-gcc', '-dumpfullversion'), busybox=sha256(BUILD / 'busybox'),
+                    **IDENTITY,
+                    profile=PROFILE, linux=rev, release=release,
+                    buildroot=None if 'BUILDROOT_OUT' in os.environ else json.loads((ROOT / 'sources.lock.json').read_text())['buildroot'],
+                    compiler=output(CROSS + 'gcc', '-dumpfullversion'), busybox=sha256(BUILD / 'busybox'),
                     libc=sha256(BUILD / 'libc.so'), fit=fit, fit_sha256=sha256(FIT), physical_boot='unverified')
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
@@ -166,10 +187,15 @@ def nand_spl():
     return usb[:offset] + ext
 
 
+ROOTFS = Path(os.getenv('ROOTFS_UBIFS', INPUTS / 'image.target.rootfs')).resolve()
+
+
 def check_brom(image):
     records = verify_image(image, allow_system_update=True, full_falcon=True)
     blobs = read_components(image, records, 'artinchip-flash', falcon=True)
     for key, digest in INPUT_SHA256.items():
+        if key == 'image.target.rootfs' and 'ROOTFS_UBIFS' in os.environ:
+            digest = sha256(ROOTFS)
         if key != 'image.target.env':
             require(hashlib.sha256(blobs[key]).hexdigest() == digest, f'Wrong {key}')
     for key, path in [('kernel', FALCON_FIT), ('falcon', FALCON / 'spl.dtb'), ('env', FALCON / 'falcon.env')]:
@@ -182,24 +208,26 @@ def check_brom(image):
 
 def full_image():
     for key, digest in INPUT_SHA256.items():
+        if key == 'image.target.rootfs' and 'ROOTFS_UBIFS' in os.environ:
+            continue
         require(sha256(INPUTS / key) == digest, f'Wrong BROM input {key}')
-    check_rootfs(INPUTS / 'image.target.rootfs')
+    rootfs = check_rootfs(ROOTFS)
     check_env(INPUTS / 'image.updater.env')
     normal = (INPUTS / 'image.target.env').read_bytes()
     require(normal.count(b'\0boot_os=no\0') == 1 and normal.endswith(b'\xff'), 'Unexpected V7 environment')
     body = normal[5:].replace(b'\0boot_os=no\0', b'\0boot_os=yes\0')[:-1]
     env = FALCON / 'falcon.env'
     env.write_bytes(struct.pack('<I', zlib.crc32(body)) + normal[4:5] + body)
-    cfg = nand_config({}, RELEASE)
-    IMG.parent.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=FALCON) as tmp:
+    cfg = nand_config({}, bundle()['release'])
+    IMG.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=IMG.parent) as tmp:
         stage = Path(tmp)
         for key, address in UPDATER.items():
             name = key + '.bin'
             shutil.copyfile(INPUTS / ('image.updater.' + key), stage / name)
             cfg['image']['updater'][key] = dict(file=name, ram=f'0x{address:08x}',
                                                 attr=['required', 'run'] if key in ('ddr', 'spl') else ['required'])
-        shutil.copyfile(INPUTS / 'image.target.rootfs', stage / 'rootfs_page_2k_block_128k.ubifs')
+        shutil.copyfile(ROOTFS, stage / 'rootfs_page_2k_block_128k.ubifs')
         (stage / 'nand-spl.aic').write_bytes(nand_spl())
         files = {'rootfs': 'rootfs*.ubifs', 'spl': 'nand-spl.aic'}
         for key, path in [('kernel', FALCON_FIT), ('env', env), ('falcon', FALCON / 'spl.dtb')]:
@@ -212,6 +240,10 @@ def full_image():
         check_brom(image)
         (FALCON / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
         (FALCON / 'firmware.json').write_text(json.dumps(records, indent=2) + '\n')
+        manifest = FALCON / 'manifest.json'
+        metadata = json.loads(manifest.read_text())
+        metadata.update(rootfs=rootfs, image_sha256=sha256(image))
+        manifest.write_text(json.dumps(metadata, indent=2) + '\n')
         image.replace(IMG)
     print(sha256(IMG), IMG)
 
@@ -335,7 +367,7 @@ def smoke(mode, qemu, rom=None):
         if mode != 'virt':
             if mode == 'modern':
                 parts = {}
-                shutil.copyfile(ROOT / 'output/d213ecv-demo128-nand/images/rootfs.ubifs', d / 'root.ubifs')
+                shutil.copyfile(Path(os.getenv('ROOTFS_UBIFS', BR / 'images/rootfs.ubifs')), d / 'root.ubifs')
             (d / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\n'
                                        'vol_type=dynamic\nvol_name=rootfs\nvol_size=63234048\n')
             subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi',
@@ -418,7 +450,7 @@ def smoke(mode, qemu, rom=None):
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
             if mode != 'virt':
                 expect(b'Starting kernel')
-            expect(b'Linux version ' + RELEASE.encode())
+            expect(b'Linux version ' + bundle()['release'].encode())
             if mode != 'virt':
                 if mode in ('modern', 'falcon'):
                     expect(b'SBI specification v3.0 detected')
@@ -428,7 +460,8 @@ def smoke(mode, qemu, rom=None):
             if mode in ('modern', 'falcon'):
                 expect(b'riscv-plic: interrupt-controller@20000000: mapped 160 interrupts')
             if mode != 'virt':
-                expect(b'Winbond SPI NAND was found. ID: efaa21')
+                expect(b'Winbond SPI NAND was found.')
+                expect(b'128 MiB, block size: 128 KiB, page size: 2048, OOB size: 64')
                 expect(b'Creating 12 MTD partitions')
             expect(b'D213ECV mainline RAM diagnostics')
             expect(ARGS.encode() + b'\r')
@@ -450,7 +483,11 @@ def smoke(mode, qemu, rom=None):
                 expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
                 expect(b'MTD device 10 is write-protected, attach in read-only mode')
                 expect(b'ubi0:rootfs /mnt ubifs ro,')
-                expect(b'/mnt/bin/busybox')
+                busybox = ('ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8'
+                           if mode == 'falcon' else bundle()['busybox'])
+                if 'ROOTFS_UBIFS' in os.environ:
+                    busybox = os.environ['ROOTFS_BUSYBOX_SHA256']
+                expect(busybox.encode() + b'  /mnt/bin/busybox')
                 expect(b'Use exit 33')
                 expect(b'ecc_strength=1')
                 expect(b'ecc_step_size=512')
@@ -477,12 +514,15 @@ def smoke(mode, qemu, rom=None):
                             expect(b'm3-ram# ')
 
             serial.write(b'uname -r\r')
-            expect(b'\n' + RELEASE.encode() + b'\r')
+            expect(b'\n' + bundle()['release'].encode() + b'\r')
             if mode != 'virt':
                 serial.write(b'exit 33\r')
                 expect(b'm3-ubifs-ro# ')
                 serial.write(b'cat /proc/mounts\r')
                 expect(b'ubi0:rootfs / ubifs ro,')
+                expect(b'm3-ubifs-ro# ')
+                serial.write(b'sha256sum /bin/busybox\r')
+                expect(busybox.encode() + b'  /bin/busybox')
         if mode != 'virt':
             if DMA:
                 pages = 0
@@ -512,7 +552,7 @@ def smoke(mode, qemu, rom=None):
             cmd[cmd.index('-dtb') + 1] = control
             cmd += ['-d', 'invalid_mem']
             with console(cmd, reject=(b'm3-ram#', b'mapped 160 interrupts')) as (expect, _):
-                expect(b'Linux version ' + RELEASE.encode())
+                expect(b'Linux version ' + bundle()['release'].encode())
                 expect(b'load access fault')
                 expect(b'cause: 0000000000000005')
             with trace.open() as log:
@@ -522,8 +562,8 @@ def smoke(mode, qemu, rom=None):
         print(mode, 'RAM shell passed')
 
 
-FW = ROOT / 'output/d21x-modern-spl'
-FALCON = OUT.parent / f'd21x-{PROFILE}-falcon'
+FW = Path(os.getenv('FIRMWARE_OUT', ROOT / 'output/d21x-modern-spl')).resolve()
+FALCON = BSP / f'd21x-{PROFILE}-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
 
@@ -546,9 +586,10 @@ def check_falcon():
     require((slot['offset'], slot['size']) == (0x400000, 0xc00000), 'Unexpected nandfit slot')
     spi = '/soc/spi@10400000'
     cmu = fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'phandle', 'u')
-    require(fdtget(SBI_DTB, spi, 'clocks', 'u') == f'{cmu} 2' and
+    require(fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'compatible') == 'artinchip,d213-cmu' and
+            fdtget(SBI_DTB, spi, 'clocks', 'u') == f'{cmu} 2' and
             fdtget(SBI_DTB, spi, 'resets', 'u') == f'{cmu} 2' and
-            fdtget(SBI_DTB, spi, 'compatible') == 'artinchip,d21x-spi' and
+            fdtget(SBI_DTB, spi, 'compatible') == 'artinchip,d213-spi' and
             fdtget(SBI_DTB, spi + '/flash@0', 'compatible') == 'spi-nand' and
             fdtget(SBI_DTB, spi + '/flash@0', 'spi-max-frequency', 'u') == '20000000' and
             fdtget(SBI_DTB, '/clock-24000000', 'clock-frequency', 'u') == '24000000',
@@ -559,7 +600,7 @@ def check_falcon():
     require(gzip.decompress((FALCON / 'Image.gz').read_bytes()) == IMAGE.read_bytes(), 'Wrong Linux image')
     plic = '/soc/interrupt-controller@20000000'
     require(fdtget(SBI_DTB, plic, 'compatible') == 'thead,c900-plic' and
-            fdtget(dtb, plic, 'compatible') == 'riscv,plic0', 'Unexpected PLIC delegation contract')
+            fdtget(dtb, plic, 'compatible') == 'artinchip,d213-plic thead,c900-plic', 'Unexpected PLIC delegation contract')
     rw = FALCON / 'd213ecv-rw.dtb'
     check_dtb(rw)
     for name, part in partitions().items():
@@ -595,11 +636,31 @@ def check_falcon():
     return reports
 
 
+def firmware_revision(component, files):
+    # Standalone inputs without source metadata are identified by payload hashes only.
+    path = FW / (component + '.json')
+    if not path.exists():
+        sums = (FW / 'SHA256SUMS').read_text().splitlines()
+        require(all(f'{sha256(FW / name)}  {name}' in sums for name in files), 'Incomplete firmware checksums')
+        require('FIRMWARE_OUT' in os.environ, 'Rebuild ' + component + ' to record its revision')
+        return None
+    info = json.loads(path.read_text())
+    require(info['sha256'] == {name: sha256(FW / name) for name in files},
+            'Stale firmware metadata for ' + component)
+    if 'FIRMWARE_OUT' not in os.environ:
+        require(info['revision'] == revision(component), 'Rebuild ' + component)
+    return info['revision']
+
+
 def falcon(package):
     validate()
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
-    FALCON.mkdir(exist_ok=True)
-    for name in ('fw_dynamic.bin', 'u-boot-spl.bin', 'u-boot.bin', 'opensbi.config', 'uboot.config'):
+    FALCON.mkdir(parents=True, exist_ok=True)
+    sbi_files = ('fw_dynamic.bin', 'opensbi.config')
+    boot_files = ('u-boot-spl.bin', 'u-boot.bin', 'uboot.config')
+    opensbi = firmware_revision('opensbi', sbi_files)
+    uboot = firmware_revision('u-boot', boot_files)
+    for name in sbi_files + boot_files:
         shutil.copyfile(FW / name, FALCON / name)
     linux_dtb = FALCON / DTB.name
     shutil.copyfile(DTB, linux_dtb)
@@ -611,14 +672,14 @@ def falcon(package):
     for dtb in (spl, linux_dtb, SBI_DTB):
         subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
                         '/reserved-memory/firmware@47fe0000'], check=True)
-        # D211 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
-        subprocess.run(['fdtput', '-t', 's', dtb, '/soc/clint@24000000', 'compatible', 'thead,c900-clint'], check=True)
+        # D213 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
+        if dtb != linux_dtb:
+            subprocess.run(['fdtput', '-t', 's', dtb, '/soc/clint@24000000', 'compatible', 'thead,c900-clint'], check=True)
         # SPL's display driver reads this property from NAND before OpenSBI runs.
         subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
                         'reg', '0', '47700000', '0', '258000'], check=True)
     (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
     # OpenSBI enables supervisor PLIC access only for the T-Head compatible.
-    # Keep the Linux DTB unchanged to isolate this from Linux's edge IRQ quirk.
     subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
                     'compatible', 'thead,c900-plic'], check=True)
     rw = FALCON / 'd213ecv-rw.dtb'
@@ -629,8 +690,9 @@ def falcon(package):
         shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
         subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)
     manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
-                    profile=PROFILE, uboot=UBOOT, opensbi=OPENSBI,
-                    linux_commit=json.loads((OUT / 'manifest.json').read_text())['linux'],
+                    **IDENTITY, profile=PROFILE, uboot=uboot, opensbi=opensbi,
+                    firmware={name: sha256(FW / name) for name in sbi_files + boot_files},
+                    linux_commit=bundle()['linux'],
                     linux=sha256(IMAGE), fits=check_falcon(), physical_boot='unverified')
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if package:
