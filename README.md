@@ -17,6 +17,7 @@ ASoC and peripheral tests on QEMU. The P0 hardware result above applies
 only to the earlier image. The synthetic display profile is for simulation.
 The [P2 integration](docs/d213-p2.md) adds GE to DRM buffer sharing, RGB565,
 grayscale JPEG, DVP buffer lifetime checks, I²S rate changes and SMBus reads.
+The [LVDS board profile](docs/d213-lvds.md) exercises the kit panel without QEMU peripherals.
 See the
 [platform architecture and full BROM build](docs/architecture.md),
 [hardware naming](docs/hardware-naming.md), [Buildroot targets](docs/buildroot-targets.md)
