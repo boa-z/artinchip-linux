@@ -330,6 +330,17 @@ def check_persistence(cmd, raw):
     print('Writable root survived a second cold start, protected partitions unchanged')
 
 
+SD_SECTORS = 131072
+# The first read is made by /init. Cross a 16-bit sector boundary and
+# finish at the end of the card with requests larger than one 4 KiB page.
+SD_RANGES = ((0, 8), (65533, 19), (SD_SECTORS - 9, 9))
+
+
+def sd_pattern(start, count):
+    return b''.join(hashlib.shake_256(struct.pack('<I', sector)).digest(512)
+                    for sector in range(start, start + count))
+
+
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
@@ -414,8 +425,10 @@ def smoke(mode, qemu, rom=None):
             if with_card:
                 card = d / 'card.raw'
                 with card.open('wb') as stream:
-                    stream.write(bytes(range(256)) * 16)
-                    stream.truncate(64 * 1024 * 1024)
+                    stream.truncate(SD_SECTORS * 512)
+                    for start, count in SD_RANGES:
+                        stream.seek(start * 512)
+                        stream.write(sd_pattern(start, count))
                 card_before = sha256(card)
                 cmd += ['-drive', f'if=none,id=card,format=raw,file={card}',
                         '-device', 'sd-card,bus=sdmc1,drive=card']
@@ -504,12 +517,19 @@ def smoke(mode, qemu, rom=None):
                 expect(b'ecc_failures=0')
                 expect(b'M3.4 SDMC1 read-only diagnostics')
                 if with_card:
-                    expect(b'mmcblk0 ro=1 sectors=131072')
-                    expect(hashlib.sha256(bytes(range(256)) * 16).hexdigest().encode())
+                    expect(f'mmcblk0 ro=1 sectors={SD_SECTORS}'.encode())
+                    expect(hashlib.sha256(sd_pattern(*SD_RANGES[0])).hexdigest().encode())
                 else:
                     expect(b'No microSD block device')
             expect(b'm3-ram# ')
             if mode in ('modern', 'falcon'):
+                if with_card:
+                    for start, count in SD_RANGES[1:]:
+                        serial.write((f'dd if=/dev/mmcblk0 bs=512 skip={start} count={count} '
+                                      '2>/dev/null | sha256sum\r').encode())
+                        expect(hashlib.sha256(sd_pattern(start, count)).hexdigest().encode())
+                        expect(b'm3-ram# ')
+                    print('SDMC1 sector order and end-of-card reads passed')
                 # QEMU numbers each bank in strides of 32. Linux uses compact offsets.
                 with socket.socket(socket.AF_UNIX) as sock:
                     sock.settimeout(5)
