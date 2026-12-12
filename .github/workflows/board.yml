@@ -1,11 +1,7 @@
 name: D213ECV NAND software validation
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
-  pull_request:
-    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  # Historical recovery build. Active development runs in mainline.yml.
   workflow_dispatch:
 
 permissions:

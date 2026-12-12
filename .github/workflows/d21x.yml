@@ -1,8 +1,6 @@
 name: D213ECV BROM, stage 1 and NAND boot
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  # Historical recovery build. Active development runs in mainline.yml.
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,9 +1,7 @@
 name: D213ECV vendor Linux 5.10 firmware
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  # Historical recovery build. Active development runs in mainline.yml.
   workflow_dispatch:
 
 permissions:

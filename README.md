@@ -25,7 +25,7 @@ with persistent UBIFS.
 For bootloader development, the [BROM candidate guide](docs/d21x-brom.md)
 describes the local stage 0 package, USB RAM handoff test and two NAND boots
 from an executable model ROM. This path includes the vendor DDR PBP and
-replaces boot partitions. CI publishes its manifest for review.
+replaces boot partitions. The manual D21x workflow publishes its manifest for review.
 
 M1 board build, firmware packaging, validation boundaries and operator instructions
 are documented in [the hardware bring-up guide](docs/m1-d213ecv.md).
@@ -97,9 +97,11 @@ kernel, rootfs, configurations, package provenance and SHA256 sums live in
 tests do not mutate the rootfs image. The development image allows a serial
 root login without a password and is intended for isolated QEMU development.
 
-GitHub Actions builds and boots both profiles, with read-only repository
-permissions and commit-pinned actions. It uploads evidence even after failures.
-The workflow is [here](.github/workflows/build.yml).
+[Mainline CI](.github/workflows/mainline.yml) builds one Linux revision for
+both QEMU virt and the D21x C906 model. The D21x job checks the chain FIT
+and boots a preloaded Linux FIT with modern OpenSBI and U-Boot. V7 BROM
+packaging and NAND boot tests use local vendor inputs. The previous M0–M2
+workflows remain available through manual dispatch for recovery builds.
 
 - [Development guide](docs/development.md)
 - [Architecture and extension points](docs/architecture.md)
