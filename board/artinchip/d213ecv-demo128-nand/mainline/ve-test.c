@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* D213 baseline JPEG to NV12, standard single-planar V4L2 MMAP queues. */
+/* D213 baseline JPEG to NV12 or GREY, standard single-planar V4L2 MMAP queues. */
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/videodev2.h>
@@ -21,6 +21,15 @@ static const unsigned char jpeg[] = {
 	0,0,0x20,0x03,0xf3,0xff,0xd9,
 };
 
+/* Four 8x8 MCUs with DC differences +64, +64, -64, -64. */
+static const unsigned char grey_jpeg[] = {
+	0xff,0xd8, 0xff,0xdb,0,67,0, [7 ... 70] = 1,
+	0xff,0xc0,0,11,8,0,16,0,16,1,1,0x11,0,
+	HUFF(0,7), HUFF(0x10,0),
+	0xff,0xda,0,8,1,1,0,0,63,0,
+	0x20,0x04,0,0x7e,0x0f,0xcf,0xff,0xd9,
+};
+
 static void request(int fd, unsigned long cmd, void *arg, const char *name)
 {
 	if (ioctl(fd, cmd, arg) < 0) {
@@ -37,10 +46,19 @@ static unsigned char *setup(int fd, unsigned int type, unsigned int fmt)
 	} };
 	struct v4l2_requestbuffers req = { .count = 1, .type = type, .memory = V4L2_MEMORY_MMAP };
 	struct v4l2_buffer b = { .type = type, .memory = V4L2_MEMORY_MMAP };
+	struct v4l2_format current = { .type = type };
+	unsigned int size = fmt == V4L2_PIX_FMT_JPEG ? 4096 : fmt == V4L2_PIX_FMT_GREY ? 256 : 384;
 	void *addr;
 
+	call(VIDIOC_TRY_FMT, &f);
+	if (f.fmt.pix.pixelformat != fmt || f.fmt.pix.sizeimage != size)
+		exit(1);
 	call(VIDIOC_S_FMT, &f);
-	if (f.fmt.pix.pixelformat != fmt || f.fmt.pix.width != 16 || f.fmt.pix.height != 16 ||
+	call(VIDIOC_G_FMT, &current);
+	if (current.fmt.pix.pixelformat != fmt || current.fmt.pix.sizeimage != size)
+		exit(1);
+	if (f.fmt.pix.pixelformat != fmt || f.fmt.pix.sizeimage != size ||
+	    f.fmt.pix.width != 16 || f.fmt.pix.height != 16 ||
 	    (type == V4L2_BUF_TYPE_VIDEO_CAPTURE && f.fmt.pix.bytesperline != 16))
 		exit(1);
 	call(VIDIOC_REQBUFS, &req);
@@ -53,8 +71,13 @@ static unsigned char *setup(int fd, unsigned int type, unsigned int fmt)
 	return addr;
 }
 
-static int test(const char *device)
+static int test(const char *device, int grey)
 {
+	const unsigned char *sample = grey ? grey_jpeg : jpeg;
+	const unsigned int length = grey ? sizeof(grey_jpeg) : sizeof(jpeg);
+	const unsigned int size = grey ? 256 : 384;
+	const unsigned int fmt = grey ? V4L2_PIX_FMT_GREY : V4L2_PIX_FMT_NV12;
+	const unsigned char levels[] = { 136, 144, 136, 128 };
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	int fd = open(device, O_RDWR);
 	unsigned char *src, *dst;
@@ -68,16 +91,29 @@ static int test(const char *device)
 	if (strcmp((char *)caps.driver, "d213-ve"))
 		return 1;
 	src = setup(fd, out, V4L2_PIX_FMT_JPEG);
-	dst = setup(fd, cap, V4L2_PIX_FMT_NV12);
-	for (int n = 0; n < 4; n++) {
+	struct v4l2_fmtdesc desc = { .type = cap, .index = grey };
+	call(VIDIOC_ENUM_FMT, &desc);
+	if (desc.pixelformat != fmt)
+		return 1;
+	dst = setup(fd, cap, fmt);
+	struct v4l2_format change = { .type = cap, .fmt.pix.pixelformat =
+		grey ? V4L2_PIX_FMT_NV12 : V4L2_PIX_FMT_GREY };
+	if (ioctl(fd, VIDIOC_S_FMT, &change) != -1 || errno != EBUSY)
+		return 1;
+	for (int n = 0; n < 5; n++) {
+		int error = n >= 1 && n <= 3;
 		struct v4l2_buffer s = { .type = out, .memory = V4L2_MEMORY_MMAP,
-			.bytesused = sizeof(jpeg) - (n == 1) };
+			.bytesused = length - (n == 1) };
 		struct v4l2_buffer d = { .type = cap, .memory = V4L2_MEMORY_MMAP };
 
-		memcpy(src, jpeg, sizeof(jpeg));
+		memcpy(src, sample, length);
 		if (n == 2)
-			src[sizeof(jpeg) - 7] = 0x80; /* Invalid Huffman code. */
-		memset(dst, 0xa5, 384);
+			src[length - (grey ? 8 : 7)] |= 0x80; /* Invalid Huffman code. */
+		if (n == 3) { /* Component count disagrees with CAPTURE. */
+			s.bytesused = grey ? sizeof(jpeg) : sizeof(grey_jpeg);
+			memcpy(src, grey ? jpeg : grey_jpeg, s.bytesused);
+		}
+		memset(dst, 0xa5, size);
 		call(VIDIOC_QBUF, &s);
 		call(VIDIOC_QBUF, &d);
 		if (!n) {
@@ -86,17 +122,24 @@ static int test(const char *device)
 		}
 		call(VIDIOC_DQBUF, &d);
 		call(VIDIOC_DQBUF, &s);
-		printf("JPEG job %d flags=%#x/%#x bytes=%u\n", n, s.flags, d.flags, d.bytesused);
-		if (!!(d.flags & V4L2_BUF_FLAG_ERROR) != (n == 1 || n == 2) ||
-		    !!(s.flags & V4L2_BUF_FLAG_ERROR) != (n == 1 || n == 2) || d.bytesused != (n == 1 || n == 2 ? 0 : 384))
+		printf("JPEG %s job %d flags=%#x/%#x bytes=%u\n",
+		       grey ? "GREY" : "NV12", n, s.flags, d.flags, d.bytesused);
+		if (!!(d.flags & V4L2_BUF_FLAG_ERROR) != error ||
+		    !!(s.flags & V4L2_BUF_FLAG_ERROR) != error ||
+		    d.bytesused != (error ? 0 : size))
 			return 1;
 		if (n == 2)
 			continue;
-		for (int i = 0; i < 384; i++) {
-			int expected = n == 1 ? 0xa5 : i < 256 ? 128 : i % 2 ? 120 : 136;
+		for (unsigned int i = 0; i < size; i++) {
+			int expected = i < 256 ? 128 : i % 2 ? 120 : 136;
+
+			if (grey)
+				expected = levels[2 * (i / 128) + (i % 16) / 8];
+			if (error)
+				expected = 0xa5;
 
 			if (dst[i] != expected) {
-				printf("offset %d got %d expected %d\n", i, dst[i], expected);
+				printf("offset %u got %d expected %d\n", i, dst[i], expected);
 				return 1;
 			}
 		}
@@ -104,7 +147,7 @@ static int test(const char *device)
 	call(VIDIOC_STREAMOFF, &out);
 	call(VIDIOC_STREAMOFF, &cap);
 	munmap(src, 4096);
-	munmap(dst, 384);
+	munmap(dst, size);
 	close(fd);
 	return 0;
 }
@@ -115,11 +158,13 @@ int main(int argc, char **argv)
 
 	if (argc > 1 && !strcmp(argv[1], "--sample"))
 		return fwrite(jpeg, 1, sizeof(jpeg), stdout) != sizeof(jpeg);
+	if (argc > 1 && !strcmp(argv[1], "--sample-grey"))
+		return fwrite(grey_jpeg, 1, sizeof(grey_jpeg), stdout) != sizeof(grey_jpeg);
 	setbuf(stdout, NULL);
 	if (getpid() == 1)
 		mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
 	const char *dev = argc > 1 ? argv[1] : "/dev/video0";
-	ret = test(dev) || test(dev);
+	ret = test(dev, 0) || test(dev, 1) || test(dev, 0);
 	printf("D213 JPEG M2M %s\n", ret ? "FAIL" : "PASS");
 	if (getpid() == 1)
 		for (;;)
