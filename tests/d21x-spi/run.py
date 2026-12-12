@@ -4,7 +4,6 @@
 import argparse
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
@@ -12,28 +11,28 @@ HERE = Path(__file__).resolve().parent
 DRIVER = Path('drivers/spi/spi-sun6i.c')
 
 
-def kernel(args, image):
+def kernel(args, build):
+    if args.build == args.linux or build.is_relative_to(args.build):
+        raise SystemExit('Use a separate out-of-tree build and temporary directory')
     source = args.linux / DRIVER
-    original = source.read_bytes()
     config = (args.build / '.config').read_text().splitlines()
     for option in ('SPI_SUN6I', 'DMA_SUN6I', 'MTD_SPI_NAND'):
         if f'CONFIG_{option}=y' not in config:
             raise SystemExit(f'Expected CONFIG_{option}=y')
-    if b'D213 completes each PIO chunk' not in original:
+    if b'D213 completes each PIO chunk' not in source.read_bytes():
         raise SystemExit('This regression needs the D213 FIFO count check')
-    # Form the full replacement before touching the dedicated source file.
     patched = subprocess.check_output(['patch', '--batch', '-F0', '-s', '-o', '-',
                                        source, HERE / 'hooks.patch'])
-    make = ['make', '-C', args.linux, f'O={args.build}', 'ARCH=riscv',
+    # Kbuild searches the object directory before VPATH. Shadow only the
+    # test translation unit and keep normal sources and objects untouched.
+    subprocess.run(['cp', '-a', '--reflink=auto', args.build, build], check=True)
+    driver = build / DRIVER
+    driver.unlink(missing_ok=True)
+    driver.write_bytes(patched + b'\n' + (HERE / 'cases.c').read_bytes())
+    make = ['make', '-C', args.linux, f'O={build}', 'ARCH=riscv',
             'CROSS_COMPILE=' + os.getenv('CROSS_COMPILE', 'riscv64-linux-'),
             'LOCALVERSION=', '-j1', 'Image']
-    try:
-        source.write_bytes(patched + b'\n' + (HERE / 'cases.c').read_bytes())
-        subprocess.run(make, check=True)
-        shutil.copyfile(args.build / 'arch/riscv/boot/Image', image)
-    finally:
-        source.write_bytes(original)
-        subprocess.run(make, check=True)
+    subprocess.run(make, check=True)
 
 
 def boot(args, image, raw):
@@ -69,9 +68,9 @@ def main():
         parser.add_argument('--' + option, required=True, type=lambda p: Path(p).resolve(strict=True))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='d213-spi-') as tmp:
-        image = Path(tmp) / 'Image'
-        kernel(args, image)
-        boot(args, image, Path(tmp) / 'nand.raw')
+        build = Path(tmp).resolve() / 'obj'
+        kernel(args, build)
+        boot(args, build / 'arch/riscv/boot/Image', Path(tmp) / 'nand.raw')
 
 
 if __name__ == '__main__':

@@ -6,12 +6,13 @@ W25N01GV, and checks sixteen transfers before userspace starts. No BROM or
 upgrade image is built. The test does not exercise SPL, U-Boot or physical DMA
 cache maintenance.
 
-Use a **dedicated Linux checkout and build directory**. The runner temporarily
-patches `drivers/spi/spi-sun6i.c`, restores its original contents in `finally`
-and rebuilds the normal Image before launching QEMU. Run one instance per
-checkout and do not build firmware there concurrently. The test Image and NAND
-live in a temporary directory. The hooks and the synthetic page are for QEMU
-only.
+The runner copies the configured out-of-tree build into a temporary directory
+with GNU `cp -a --reflink=auto`. Allow space for the build tree and emulated
+NAND on `TMPDIR` when copy-on-write is unavailable. The temporary object tree
+supplies an instrumented `drivers/spi/spi-sun6i.c` to Kbuild. The original
+source and production Image stay available for packaging during the test.
+Start from a completed build so the copied objects are consistent. The hooks
+and synthetic page are for QEMU only.
 
 ## Inputs
 
