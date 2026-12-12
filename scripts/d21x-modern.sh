@@ -20,10 +20,4 @@ fi
 if [[ $component != opensbi ]]; then
     "$root/scripts/build-firmware.sh" u-boot d213ecv_defconfig "$out"
 fi
-cd "$out"
-files=()
-for file in fw_dynamic.bin u-boot.bin u-boot-spl.bin opensbi.config uboot.config; do
-    if [[ -f $file ]]; then files+=("$file"); fi
-done
-sha256sum "${files[@]}" > SHA256SUMS.tmp
-mv SHA256SUMS.tmp SHA256SUMS
+python3 "$root/scripts/firmware_outputs.py" "$out" "$component"

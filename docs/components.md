@@ -23,7 +23,7 @@ source edits persist.
 
 The D213ECV wrapper selects generic OpenSBI and `d213ecv_defconfig`. Running
 `scripts/d21x-modern.sh` without arguments builds both with the Buildroot
-host tools and writes the existing five files and `SHA256SUMS` under
+host tools and writes three binaries, two configs, two JSON manifests and `SHA256SUMS` under
 `output/d21x-modern-spl`. An independent build can use another toolchain
 and output directory. Provide host tools including bison, flex, OpenSSL
 headers and device tree tools on the host when using an external toolchain.
@@ -48,7 +48,16 @@ scripts/build-firmware.sh u-boot d213ecv_defconfig "$PWD/output/uboot-only"
 Sources stay in `.src` and out-of-tree builds in `.build` below each output.
 Objects are separated by component revision, configuration, architecture,
 compiler path and version, and build epoch. Use `JOBS` from 1 to 8. Use
-separate output directories for concurrent jobs. The board wrapper hashes
-all firmware files present in its output. Run `all` after changing pins or
-toolchains before packaging a full image. These commands do not flash or
-package an image.
+separate output directories for concurrent jobs.
+
+Each successful component build publishes its own `opensbi.json` or
+`u-boot.json`. The `revision` field identifies the pinned base commit.
+The `sha256` map covers the binaries and config staged by that build,
+including `opensbi.config` or `uboot.config`. Local source edits can change
+the hashes without changing the base commit.
+
+The board wrapper verifies files against their manifests before writing
+`SHA256SUMS`. A single-component build leaves the other component's manifest
+untouched and omits its files from `SHA256SUMS` if that manifest is absent
+or its revision is stale. Run `all` before packaging a full image to verify
+both components together. These commands only build firmware.

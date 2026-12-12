@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import hashlib
+import json
 import os
 from pathlib import Path
 import sys
@@ -9,6 +10,38 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import components
+import firmware_outputs
+
+
+class FirmwareChecks(unittest.TestCase):
+    def test_component_publication_preserves_stale_peer_and_detects_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            peer = out / 'u-boot.json'
+            peer.write_text('{"revision":"old"}')
+            (out / 'u-boot.bin').write_bytes(b'old')
+            staging = out / '.stage'
+            staging.mkdir()
+            files = {'fw_dynamic.bin': b'firmware', 'opensbi.config': b'config'}
+            for name, content in files.items():
+                (staging / name).write_bytes(content)
+            rev = components.revision('opensbi')
+            with self.assertRaisesRegex(ValueError, 'source differs'):
+                firmware_outputs.publish(out, 'opensbi', out / 'opensbi-old', staging)
+            self.assertFalse((out / 'opensbi.json').exists())
+            firmware_outputs.publish(out, 'opensbi', out / f'opensbi-{rev}', staging)
+            firmware_outputs.board_checksums(out, 'opensbi')
+            self.assertEqual(json.loads((out / 'opensbi.json').read_text()), {
+                'revision': rev,
+                'sha256': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()},
+            })
+            self.assertEqual(peer.read_text(), '{"revision":"old"}')
+            self.assertNotIn('u-boot', (out / 'SHA256SUMS').read_text())
+            with self.assertRaisesRegex(ValueError, 'stale firmware revision'):
+                firmware_outputs.board_checksums(out, 'all')
+            (out / 'opensbi.config').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                firmware_outputs.board_checksums(out, 'opensbi')
 
 
 class ArchiveChecks(unittest.TestCase):

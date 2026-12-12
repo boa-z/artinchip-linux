@@ -25,12 +25,14 @@ key=$(printf '%s\n' "$ARCH" "$compiler" "$("$compiler" -dumpfullversion)" "$SOUR
 build="$out/.build/${src##*/}-$config-${key:0:16}"
 mkdir -p "$build"
 compile=(make -C "$src" O="$build" -j"$jobs")
+staging=$(mktemp -d "$out/.stage.XXXXXXXX")
+trap 'rm -rf "$staging"' EXIT
 case $component in
     opensbi)
         # Don't inherit the enclosing integration repository's git describe.
         "${compile[@]}" PLATFORM="$config" OPENSBI_VERSION_GIT= all
-        cp "$build/platform/$config/firmware/fw_dynamic.bin" "$out/"
-        cp "$build/platform/$config/kconfig/.config" "$out/opensbi.config"
+        cp "$build/platform/$config/firmware/fw_dynamic.bin" "$staging/"
+        cp "$build/platform/$config/kconfig/.config" "$staging/opensbi.config"
         ;;
     u-boot)
         if [[ ! -f $build/.config || $src/configs/$config -nt $build/.config ]]; then
@@ -41,7 +43,8 @@ case $component in
             targets+=(spl/u-boot-spl.bin)
         fi
         "${compile[@]}" "${targets[@]}"
-        for file in "${targets[@]}"; do cp "$build/$file" "$out/"; done
-        cp "$build/.config" "$out/uboot.config"
+        for file in "${targets[@]}"; do cp "$build/$file" "$staging/"; done
+        cp "$build/.config" "$staging/uboot.config"
         ;;
 esac
+python3 "$script_dir/firmware_outputs.py" "$out" "$component" "$src" "$staging"
