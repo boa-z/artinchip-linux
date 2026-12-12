@@ -109,10 +109,17 @@ jobs:
           .cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --thead-mae --rescue --dmaengine \
             --brom artifacts/d21x-brom-rescue-dmaengine --rom output/d21x-rom/artinchip-d21x-nand-rom.bin \
             --qemu .cache/emulator/qemu-system-riscv64 --flash .cache/flash/usr/bin/artinchip-flash
+      - name: Boot Linux in RAM via OpenSBI v1.9 and U-Boot v2026.10
+        run: |
+          export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PATH"
+          scripts/d21x-modern.sh
+          .cache/firmware-venv/bin/python scripts/d21x-modern-smoke.py --qemu .cache/emulator/qemu-system-riscv64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d213ecv-trace-${{ github.sha }}
           path: |
+            output/d21x-modern/*.config
+            output/d21x-modern/SHA256SUMS
             artifacts/d21x-daily-pio-trace/trace.itb
             artifacts/d21x-brom-daily-pio/firmware-manifest.json
             artifacts/d21x-rescue-dmaengine-trace/trace.itb

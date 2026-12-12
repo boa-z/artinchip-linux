@@ -2,16 +2,13 @@
 # SPDX-License-Identifier: MIT
 """Exercise the packaged OS on the D21x model, using private NAND storage."""
 import argparse
-from contextlib import contextmanager
 import json
-import os
 from pathlib import Path
-import selectors
 import struct
 import subprocess
 import tempfile
-import time
 
+from d21x_console import console
 from firmware import LAYOUT, ROOT, check_fit, check_rootfs, partitions, require, sha256, verify_image
 
 
@@ -22,34 +19,6 @@ def install(nand, name, payload):
     nand.seek(part['offset'] // page * (page + 64))
     for pos in range(0, part['size'], page):
         nand.write(payload[pos:pos + page].ljust(page + 64, b'\xff'))
-
-
-@contextmanager
-def console(cmd):
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, bufsize=0) as proc, selectors.DefaultSelector() as sel:
-        sel.register(proc.stdout, selectors.EVENT_READ)
-        pending = bytearray()
-        deadline = time.monotonic() + 120
-
-        def expect(token):
-            while token not in pending:
-                if not sel.select(max(0, deadline - time.monotonic())):
-                    raise TimeoutError(f'Waiting for {token!r}')
-                data = os.read(proc.stdout.fileno(), 4096)
-                require(data, f'QEMU exited before {token!r}')
-                print(data.decode(errors='replace'), end='', flush=True)
-                pending.extend(data)
-            del pending[:pending.index(token) + len(token)]
-
-        try:
-            yield expect, proc.stdin
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
 
 
 def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False, rescue=False, pio=False,
