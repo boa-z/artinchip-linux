@@ -12,8 +12,10 @@ image, `artifacts/d213ecv-full-brom.img`. It retains the vendor DDR PBP and
 USB downloader. Default boot uses the SPL preload. The optional `nandfit`
 command reads the Linux FIT again through U-Boot MTD for comparison.
 
-Active D21x development uses the [D213 mainline series](docs/d213-p0.md).
-The board passed one automatic PIO boot and a read-only root switch. See the
+The [P1 development branch](docs/d213-p1.md) adds Linux DRM/KMS, V4L2,
+ASoC and peripheral tests on QEMU. The P0 hardware result above applies
+only to the earlier image. The synthetic display profile is for simulation.
+See the
 [platform architecture and full BROM build](docs/architecture.md),
 [hardware naming](docs/hardware-naming.md), [Buildroot targets](docs/buildroot-targets.md)
 and [component pins](docs/components.md). D211 and D213 share the D21x driver

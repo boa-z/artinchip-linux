@@ -40,7 +40,7 @@ VE JPEG 使用 `V4L2_PIX_FMT_JPEG` 完整帧作 OUTPUT，按采样方式选择 C
 
 `d21x/p1` 在 P0 上加入 DRM atomic primary plane、GEM DMA、硬件 VBlank IRQ、LVDS bridge、`panel-lvds` 和 `gpio-backlight`。测试板描述放在 `mainline/display-test.dtsi`，沿用 Demo128 DTS 及 `drivers/video/artinchip/disp/panel/panel_com.c` 的 PA3 面板使能、PC7 背光、PD8–17 link 1，引脚控制器用紧凑编号。52 MHz 像素时钟对应 1364 × 635 总周期。FRA2 目标 364 MHz，单路 7 倍串行时钟。仅支持这一组时钟，尚未验证 PLL 锁定时间和物理波形。默认 NAND 不启用显示。`admatec,9904379` 是模型中的合成接收端，不能据此判定板上面板型号。
 
-先按 `docs/d213-p0.md` 准备 Buildroot、内核、OpenSBI 和 U-Boot。使用含 C906 ID 补丁的 QEMU，运行以下命令。显示配置复用编译结果并写入独立的 FIT 目录。
+先按 [P1 构建步骤](d213-p1.md)准备 Buildroot、内核、OpenSBI 和 U-Boot。使用含 C906 ID 补丁并开启 JPEG 及 slirp 的 QEMU，运行以下命令。显示配置复用编译结果并写入独立的 FIT 目录。
 
 ```sh
 export D21X_DISPLAY_TEST=1 D21X_PRELOAD_ONLY=1
@@ -63,3 +63,11 @@ Linux `6fa092203` 的标准 V4L2 M2M 驱动支持单平面 `V4L2_PIX_FMT_ABGR32`
 SDK `ge_normal.c` 的 `ge_config_scaler()` 在旋转前使用 RGB 通道 0，输入为裁剪后的源尺寸，90° 和 270° 时交换目标宽高作为缩放输出尺寸。2:1 的水平及垂直步长均为 `0x20000`，起始相位均为 `0x8000`。D213 QEMU 默认按坐标整数部分取样，每个 2×2 单元取左上像素。实板滤波器和舍入行为仍需验证。
 
 用 `cat /sys/class/video4linux/video*/name` 找到 `d213-ge` 对应的设备。例如 GE 为第二个节点时执行 `ge-test /dev/video1`。测试在 32×16 原尺寸和 64×32 缩至 32×16 两组输入下，分别验证 0、90、180、270 度，每种组合两帧。检查协商尺寸、行跨度、缓冲区忙时拒绝格式和角度更改、完整源数据、目标字节数和每个目标像素。独立 QEMU 启动测试返回 `D213 GE M2M PASS`，16 条 `artinchip_ge_finish` 均为 `success=1`。未验证实板。
+
+## 最新 P1 集成回归
+
+Linux `6fa092203` 使用 QEMU `e1d8e4fd1` 加 C906 ID 补丁。该模型启用 JPEG、slirp 和 I²S TX。设备 qtest 共 78 项通过。`kms-check` 在同一 DRM 设备上打开两个独立文件描述符，经 PRIME 导出并重新导入两个 buffer，分别绘制半屏并比对映射。第二次翻页后关闭并重设 CRTC，读回模式。主机验证四次完整截图，另检查 `KMS PRIME shared mappings OK` 和 `KMS repeated modeset OK`。尚未验证跨设备 DMA-BUF 导入。
+
+[官方开发板说明](https://aicdoc.artinchip.com/topics/product/d213ecV4.html)给出 7 英寸 1024×600 LVDS。[硬件手册](https://www.artinchip.com/upload/files/article/20240219/17083323197441543.pdf)和[原理图第 4 页](https://aicdoc.artinchip.com/out/downloads/D213EC-DEMO-V4-0.pdf)显示 J18 的 LVDS1 差分信号，PA3 经 Q5、Q1 控制 3.3 V VCC_LCD，PC7 经 R20 接背光 EN。测试树采用 `regulator-fixed` 及 `gpio-backlight`。Luban Demo128 的垂直前肩、同步、后肩为 12/3/20，Luban-Lite `panel_simple.c` 为 20/2/12。两者均为 52 MHz。模型暂取前者。`admatec,9904379` 对应 10.1 英寸，禁止将其或示例物理尺寸复制到实板树。取得实际 FPC 料号和规格书后，优先检查已有 `panel-simple` 匹配，再决定是否补充 `panel-lvds` 型号及绑定。
+
+VE 使用 `V4L2_PIX_FMT_JPEG` 输入单扫描 baseline 8 位 4:2:0，宽高按 16 对齐，显式提供量化表和四张 Huffman 表。用 `/sys/class/video4linux/video*/name` 定位 `d213-ve` 后运行 `ve-test /dev/videoN`。16×16 单 MCU 正常输出 384 字节 NV12，逐像素 Y=128、Cb=136、Cr=120。截断 EOI 和坏熵码分别测试解析拒绝与硬件模型报错，两个错误帧输出均为零字节。随后正常帧再输出 384 字节，关闭重开后重复。实板坏码流行为仍待测。

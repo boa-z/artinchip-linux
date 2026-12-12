@@ -55,7 +55,9 @@ SDK `h264_refs.c` 自行维护短期和长期引用、列表重排及输出顺�
 
 `ve_avc_try_start()` 检查引擎使能、初始化、START 和 VALID，成功后记录宏块数并置 DONE，失败置 ERROR。D21x 创建设备时沿用默认版本 0，版本 0x501 的 PCM 分支不适用于此机型。`artinchip_ve_decode_avc()` 接受受限的整图单片逐行 4:2:0 I/P 输入，CABAC 要求字节对齐，P 片最多 16 个列表项，去重后参考像素上限 24 MiB。模型重建参数集和片头，将参考像素合成为先行帧并调用 libavcodec。模型没有验证真实同位工作区、B 片、片间状态、DMA 缓存一致性或硬件吞吐。
 
-核查 `output/p1/qemu/build/config-host.h` 可见 `CONFIG_ARTINCHIP_VE_AVC` 未定义。`output/p1/qtests.log` 和 [媒体回归](d213-media-tests.md) 的 `media-qtest.log` 均记录 `ok 62 .../video-avc-error`，覆盖使能、错误状态、IRQ 屏蔽、清除与复位。两份日志都没有 `video-avc-decode`。该条件用例源码包含 16×16 像素、行尾保护、环形输入、P 片预测等断言。未取得它通过的证据。
+核查 `output/p1/qemu/build/config-host.h` 可见 `CONFIG_ARTINCHIP_VE_AVC` 未定义。`output/p1/qtests.log` 和 [媒体回归](d213-media-tests.md) 的 `media-qtest.log` 均记录 `ok 62 .../video-avc-error`，覆盖使能、错误状态、IRQ 屏蔽、清除与复位。两份日志都没有 `video-avc-decode`。该条件用例源码包含 16×16 像素、行尾保护、环形输入、P 片预测等断言。
+
+随后用相同 QEMU 提交及 C906 ID 补丁单独开启 JPEG、AVC 与 slirp。`output/p1/avc-tests.log` 记录 79/79 通过，包含第 62 项 `video-avc-error` 和第 63 项 `video-avc-decode`。该结果只验证模型与 libavcodec 后端，Linux 尚无对应解码节点。
 
 后续可在 QEMU 源码下新建的构建目录运行以下命令。Meson 要求 pkg-config 可找到 libavcodec ≥59 和 libavutil ≥57。检查配置宏、进程返回值和两个具体 TAP 用例，不能用总数代替。
 
@@ -71,6 +73,6 @@ rg 'video-avc-(error|decode)' avc-qtest.log
 |---|---|
 |代码实现|Linux AVC 尚未实现。先抽取 VE 公共层并回归 JPEG，再做单片 IDR、P 引用、CABAC，分别评估 B 片和多片|
 |构建检查|尚无 AVC 驱动构建结果。对目标主线交叉构建，检查 Kconfig、W=1、稀疏检查和受影响 DT，保留 JPEG 独立构建|
-|QEMU 验证|已核查模型错误路径。先跑带后端的 qtest，再从 Linux 使用 Request API，逐帧对照软件解码的可见 Y、UV 样本，测试错误控制、截断、失效引用、双节点并发、取消后重试|
+|QEMU 验证|已验证带后端的 qtest 正反例。下一步从 Linux 使用 Request API，逐帧对照软件解码的可见 Y、UV 样本，测试错误控制、截断、失效引用、双节点并发、取消后重试|
 |实板验证|未验证。记录版本、码流哈希、逐帧结果、IRQ、超时复位、内存峰值、连续播放帧率和与显示并行时的行为|
 |上游候选|尚未达到。需补足硬件证据、`v4l2-compliance`、标准用户态互操作与 JPEG 回归，分拆公共层、请求管理和寄存器实现，逐补丁评审|
