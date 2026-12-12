@@ -55,3 +55,11 @@ $m test modern .cache/emulator/qemu-system-riscv64
 Linux `2ababfe0a` 首轮模型测试中 `kms-check --step` 建立两个 XRGB8888 dumb buffers，使用 SETCRTC 和 PAGE_FLIP 经 atomic helpers 提交，收到四个事件（序号 3、5、6、7）。每次翻页后主机通过 QMP 读取完整 PPM，核对上下半屏的全部像素。模拟 EEPROM 的空地址 NACK、32 字节重复起始读、RTC 写入与闹钟中断和只读 SD、UBIFS 切根同时通过。`qemu-peripherals` 会写入测试 EEPROM 及 RTC，仅供临时模型使用。未验证 PRIME 跨设备共享、物理 DMA 一致性和实板显示。
 
 上板前需核对面板标签、VESA/JEIDA、供电、使能极性和时序，使用匹配的真实 panel 描述。实板 RAM shell 执行 `kms-check`，观察四轮反色彩条、上下半屏分界、背光启停，记录 `/proc/interrupts`、`/sys/kernel/debug/clk/clk_summary` 和串口日志。检查模式关闭后可再次设置。当前模型不证明链路信号质量。上游候选还需实板证据、时钟通用化、维护者确认和逐补丁评审。
+
+## GE 旋转与 2:1 下采样
+
+Linux `6fa092203` 的标准 V4L2 M2M 驱动支持单平面 `V4L2_PIX_FMT_ABGR32`，内存字节顺序为 BGRA。先设置 OUTPUT 和 `V4L2_CID_ROTATE`，然后通过 CAPTURE 的 `VIDIOC_S_FMT` 请求旋转后的目标尺寸。源宽高均为偶数，且缩小后的两轴均不少于 16 像素时，可把两轴同时减半。其他尺寸请求返回旋转后的原尺寸。重新设置 OUTPUT 会恢复原尺寸。
+
+SDK `ge_normal.c` 的 `ge_config_scaler()` 在旋转前使用 RGB 通道 0，输入为裁剪后的源尺寸，90° 和 270° 时交换目标宽高作为缩放输出尺寸。2:1 的水平及垂直步长均为 `0x20000`，起始相位均为 `0x8000`。D213 QEMU 默认按坐标整数部分取样，每个 2×2 单元取左上像素。实板滤波器和舍入行为仍需验证。
+
+用 `cat /sys/class/video4linux/video*/name` 找到 `d213-ge` 对应的设备。例如 GE 为第二个节点时执行 `ge-test /dev/video1`。测试在 32×16 原尺寸和 64×32 缩至 32×16 两组输入下，分别验证 0、90、180、270 度，每种组合两帧。检查协商尺寸、行跨度、缓冲区忙时拒绝格式和角度更改、完整源数据、目标字节数和每个目标像素。独立 QEMU 启动测试返回 `D213 GE M2M PASS`，16 条 `artinchip_ge_finish` 均为 `success=1`。未验证实板。
