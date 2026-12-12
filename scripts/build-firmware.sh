@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Build one firmware component. Board wrappers supply platform and target names.
+set -euo pipefail
+if (( $# != 3 )) || [[ $1 != opensbi && $1 != u-boot ]]; then
+    echo 'Usage: build-firmware.sh opensbi PLATFORM OUT | u-boot DEFCONFIG OUT' >&2
+    exit 2
+fi
+test "$(id -u)" != 0
+component=$1
+config=$2
+out=$(realpath -m "$3")
+jobs=${JOBS:-4}
+[[ $jobs =~ ^[1-8]$ && $config =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]] || exit 2
+: "${CROSS_COMPILE:?set CROSS_COMPILE to the toolchain prefix}"
+export ARCH=${ARCH:-riscv} LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1767225600}
+if [[ $CROSS_COMPILE == */* ]]; then
+    CROSS_COMPILE=$(realpath -m "$CROSS_COMPILE")
+fi
+compiler=$(command -v "${CROSS_COMPILE}gcc")
+script_dir=$(dirname "$(realpath "$0")")
+src=$(python3 "$script_dir/components.py" prepare "$component" "$out/.src")
+# Separate objects across source, configuration, architecture and compiler changes.
+key=$(printf '%s\n' "$ARCH" "$compiler" "$("$compiler" -dumpfullversion)" "$SOURCE_DATE_EPOCH" | sha256sum)
+build="$out/.build/${src##*/}-$config-${key:0:16}"
+mkdir -p "$build"
+compile=(make -C "$src" O="$build" -j"$jobs")
+case $component in
+    opensbi)
+        # Don't inherit the enclosing integration repository's git describe.
+        "${compile[@]}" PLATFORM="$config" OPENSBI_VERSION_GIT= all
+        cp "$build/platform/$config/firmware/fw_dynamic.bin" "$out/"
+        cp "$build/platform/$config/kconfig/.config" "$out/opensbi.config"
+        ;;
+    u-boot)
+        if [[ ! -f $build/.config || $src/configs/$config -nt $build/.config ]]; then
+            "${compile[@]}" "$config"
+        fi
+        targets=(u-boot.bin)
+        if grep -qx 'CONFIG_SPL=y' "$build/.config"; then
+            targets+=(spl/u-boot-spl.bin)
+        fi
+        "${compile[@]}" "${targets[@]}"
+        for file in "${targets[@]}"; do cp "$build/$file" "$out/"; done
+        cp "$build/.config" "$out/uboot.config"
+        ;;
+esac
