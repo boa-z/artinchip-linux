@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
 /* Synthetic QEMU sink. The physical panel SKU has not been confirmed. */
 / {
+	vcc_lcd: regulator-lcd {
+		compatible = "regulator-fixed";
+		regulator-name = "VCC_LCD";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&pinctrl 3 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	backlight: backlight {
 		compatible = "gpio-backlight";
 		gpios = <&pinctrl 31 GPIO_ACTIVE_HIGH>;
@@ -11,7 +20,7 @@
 		width-mm = <223>;
 		height-mm = <125>;
 		data-mapping = "vesa-24";
-		enable-gpios = <&pinctrl 3 GPIO_ACTIVE_HIGH>;
+		power-supply = <&vcc_lcd>;
 		backlight = <&backlight>;
 
 		panel-timing {

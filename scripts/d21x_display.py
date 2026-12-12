@@ -32,6 +32,7 @@ def check_display(directory, serial, expect):
         expect(b'0.732421875')
         expect(b'm3-ram# ')
         serial.write(b'kms-check --step\r')
+        expect(b'KMS PRIME shared mappings OK')
         for flip in range(1, 5):
             expect(f'flip {flip} sequence '.encode())
             execute('screendump', filename=str(image))
@@ -46,6 +47,7 @@ def check_display(directory, serial, expect):
                 require(pixels[start:start + 300 * len(row)] == row * 300,
                         f'Wrong scanout on flip {flip}, half {half}: {pixels[start:start+3].hex()}')
             serial.write(b'\r')
+        expect(b'KMS repeated modeset OK')
         expect(b'KMS 1024x600 double buffer OK')
         expect(b'm3-ram# ')
         serial.write(b'qemu-peripherals --disposable-model\r')
