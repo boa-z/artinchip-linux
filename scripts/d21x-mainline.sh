@@ -69,6 +69,14 @@ case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
     falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    test-spi)
+        [[ ${D21X_SPI_DMA:-0} == 1 ]]
+        python3 tests/d21x-spi/run.py --linux "$src" --build "$build" \
+            --dtb "$out/d213ecv.dtb" --bios "${FIRMWARE_OUT:-$PWD/output/d21x-modern-spl}/fw_dynamic.bin" \
+            --qemu "${2:?specify the D21x QEMU binary}" ;;
+    test-dvp)
+        bash tests/d21x-dvp/ci.sh "$src" "$build" "${FIRMWARE_OUT:-$PWD/output/d21x-modern-spl}/fw_dynamic.bin" \
+            "${2:?specify the D21x QEMU binary}" ;;
     config) prepare ;;
     build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)

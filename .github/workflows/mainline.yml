@@ -99,3 +99,9 @@ jobs:
           "$MAINLINE" falcon-fit
           PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
           "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Exercise SPI FIFO boundaries and DMA recovery on the disposable runner
+        if: matrix.mode == 'rx-dma'
+        run: '"$MAINLINE" test-spi .cache/emulator/qemu-system-riscv64'
+      - name: Check DVP frame contents and short-frame recovery with a synthetic source
+        if: matrix.mode == 'pio'
+        run: '"$MAINLINE" test-dvp .cache/emulator/qemu-system-riscv64'
