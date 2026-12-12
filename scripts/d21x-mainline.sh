@@ -12,7 +12,7 @@ src=$work/linux-$rev
 build=$work/build
 profile=m35-sample
 if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-sample-dma; fi
-out=$PWD/artifacts/d21x-$profile-initramfs
+out=$PWD/output/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
 export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=riscv64-linux- LC_ALL=C TZ=UTC
@@ -50,31 +50,15 @@ prepare() {
 }
 case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
-    brom) .cache/firmware-venv/bin/python scripts/d21x-mainline.py brom ;;
-    chain-fit) python3 scripts/d21x-mainline.py chain-fit ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
-    falcon|chain|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     config) prepare ;;
     build) prepare; make -C "$src" O="$build" -j"$jobs" Image ;;
     verify) python3 scripts/d21x-mainline.py verify ;;
     clean) rm -rf "$build" ;;
     *) exit 2 ;;
 esac
-if [[ ${1:-} == pack || ${1:-} == brom ]]; then
+if [[ ${1:-} == pack ]]; then
     cp docs/m3-mainline.md "$out/README.md"
     (cd "$out" && sha256sum Image Image.gz nand-layout.dtsi System.map boot.its d213ecv.dtb elf.txt linux.config mainline.itb manifest.json memory.json README.md > SHA256SUMS)
-    if [[ $1 == brom ]]; then (cd "$out" && sha256sum brom.json d213ecv-m3-brom.img >> SHA256SUMS); fi
-fi
-if [[ ${1:-} == chain ]]; then
-    dest=artifacts/d21x-mainline-uboot
-    cp docs/m3-uboot.md "$dest/README.md"
-    (cd "$dest" && sha256sum Image.gz README.md brom.json chain.itb chain.its d213ecv.dtb \
-        d213ecv-m3-uboot-brom.img manifest.json u-boot.bin uboot.config > SHA256SUMS)
-fi
-if [[ ${1:-} == falcon ]]; then
-    dest=artifacts/d21x-$profile-falcon
-    cp docs/m3-nandfit.md "$dest/README.md"
-    (cd "$dest" && sha256sum Image.gz README.md d213ecv-$profile-{modern,restore,kernel}-brom.{img,json} \
-        d213ecv.dtb spl.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
-        manifest.json opensbi.config uboot.config > SHA256SUMS)
 fi

@@ -7,15 +7,11 @@ on D213ECV-DEMO-V4-0 after enabling T-Head PLIC delegation in OpenSBI 1.9.
 The vendor SPL reads the FIT from SPI NAND. U-Boot 2026.10 launches upstream
 Linux 7.4-rc6 with a RAM root.
 
-[M3.5 NAND readback](docs/m3-nandfit.md) adds `nandfit` to the
-[D213ECV U-Boot target](docs/m3-board-uboot.md). On a Falcon board use
-`d213ecv-m35-nand-kernel-brom.img`. A provisioned V7 board can switch with
-`d213ecv-m35-nand-modern-brom.img`. The default boot uses the SPL preload.
-Interrupt autoboot and run `nandfit` to read the Linux FIT again through
-U-Boot MTD. Both paths include the [read-only Linux diagnostics](docs/m3-mmc-dma.md).
-Hardware checks are pending.
-
-The [U-Boot 2026.10 chain test](docs/m3-uboot.md) updates only the kernel partition on V7 boards and retains the resident OpenSBI 0.9.
+The [D213ECV BROM procedure](docs/m3-nandfit.md) uses one local image,
+`artifacts/d213ecv-full-brom.img`. It includes the vendor boot components,
+Falcon environment, modern firmware, Linux and UBIFS root. Default boot uses
+the SPL preload. Interrupt autoboot and run `nandfit` to read the Linux FIT
+again through U-Boot MTD. The SPI sampling fix awaits board validation.
 
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are

@@ -16,9 +16,9 @@ TARGETS = {'rootfs': 'ubiroot:rootfs', 'kernel': 'kernel', 'spl': 'spl',
 PARTS = 'spl,uboot,env,logo,kernel,ubiroot:rootfs'
 
 
-def check_plan(plan):
+def check_plan(plan, targets=TARGETS):
     expected = [('image.updater.' + key, '') for key in UPDATER] + [('image.info', '')]
-    expected += [('image.target.' + k, v) for k, v in TARGETS.items()]
+    expected += [('image.target.' + k, v) for k, v in targets.items()]
     records = plan['components']
     require(plan['mode'] == 1 and all(c['selected'] for c in records) and
             [(c['name'], c['partition']) for c in records] == expected,
@@ -28,8 +28,17 @@ def check_plan(plan):
 def extract(image, manifest, flash):
     result = verify_image(image, allow_system_update=True)
     require(result == manifest['firmware'], 'BROM manifest mismatch')
-    plan = json.loads(subprocess.check_output([flash, 'burn', image, '--partition', PARTS, '--plan', '--json']))
-    check_plan(plan)
+    return read_components(image, result, flash)
+
+
+def read_components(image, result, flash, *, falcon=False):
+    targets = dict(TARGETS)
+    parts = PARTS
+    if falcon:
+        targets['falcon'] = 'falcon'
+        parts += ',falcon'
+    plan = json.loads(subprocess.check_output([flash, 'burn', image, '--partition', parts, '--plan', '--json']))
+    check_plan(plan, targets)
     data = image.read_bytes()
     payloads = {}
     for i, component in enumerate(result['components']):
@@ -100,8 +109,6 @@ _start:
 
 
 def prepare(args, tmp):
-    sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
-    import mk_image
     out = args.brom
     manifest = json.loads((out / 'firmware-manifest.json').read_text())
     payloads = extract(out / 'd213ecv-brom.img', manifest, args.flash)
@@ -124,10 +131,17 @@ def prepare(args, tmp):
     # The device-side updater builds an AICP page table for SPL. Model a
     # fresh NAND without bad blocks using the pinned vendor writer.
     cfg = json.loads((out / 'image_cfg.json').read_text())
+    table = spl_table(tmp, cfg, spl)
+    parts = {k: components[k] for k in ('uboot', 'logo', 'env')}
+    parts.update(env_r=components['env'], spl=table + components['spl'])
+    return usb_command(args.qemu, tmp, payloads), (fit, root, manifest['kernel_source']['linux'], parts)
+
+
+def spl_table(tmp, cfg, spl):
+    sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
+    import mk_image
     cfg['image']['target']['spl'].update(file=spl.name, filesize=spl.stat().st_size)
     table = io.BytesIO()
     mk_image.img_gen_page_table(table, cfg, str(tmp) + '/')
     require(len(table.getvalue()) == 2048 and table.getvalue().startswith(b'AICP'), 'Bad AICP table')
-    parts = {k: components[k] for k in ('uboot', 'logo', 'env')}
-    parts.update(env_r=components['env'], spl=table.getvalue() + components['spl'])
-    return usb_command(args.qemu, tmp, payloads), (fit, root, manifest['kernel_source']['linux'], parts)
+    return table.getvalue()

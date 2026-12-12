@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Build and verify the mainline FIT and kernel-only BROM package."""
+"""Build and verify the mainline FIT and full BROM image."""
 import gzip
 import os
 import hashlib
@@ -13,16 +13,16 @@ import tempfile
 from pathlib import Path
 
 from boot_contract import check_dtb
-from brom import UPDATER
-from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
+from brom import UPDATER, TARGETS, read_components, spl_table, usb_command
+from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 PROFILE = 'm35-sample-dma' if DMA else 'm35-sample'
-OUT = ROOT / f'artifacts/d21x-{PROFILE}-initramfs'
+OUT = ROOT / f'output/d21x-{PROFILE}-initramfs'
 BUILD = ROOT / 'output/m35-nand/build'
 FIT = OUT / 'mainline.itb'
-IMG = OUT / 'd213ecv-m3-brom.img'
+IMG = ROOT / 'artifacts/d213ecv-full-brom.img'
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
@@ -113,56 +113,76 @@ def pack(rev):
     (OUT / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
 
-V7 = ROOT / 'artifacts/d21x-brom-daily-pio'
-V7_HASH = '2391b82e76b8bb5d6ec0994e27c7d296c220f077251d6ceb11e2755e33d45d1e'
+# Keep only the board-specific inputs needed for subsequent offline builds.
+INPUTS = ROOT / '.cache/d21x/brom-inputs'
+INPUT_SHA256 = {
+    'image.updater.ddr': '92fb11a2e07859715b8e267f4460c4f642477012c00a2ca721a872a8f0da0326',
+    'image.updater.env': '6a878f7a8e251ae27ea95acad6fb13102a7f31cb9bc172d8ef09366144a26d4d',
+    'image.updater.uboot': '1322be4c8ee2e4f962190b673f3ba3e3617db440c77ff85c05948e3e9d3f2aa3',
+    'image.updater.logo': 'df44b0c9164e99dd8e287cf4d78f799269610ac772f153021df3e0ffa03e8760',
+    'image.updater.spl': '9a12ee6f0720ea81a13c2b0d1ea9202581df1027b98689708d85bd30f523ff1e',
+    'image.target.rootfs': '51d729ab55df1e388e80a5ba051bd4bb72735df93197e80137274c64bb8f9cb0',
+    'image.target.env': 'e9eb0c3f98b3979b284d04a99be253b6c39690d5abe91be7fd35c07e9e42693d'
+}
 
 
-def check_brom(img=IMG, fit=FIT, extra=None):
-    records = verify_image(img, kernel_only=not extra, falcon_update=bool(extra))
-    parts = 'kernel,falcon,env' if extra else 'kernel'
-    plan = json.loads(output('artinchip-flash', 'burn', img, '--partition', parts, '--plan', '--json'))
-    expected = [('image.updater.' + key, '') for key in UPDATER] + [('image.info', ''), ('image.target.kernel', 'kernel')]
-    if extra:
-        expected += [('image.target.falcon', 'falcon'), ('image.target.env', 'env;env_r')]
-    require(plan['mode'] == 1 and [(c['name'], c['partition']) for c in plan['components'] if c['selected']] == expected,
-            'Unexpected BROM flash plan')
-    require([r['sha256'] for r in records['components'][6:]] ==
-            [sha256(fit)] + [sha256(file) for file in (extra or {}).values()], 'Unexpected NAND contents')
-    return records
+def import_inputs(image):
+    from brom import extract
+    manifest = json.loads((image.parent / 'firmware-manifest.json').read_text())
+    blobs = extract(image, manifest, 'artinchip-flash')
+    INPUTS.mkdir(parents=True, exist_ok=True)
+    for key, digest in INPUT_SHA256.items():
+        require(hashlib.sha256(blobs[key]).hexdigest() == digest, f'Unexpected {key}')
+    for key in INPUT_SHA256:
+        (INPUTS / key).write_bytes(blobs[key])
 
 
-def brom(img=IMG, fit=FIT, extra=None):
-    validate()
-    base = V7 / 'd213ecv-brom.img'
-    require(sha256(base) == V7_HASH, 'Use the archived V7 Daily PIO container')
-    original = verify_image(base, allow_system_update=True)
-    data = base.read_bytes()
-    cfg = nand_config({'kernel': {'file': fit.name, 'attr': ['mtd', 'required'], 'part': ['kernel']}}, RELEASE)
-    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+def check_brom(image):
+    records = verify_image(image, allow_system_update=True, full_falcon=True)
+    blobs = read_components(image, records, 'artinchip-flash', falcon=True)
+    for key, digest in INPUT_SHA256.items():
+        if key != 'image.target.env':
+            require(hashlib.sha256(blobs[key]).hexdigest() == digest, f'Wrong {key}')
+    for key, path in [('kernel', FALCON_FIT), ('falcon', FALCON / 'spl.dtb'), ('env', FALCON / 'falcon.env')]:
+        require(blobs['image.target.' + key] == path.read_bytes(), f'Wrong {key}')
+    check_env(FALCON / 'falcon.env')
+    require(blobs['image.target.env'].count(b'\0boot_os=yes\0') == 1, 'Falcon disabled')
+    return blobs
+
+
+def full_image():
+    for key, digest in INPUT_SHA256.items():
+        require(sha256(INPUTS / key) == digest, f'Wrong BROM input {key}')
+    check_rootfs(INPUTS / 'image.target.rootfs')
+    check_env(INPUTS / 'image.updater.env')
+    normal = (INPUTS / 'image.target.env').read_bytes()
+    require(normal.count(b'\0boot_os=no\0') == 1 and normal.endswith(b'\xff'), 'Unexpected V7 environment')
+    body = normal[5:].replace(b'\0boot_os=no\0', b'\0boot_os=yes\0')[:-1]
+    env = FALCON / 'falcon.env'
+    env.write_bytes(struct.pack('<I', zlib.crc32(body)) + normal[4:5] + body)
+    cfg = nand_config({}, RELEASE)
+    IMG.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=FALCON) as tmp:
         stage = Path(tmp)
-        for i, (key, address) in enumerate(UPDATER.items()):
-            rec = original['components'][i]
-            require(rec['name'] == 'image.updater.' + key, 'Wrong updater order')
-            start, size, _, ram = struct.unpack_from('<IIII', data, 2048 + 512 * i + 136)
-            require(address == ram, 'Unexpected updater address')
-            file = stage / (key + '.bin')
-            file.write_bytes(data[start:start + size])
-            if key == 'env':
-                check_env(file)
-            cfg['image']['updater'][key] = dict(file=file.name, ram=f'0x{ram:08x}',
+        for key, address in UPDATER.items():
+            name = key + '.bin'
+            shutil.copyfile(INPUTS / ('image.updater.' + key), stage / name)
+            cfg['image']['updater'][key] = dict(file=name, ram=f'0x{address:08x}',
                                                 attr=['required', 'run'] if key in ('ddr', 'spl') else ['required'])
-        for key, file in (extra or {}).items():
-            shutil.copyfile(file, stage / file.name)
-            cfg['image']['target'][key] = dict(file=file.name, attr=['mtd', 'required'],
-                                             part=['env', 'env_r'] if key == 'env' else [key])
-        shutil.copyfile(fit, stage / fit.name)
-        image, result = write_image(stage, cfg, kernel_only=not extra, falcon_update=bool(extra))
-        require(result['components'][:5] == original['components'][:5], 'V7 updater changed')
-        image.replace(img)
-    manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(img, fit, extra), 'physical_boot': 'unverified'}
-    metadata = img.with_suffix('.json') if img.parent == FALCON else img.parent / 'brom.json'
-    metadata.write_text(json.dumps(manifest, indent=2) + '\n')
-    print(sha256(img), img.name)
+        shutil.copyfile(INPUTS / 'image.target.rootfs', stage / 'rootfs_page_2k_block_128k.ubifs')
+        files = {'rootfs': 'rootfs*.ubifs'}
+        for key, path in [('kernel', FALCON_FIT), ('env', env), ('falcon', FALCON / 'spl.dtb')]:
+            shutil.copyfile(path, stage / path.name)
+            files[key] = path.name
+        for key, part in dict(TARGETS, falcon='falcon').items():
+            cfg['image']['target'][key] = dict(file=files.get(key, key + '.bin'), part=part.split(';'),
+                                               attr=['ubi' if key == 'rootfs' else 'mtd', 'required'])
+        image, records = write_image(stage, cfg, system_update=True, full_falcon=True)
+        check_brom(image)
+        (FALCON / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
+        (FALCON / 'firmware.json').write_text(json.dumps(records, indent=2) + '\n')
+        image.replace(IMG)
+    print(sha256(IMG), IMG)
 
 
 def check_board_handoff(cmd, tmp):
@@ -202,8 +222,6 @@ def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
     import socket
-    from types import SimpleNamespace
-    from brom import prepare
     validate()
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
@@ -219,31 +237,20 @@ def smoke(mode, qemu, rom=None):
             cmd += ['-M', machine, '-bios', fw / 'fw_dynamic.bin', '-dtb', SBI_DTB, '-kernel', fw / 'u-boot.bin',
                     '-trace', 'enable=memory_region_ops_write', '-D', trace,
                     '-device', f'loader,file={FALCON}/linux.itb,addr=0x41200000,force-raw=on']
-        elif mode in ('nand', 'chain', 'falcon', 'restore'):
-            fit = FIT
-            extra = {}
-            if mode in ('falcon', 'restore'):
-                restore = mode == 'restore'
-                extra = falcon_files(restore)
-                check_falcon()
-                fit = FIT if restore else FALCON_FIT
-                check_brom(RESTORE_IMG if restore else MODERN_IMG, fit, extra)
-                if not restore:
-                    check_brom(KERNEL_IMG, fit)
-                check_env(extra['env'])
-            elif mode == 'chain':
-                fit = CHAIN_FIT
-                check_chain()
-                check_brom(CHAIN_IMG, fit)
-            else:
-                check_brom()
-            args = SimpleNamespace(brom=V7, flash='artinchip-flash', trace=False, pio=True, qemu=qemu)
-            usb, (_, root, _, parts) = prepare(args, d)
-            with console(usb) as (expect, _):
+        elif mode == 'falcon':
+            check_falcon()
+            blobs = check_brom(IMG)
+            with console(usb_command(qemu, d, blobs)) as (expect, _):
                 expect(b'Init UPGMODE')
-            if extra:
-                parts['env'] = parts['env_r'] = extra['env'].read_bytes()
-                parts['falcon'] = extra['falcon'].read_bytes()
+            parts = {key: blobs['image.target.' + key] for key in ('env', 'uboot', 'logo', 'falcon')}
+            parts['env_r'] = parts['env']
+            spl = d / 'spl.aic'
+            spl.write_bytes(blobs['image.target.spl'])
+            cfg = json.loads((FALCON / 'image_cfg.json').read_text())
+            parts['spl'] = spl_table(d, cfg, spl) + spl.read_bytes()
+            (d / 'root.ubifs').write_bytes(blobs['image.target.rootfs'])
+            fit = d / 'kernel.itb'
+            fit.write_bytes(blobs['image.target.kernel'])
             cmd += ['-M', machine + ',boot-nand=on', '-bios', rom]
         else:
             raise ValueError(mode)
@@ -323,13 +330,6 @@ def smoke(mode, qemu, rom=None):
                 expect(b"Using 'conf-2' configuration")
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
-            if mode in ('nand', 'chain', 'restore'):
-                expect(b'U-Boot SPL 2021.10')
-                expect(b'Boot experimental Linux from NAND')
-                if mode == 'chain':
-                    expect(b'Starting kernel')
-                    expect(b'U-Boot 2026.10')
-                    expect(b'conf-2')
             if mode != 'virt':
                 expect(b'Starting kernel')
             expect(b'Linux version ' + RELEASE.encode())
@@ -436,66 +436,10 @@ def smoke(mode, qemu, rom=None):
         print(mode, 'RAM shell passed')
 
 
-CHAIN = OUT.parent / 'd21x-mainline-uboot'
-CHAIN_IMG = CHAIN / 'd213ecv-m3-uboot-brom.img'
-CHAIN_FIT = CHAIN / 'chain.itb'
 FW = ROOT / 'output/d21x-modern35-nand'
-
-
-def check_chain():
-    report = check_fit(CHAIN_FIT, True, chain_binary=FW / 'u-boot.bin')
-    require(report['default_configuration'] == 'conf-1' and
-            [item['name'] for item in report['images']] == ['uboot', 'kernel', 'fdt-1'], 'Bad chain FIT')
-    for record in report['images']:
-        node = '/images/' + record['name']
-        compression = 'gzip' if record['name'] == 'kernel' else 'none'
-        require(fdtget(CHAIN_FIT, node + '/hash-1', 'algo') == 'sha256' and
-                fdtget(CHAIN_FIT, node, 'arch') == 'riscv' and
-                fdtget(CHAIN_FIT, node, 'compression') == compression, 'Invalid FIT image properties')
-    for conf, name in [('conf-1', 'uboot'), ('conf-2', 'kernel')]:
-        node = '/configurations/' + conf
-        require(fdtget(CHAIN_FIT, node, 'kernel') == name and fdtget(CHAIN_FIT, node, 'fdt') == 'fdt-1', 'Bad boot order')
-        for key in ('load', 'entry'):
-            require(fdtget(CHAIN_FIT, '/images/' + name, key, 'x') == '40200000', 'Unexpected chain address')
-    require(report['images'][1]['sha256'] == sha256(CHAIN / 'Image.gz') and
-            report['images'][2]['sha256'] == sha256(DTB), 'Unexpected chain payload')
-    require(gzip.decompress((CHAIN / 'Image.gz').read_bytes()) == IMAGE.read_bytes(), 'Different Linux Image')
-    cfg = (CHAIN / 'uboot.config').read_text().splitlines()
-    require({'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"',
-             'CONFIG_TEXT_BASE=0x40200000', 'CONFIG_RISCV_SMODE=y'} <= set(cfg), 'Wrong second stage config')
-    return report
-
-
-def chain():
-    validate()
-    subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
-    CHAIN.mkdir(exist_ok=True)
-    shutil.copyfile(BOARD / 'mainline/chain.its', CHAIN / 'chain.its')
-    shutil.copyfile(DTB, CHAIN / DTB.name)
-    for file in ['u-boot.bin', 'uboot.config']:
-        shutil.copyfile(FW / file, CHAIN / file)
-    (CHAIN / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
-    subprocess.run(['mkimage', '-f', 'chain.its', CHAIN_FIT], cwd=CHAIN, check=True)
-    report = check_chain()
-    manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
-                    linux=sha256(IMAGE), fit_sha256=sha256(CHAIN_FIT),
-                    uboot=UBOOT, fit=report,
-                    sbi='resident vendor 0.9', physical_boot='unverified')
-    (CHAIN / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    if sys.argv[1] == 'chain':
-        brom(CHAIN_IMG, CHAIN_FIT)
-
-
 FALCON = OUT.parent / f'd21x-{PROFILE}-falcon'
 FALCON_FIT = FALCON / 'falcon.itb'
 SBI_DTB = FALCON / 'opensbi.dtb'
-KERNEL_IMG = FALCON / f'd213ecv-{PROFILE}-kernel-brom.img'
-MODERN_IMG = FALCON / f'd213ecv-{PROFILE}-modern-brom.img'
-RESTORE_IMG = FALCON / f'd213ecv-{PROFILE}-restore-brom.img'
-
-
-def falcon_files(restore):
-    return {'falcon': FALCON / 'spl.dtb', 'env': FALCON / ('normal.env' if restore else 'falcon.env')}
 
 
 def check_falcon():
@@ -586,35 +530,19 @@ def falcon(package):
                     linux_commit=json.loads((OUT / 'manifest.json').read_text())['linux'],
                     linux=sha256(IMAGE), fits=check_falcon(), physical_boot='unverified')
     (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    if not package:
-        return
-    brom(KERNEL_IMG, FALCON_FIT)
-    from brom import extract
-    payloads = extract(V7 / 'd213ecv-brom.img', json.loads((V7 / 'firmware-manifest.json').read_text()), 'artinchip-flash')
-    normal = payloads['image.target.env']
-    require(normal.count(b'\0boot_os=no\0') == 1 and normal.endswith(b'\xff'), 'Unexpected V7 environment')
-    body = normal[5:].replace(b'\0boot_os=no\0', b'\0boot_os=yes\0')[:-1]
-    fast = struct.pack('<I', zlib.crc32(body)) + normal[4:5] + body
-    for restore, img, fit in [(True, RESTORE_IMG, FIT), (False, MODERN_IMG, FALCON_FIT)]:
-        extra = falcon_files(restore)
-        extra['env'].write_bytes(normal if restore else fast)
-        check_env(extra['env'])
-        brom(img, fit, extra)
+    if package:
+        full_image()
 
 
 if __name__ == '__main__':
-    if sys.argv[1] in ('falcon', 'falcon-fit'):
-        falcon(sys.argv[1] == 'falcon')
-    elif sys.argv[1] in ('chain', 'chain-fit'):
-        chain()
+    if sys.argv[1] in ('falcon', 'falcon-fit', 'brom'):
+        falcon(sys.argv[1] != 'falcon-fit')
+    elif sys.argv[1] == 'import-inputs':
+        import_inputs(Path(sys.argv[2]))
     elif sys.argv[1] == 'pack':
         pack(sys.argv[2])
-    elif sys.argv[1] == 'brom':
-        brom()
     elif sys.argv[1] == 'test':
         smoke(*sys.argv[2:])
     elif sys.argv[1] == 'verify':
         validate()
-        if IMG.exists():
-            check_brom()
         subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=OUT, check=True)

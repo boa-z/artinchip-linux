@@ -168,7 +168,7 @@ def check_env(path):
     return {'crc': 'passed', 'partition_layout': 'factory', 'root_mtd': 10}
 
 
-def verify_image(path, allow_system_update=False, *, kernel_only=False, falcon_update=False):
+def verify_image(path, allow_system_update=False, *, kernel_only=False, full_falcon=False):
     data = path.read_bytes()
     require(len(data) >= 2048, 'Truncated firmware header')
     require(data[:8].rstrip(b'\0') == b'AIC.FW', 'Invalid AiBurn image magic')
@@ -182,9 +182,9 @@ def verify_image(path, allow_system_update=False, *, kernel_only=False, falcon_u
     if allow_system_update:
         allowed.update({'image.target.spl': 'spl', 'image.target.uboot': 'uboot',
                         'image.target.env': 'env;env_r', 'image.target.logo': 'logo'})
-    if falcon_update:
-        require(not (allow_system_update or kernel_only), 'Conflicting flash modes')
-        allowed = {'image.target.kernel': 'kernel', 'image.target.falcon': 'falcon', 'image.target.env': 'env;env_r'}
+    if full_falcon:
+        require(allow_system_update and not kernel_only, 'Full Falcon requires system targets')
+        allowed['image.target.falcon'] = 'falcon'
     updaters = {'image.updater.' + n for n in ('ddr', 'env', 'uboot', 'logo', 'spl')}
     seen = set()
     for offset in range(start, start + length, 512):
@@ -211,7 +211,7 @@ def verify_image(path, allow_system_update=False, *, kernel_only=False, falcon_u
             require(part == '', 'RAM updater or header targets a NAND partition')
         records.append({'name': name, 'partition': part, 'bytes': size,
                         'sha256': hashlib.sha256(data[pos:pos + size]).hexdigest()})
-    if falcon_update:
+    if full_falcon:
         require(seen == updaters | {'image.info'} | set(allowed), 'Incomplete Falcon update')
     elif kernel_only:
         require(not allow_system_update and seen == updaters | {'image.info', 'image.target.kernel'},
@@ -265,14 +265,14 @@ def nand_config(target, version):
     return cfg
 
 
-def write_image(stage, cfg, system_update=False, *, kernel_only=False, falcon_update=False):
+def write_image(stage, cfg, system_update=False, *, kernel_only=False, full_falcon=False):
     (stage / 'image_cfg.json').write_text(json.dumps(cfg, indent=2) + '\n')
     subprocess.run([sys.executable, str(ROOT / 'tools/vendor/aic/mk_image.py'),
                     '-d', str(stage), '-c', str(stage / 'image_cfg.json'), '-o', str(stage)], check=True)
     images = list(stage.glob('*.img'))
     require(len(images) == 1, 'Vendor packer did not produce exactly one NAND image')
     result = verify_image(images[0], allow_system_update=system_update, kernel_only=kernel_only,
-                          falcon_update=falcon_update)
+                          full_falcon=full_falcon)
     return images[0], result
 
 

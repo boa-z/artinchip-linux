@@ -11,14 +11,21 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
-已有 Falcon 启动链的板子，进入 USB BROM，在 `artifacts/d21x-m35-sample-falcon/`
-执行以下命令，用扫描得到的端口替换 `PORT-PATH`。
+只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 PBP/SPL、
+厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
+Linux 7.4-rc6 和 initramfs 的 FIT，以及 V7 UBIFS 根文件系统。
+
+在项目根目录执行。当前实板已有根卷，以下选择保留 `ubiroot`。如果要在新板写入
+包内根文件系统，将 `parts` 追加 `,ubiroot:rootfs`，这会覆盖对应的根卷。
+两种选择都保留 `userid`、`bbt`、`recovery` 和 `ubisystem`。此包不含出厂恢复数据。
 
 ```sh
-sha256sum -c SHA256SUMS
+img=artifacts/d213ecv-full-brom.img
+parts=spl,uboot,env,logo,kernel,falcon
 artinchip-flash scan
-artinchip-flash burn d213ecv-m35-sample-kernel-brom.img --partition kernel --plan --json
-artinchip-flash burn d213ecv-m35-sample-kernel-brom.img --device PORT-PATH --partition kernel
+artinchip-flash burn "$img" --partition "$parts" --plan --json
+# 核对分区后用扫描结果替换 PORT-PATH
+artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
 ```
 
 旧版 `m35-nand` 在实板自动启动时读到 `df5442`，仍能进入 RAM shell。
@@ -37,13 +44,6 @@ BBT 校验通过，512 块无冲突，UBIFS 只读挂载成功，ECC 纠错和�
 `cat /sys/class/ubi/ubi0/ro_mode` 和 `sha256sum /mnt/bin/busybox`。仅在出现
 `Use exit 33` 时输入 `exit 33`，确认 `ubi0:rootfs / ubifs ro` 和 `/bin/busybox`
 摘要。Linux 继续使用 M3.4 诊断脚本。实板结果待验证。
-
-PIO 通过后可换 `d213ecv-m35-sample-dma-kernel-brom.img` 只刷 `kernel` 做对照。
-DMA 仅用于 Linux SPI 接收。U-Boot 始终通过 PIO 读 NAND。已有 Falcon 的板子
-可以用 `d213ecv-m35-kernel-brom.img` 或已实测的 `d213ecv-m32-kernel-brom.img`
-回退。已部署 V7 且尚未启用 Falcon 的板子使用 `d213ecv-m35-sample-modern-brom.img`
-并选择 `kernel,falcon,env`，两个环境副本都会更新。`d213ecv-m35-sample-restore-brom.img`
-使用同一组分区关闭 Falcon。所有包均依赖现有 NAND 布局，保留 BBT、Recovery 和 UBI。
 
 ## Firmware and Linux handoff
 
@@ -64,11 +64,17 @@ also reached the read-only UBIFS shell with this Linux fix.
 
 ## Reproduction
 
-Build `scripts/d21x-modern.sh`, then use `scripts/d21x-mainline.sh` with
-`build`, `pack`, `verify`, `falcon` and `test falcon QEMU ROM` in order.
+On a fresh host, run `scripts/d21x-mainline.sh import-inputs /path/to/d213ecv-brom.img`
+once with the local V7 Daily PIO image and adjacent `firmware-manifest.json`.
+Only the pinned boot resources, environment and root volume are cached under
+`.cache/d21x/brom-inputs`. Keep these vendor inputs local.
+
+Build `scripts/d21x-modern.sh`, then run `scripts/d21x-mainline.sh` with
+`build`, `pack`, `verify`, `brom` and `test falcon QEMU ROM` in order.
+`falcon` is an alias for `brom`. Both publish one full image after checking
+its components and flash plan. Intermediate FITs stay under `output/`.
 CI uses `falcon-fit` and `test modern QEMU` without vendor blobs. Set
-`D21X_PRELOAD_ONLY=1` for an uninterrupted automatic boot in the model.
-`D21X_SPI_DMA=1` selects the Linux RX DMA variant for packaging and tests.
+`D21X_PRELOAD_ONLY=1` for uninterrupted automatic boot in the model.
 The direct PIO model inserts an OOB bad-block marker and a 128 KiB gap at
 0x480000 in its private NAND image. A separate boot flips a byte of the RAM
 preload to exercise the mismatch path. Neither fixture changes the packaged

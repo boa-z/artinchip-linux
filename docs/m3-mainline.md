@@ -6,33 +6,8 @@ PLIC, UART0 and a writable RAM root. The log starts at `Starting kernel`.
 The exact flash transaction and container hash cannot be read from that log.
 The running Linux kernel has no NAND driver. Files in `/` disappear on reset.
 
-Local reference package supplied for the test
-
-```text
-d0bba25e58121de45491ab405bfacc88634fe8d478af7e68cdc5bb21f293fad1  d213ecv-m3-brom.img
-576b1829ad2037c8c4b78d0930deade29b135017bb4289b41c7ec8b6ae7900c6  mainline.itb
-```
-
-## BROM / 直接刷写
-
-Requires the installed V7 normal boot chain, including `boot_os=no`.
-The BROM package contains five transient USB payloads from V7 and exactly
-one NAND target. It cannot provision blank flash. Verify the SHA256 list,
-enter USB BROM mode and substitute the detected PORT-PATH. Confirm stage 0,
-mode 1 and only `image.target.kernel` selected among NAND targets.
-
-```sh
-sha256sum -c SHA256SUMS
-artinchip-flash scan
-artinchip-flash info --device PORT-PATH --json
-artinchip-flash burn d213ecv-m3-brom.img --partition kernel --plan --json
-artinchip-flash burn d213ecv-m3-brom.img --device PORT-PATH --partition kernel
-```
-
-已有 V7 的板子进入 USB BROM 模式，确认计划只写 `kernel` 后执行最后一条。切回 NAND，
-断电重启，串口 115200 8N1。看到 `m3-ram#` 后执行下列检查。该镜像从 NAND 读出内核，
-用户空间运行在 RAM 中。复位仍进入 M3，需要恢复日常系统时使用原 V7 `d213ecv-brom.img`
-重复以上流程且必须保留 `--partition kernel`。保留原 NAND 根卷和 Recovery。
+This is the original RAM boot result. For the current full image and board
+instructions see [D213ECV BROM](m3-nandfit.md).
 
 ```sh
 uname -a
@@ -62,21 +37,21 @@ Stop on any error. Reset restores the installed boot path. Do not save the envir
 
 Use the project's host dependencies, `dtc`, `flex`, `bison`, `libssl-dev`,
 the firmware virtual environment and artinchip-flash 0.2.2. The BROM step
-uses the exact local V7 archive in `artifacts/d21x-brom-daily-pio`.
+uses [cached board inputs](m3-nandfit.md#reproduction).
 Do not publish its vendor DDR resources. The FIT build is independent of Luban.
 
 ```sh
 scripts/d21x-mainline.sh build
 scripts/d21x-mainline.sh pack
+scripts/d21x-modern.sh
 scripts/d21x-mainline.sh brom
 scripts/d21x-mainline.sh test virt qemu-system-riscv64
-scripts/d21x-mainline.sh test nand "$D21X_QEMU" "$D21X_ROM"
+scripts/d21x-mainline.sh test falcon "$D21X_QEMU" "$D21X_ROM"
 ```
 
 `config` prepares the kernel and `clean` removes only its build directory.
 Use the zero-ID C906 fixture and NAND ROM described in `d21x-brom-trace.md`.
-The NAND test models the V7 handoff and boots the verified FIT from a private
-NAND without a root volume. It does not exercise physical USB transport.
+The NAND test builds private NAND from the full image, including its root volume. It does not exercise physical USB transport.
 
 M3.2 pins the [D21x Linux fork](https://github.com/boa-z/linux/commits/d21x/mainline)
 by commit and archive digest. It builds on upstream v7.4-rc6 with D21x CMU,
