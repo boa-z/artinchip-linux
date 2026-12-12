@@ -32,7 +32,17 @@ artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
 手动 `nandfit` 读回 3168880 字节与预载一致，Linux 识别 `efaa21`，
 BBT 校验通过，512 块无冲突，UBIFS 只读挂载成功，ECC 纠错和失败均为零。
 `m35-sample` 让 Linux 按实际 SPI 速率设置采样模式，避免沿用前级设置。
-采样时序是待实板验证的假设，QEMU 无法验证电气时序。
+新版已记录一次实板自动启动成功。U-Boot 从 `0x41200000` 启动 `conf-2`，
+内核与 DTB 的 SHA256 均匹配本地构建。Linux 直接识别 `efaa21` 并注册 12 个分区。
+`mtd10` 的 512 块全部正常，BBT 无冲突，ECC 纠错和失败均为零。UBI 以只读方式
+挂接，UBIFS 挂载至 `/mnt`，`chroot` 成功运行卷内 BusyBox。UBI 仍提示坏块
+预留仅 10 块，目标为 20 块。串口记录止于 `m3-ram#`，尚未确认根切换。
+
+```text
+21a5ffc5f012ec7df094e40f530c8ea114ca4fe3298d36c3c46cb9d861dae0e6  Image.gz
+1fee26e1d048894434f34ccc77c7980f4b8f7d87577f309a8fd8a9ad3baf2460  d213ecv.dtb
+ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8  /mnt/bin/busybox
+```
 
 先断电冷启动三次，让倒计时结束，每次都应看到 `efaa21`、`BBT checksum OK`、
 `ubi0:rootfs /mnt ubifs ro` 和 `ecc_failures=0`。再在
@@ -43,7 +53,7 @@ BBT 校验通过，512 块无冲突，UBIFS 只读挂载成功，ECC 纠错和�
 `sha256+ OK`。随后检查 `m3-ram#` 下的 `cat /proc/interrupts /proc/mounts`、
 `cat /sys/class/ubi/ubi0/ro_mode` 和 `sha256sum /mnt/bin/busybox`。仅在出现
 `Use exit 33` 时输入 `exit 33`，确认 `ubi0:rootfs / ubifs ro` 和 `/bin/busybox`
-摘要。Linux 继续使用 M3.4 诊断脚本。实板结果待验证。
+摘要与切换前一致。Linux 继续使用 M3.4 诊断脚本。
 
 ## Firmware and Linux handoff
 

@@ -11,7 +11,8 @@ The [D213ECV BROM procedure](docs/m3-nandfit.md) uses one local image,
 `artifacts/d213ecv-full-brom.img`. It includes the vendor boot components,
 Falcon environment, modern firmware, Linux and UBIFS root. Default boot uses
 the SPL preload. Interrupt autoboot and run `nandfit` to read the Linux FIT
-again through U-Boot MTD. The SPI sampling fix awaits board validation.
+again through U-Boot MTD. With the SPI sampling fix, one physical default
+boot identified the Winbond NAND and mounted `ubi0:rootfs` read-only at `/mnt`.
 
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are
