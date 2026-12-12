@@ -2,18 +2,18 @@
 
 The D213ECV-DEMO-V4-0 booted from SPI NAND through U-Boot SPL 2026.10,
 OpenSBI 1.9 and U-Boot 2026.10 into [Linux 7.4-rc6](docs/m3-mainline.md).
-The SPL read the 4,588,979-byte FIT and verified the firmware and Linux
+The SPL read the 4,590,187-byte FIT and verified the firmware and Linux
 payloads. Linux mounted the Winbond NAND root volume read-only at `/mnt`.
 After `exit 33`, the BusyBox shell ran with `ubi0:rootfs` at `/` and the
 BusyBox SHA256 digest matched the one recorded before `switch_root`.
 
-The [BROM procedure and hardware results](docs/m3-nandfit.md) cover one local
+The [BROM procedure](docs/m3-nandfit.md) and [P0 board results](docs/d213-p0.md) cover one local
 image, `artifacts/d213ecv-full-brom.img`. It retains the vendor DDR PBP and
 USB downloader. Default boot uses the SPL preload. The optional `nandfit`
 command reads the Linux FIT again through U-Boot MTD for comparison.
 
 Active D21x development uses the [D213 mainline series](docs/d213-p0.md).
-The hardware report above covers the previous image. See the
+The board passed one automatic PIO boot and a read-only root switch. See the
 [platform architecture and full BROM build](docs/architecture.md),
 [hardware naming](docs/hardware-naming.md), [Buildroot targets](docs/buildroot-targets.md)
 and [component pins](docs/components.md). D211 and D213 share the D21x driver

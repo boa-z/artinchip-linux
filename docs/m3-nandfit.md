@@ -11,6 +11,8 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
+当前 [P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
+
 只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 DDR PBP、现代 NAND SPL、
 厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
 Linux 7.4-rc6 和 initramfs 的 FIT，以及 V7 UBIFS 根文件系统。
@@ -39,7 +41,7 @@ artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
 指令缓存，按原厂设置配置 PB0 至 PB5 的驱动强度。依次查找 `probing SPI NAND`、
 `NAND ready`、`FIT magic d00dfeed`、每 MiB 的读取进度和 `verifying FIT`。
 
-## 现代 NAND SPL 实板验收
+## 现代 NAND SPL 首次实板验收（P0 之前）
 
 2026-12-12 的一次实板记录中，`UDPF` 后 SPL 读出 `d00dfeed`，长度 4588979 字节，
 与本地 `falcon.itb` 一致。OpenSBI、Linux FIT、固件设备树和 U-Boot 的 SHA256
