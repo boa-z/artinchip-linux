@@ -1,7 +1,7 @@
 # D213ECV-DEMO-V4-0 BROM diagnostic / BROM 诊断镜像
 
 For the 128 MiB DDR3 / W25N01GV board already reaching `Starting kernel ...`
-with the D21x BROM candidate. Use the file in `artifacts/d21x-brom-vm/`.
+with the D21x BROM candidate. Use the file in `artifacts/d21x-brom-medany/`.
 Its basename also occurs in the baseline directory. Verify the checksum here.
 The container includes the vendor DDR updater. Keep it local for evaluation.
 The physical USB transfer, NAND write and Linux 6.18.67 boot need board logs.
@@ -69,7 +69,7 @@ access in scope. The trampoline has no UART mapping. No physical UART access
 is attempted there. VC, VP and VT report `scause`, `sepc` and `stval` only
 for fatal traps delegated to S-mode with paging off during the instrumented
 window. The handler parks after printing. M-mode failures and bus stalls can
-remain silent. Map VP to the matching `artifacts/d21x-vm-trace/System.map`
+remain silent. Map VP to the matching `artifacts/d21x-medany-trace/System.map`
 by subtracting the load address and adding the linked `_start` address.
 
 若止于 V7，仍需区分页表切换和首次虚拟 UART 访问。VC、VP、VT 分别为异常码、
@@ -97,7 +97,7 @@ Build the baseline as in `docs/d21x-brom.md`, then use the same host PATH.
 ```sh
 scripts/d21x-trace.sh
 .cache/firmware-venv/bin/python scripts/d21x-brom-trace.py
-.cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-vm \
+.cache/firmware-venv/bin/python scripts/d21x-smoke.py --trace --brom artifacts/d21x-brom-medany \
   --qemu "$D21X_QEMU" --rom "$romdir/artinchip-d21x-nand-rom.bin"
 ```
 
@@ -106,3 +106,27 @@ The BROM diagnostic uses `trace.itb` at 0x40000000. The separate SD controls
 `trace2.itb` uses instrumentation at 0x40200000. Only the first trace FIT is
 exercised by this model test. The header offset alone does not establish a
 load-address failure. QEMU does not validate the physical flash transport.
+
+## V3 pre-MMU fix / V3 分页前寻址修复
+
+On hardware, V2 reached V2 (kernel base 0x40000000) then printed VC=7,
+VP=0x400187be and VT=0xff8095c114. With that build's linked `_start` at
+0xffffffff80000000, the PC maps to `ghostwrite_set_vulnerable+0x12`.
+`lui a5,0x8095c` followed by `sw a4,276(a5)` targets the linked address
+0xffffffff8095c114 of `ghostwrite_state`. Its low 40 bits match VT.
+The CPU is still running with paging off. The correct physical address
+is 0x4095c114. The V3 `bugs.o` uses medany for PC-relative addressing,
+so the linked `auipc` and store reach the physical variable before paging.
+T-Head errata handling stays enabled. Keep the same load address for this test.
+
+实板 V2 在应用 T-Head 勘误时向尚未映射的链接地址写入，触发存储访问异常。
+V3 修复该处寻址。先确认能否看到 V3、V4 和 E2，再检查后续启动日志。
+
+The pinned QEMU C906 inherits marchid 42. The T-Head probe checks for zero
+architecture and implementation IDs. In a disposable QEMU source tree apply
+`board/artinchip/d213ecv-demo128-nand/qemu-c906-id.patch` with `patch -p1`
+and rebuild QEMU. Add `--thead-mae` to the trace test above to require the
+T-Head trampoline attributes observed in this model. V2 reproduced the same
+cause and PC there with the full sign-extended address. V3 passed both cold
+boots. The simulated IDs exercise the observed code path. They are not a
+measurement of the board's CSRs. On hardware V3 reached mount_root_generic and panicked mounting the root filesystem. Userspace remains unverified.

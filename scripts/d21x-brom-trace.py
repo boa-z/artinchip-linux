@@ -13,7 +13,7 @@ from firmware import ROOT, check_fit, fdtget, require, sha256
 
 def main():
     base = ROOT / 'artifacts/d21x-brom'
-    debug = ROOT / 'artifacts/d21x-vm-trace'
+    debug = ROOT / 'artifacts/d21x-medany-trace'
     for directory in (base, debug):
         subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=directory, check=True)
     original = json.loads((base / 'firmware-manifest.json').read_text())
@@ -29,7 +29,7 @@ def main():
         require(fdtget(fit, '/images/kernel', prop, 'x') == '40000000', 'Unexpected trace address')
     config = debug / 'trace.config'
     patches = {p.name: sha256(p) for p in sorted(debug.glob('*.patch'))}
-    require('d21x-vm-trace.patch' in patches, 'Missing VM instrumentation')
+    require({'d21x-vm-trace.patch', 'd21x-early-medany.patch'} <= patches.keys(), 'Missing VM instrumentation')
     source.pop('firmware')  # Stage 1 container belongs to the uninstrumented build.
     source.update(fit=report, config=check_config(config, diagnostic=True),
                   diagnostic={'base_brom': original['firmware']['sha256'], 'patches': patches,
@@ -50,11 +50,11 @@ def main():
             return [c for c in build['firmware']['components'] if c['name'] not in ('image.info', 'image.target.kernel')]
 
         require(unchanged(original) == unchanged(result), 'Unexpected change outside kernel')
-        dest = base.with_name('d21x-brom-vm')
+        dest = base.with_name('d21x-brom-medany')
         dest.mkdir(exist_ok=True)
         for item in stage.iterdir():
             item.replace(dest / item.name)
-        print(sha256(dest / 'd213ecv-brom.img'), 'd21x-brom-vm/d213ecv-brom.img')
+        print(sha256(dest / 'd213ecv-brom.img'), 'd21x-brom-medany/d213ecv-brom.img')
 
 
 if __name__ == '__main__':

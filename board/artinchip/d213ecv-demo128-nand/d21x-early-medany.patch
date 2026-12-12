@@ -1,0 +1,31 @@
+Subject: [PATCH] riscv: use PC-relative addressing for bugs.o during early alternatives
+
+GPL-2.0-only. With medlow, the pre-MMU store to ghostwrite_state uses its
+linked virtual address. Apply the same early build flags as alternative.o.
+Keep the T-Head erratum handling enabled.
+
+--- a/arch/riscv/kernel/Makefile
++++ b/arch/riscv/kernel/Makefile
+@@ -14,12 +14,16 @@
+ ifdef CONFIG_RISCV_ALTERNATIVE_EARLY
+ CFLAGS_alternative.o := -mcmodel=medany
++# T-Head early alternatives call ghostwrite_set_vulnerable() before paging.
++CFLAGS_bugs.o := -mcmodel=medany
+ CFLAGS_cpufeature.o := -mcmodel=medany
+ CFLAGS_sbi_ecall.o := -mcmodel=medany
+ ifdef CONFIG_FTRACE
+ CFLAGS_REMOVE_alternative.o = $(CC_FLAGS_FTRACE)
++CFLAGS_REMOVE_bugs.o = $(CC_FLAGS_FTRACE)
+ CFLAGS_REMOVE_cpufeature.o = $(CC_FLAGS_FTRACE)
+ endif
+ ifdef CONFIG_RELOCATABLE
+ CFLAGS_alternative.o += -fno-pie
++CFLAGS_bugs.o += -fno-pie
+ CFLAGS_cpufeature.o += -fno-pie
+ CFLAGS_sbi_ecall.o += -fno-pie
+@@ -27,4 +31,5 @@
+ ifdef CONFIG_KASAN
+ KASAN_SANITIZE_alternative.o := n
++KASAN_SANITIZE_bugs.o := n
+ KASAN_SANITIZE_cpufeature.o := n
+ KASAN_SANITIZE_sbi_ecall.o := n

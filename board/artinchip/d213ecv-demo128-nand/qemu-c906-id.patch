@@ -1,0 +1,16 @@
+Subject: [PATCH] riscv: exercise the C906 zero-ID early errata path in CI
+
+Test fixture only. Override after config merge because zero fields do not
+replace the QEMU default marchid (42). Limit this to the C906 test CPU.
+
+--- a/target/riscv/cpu.c
++++ b/target/riscv/cpu.c
+@@ -1625,4 +1625,8 @@
+     env->misa_ext_mask = env->misa_ext = mcc->def->misa_ext;
+     riscv_cpu_cfg_merge(&cpu->cfg, &mcc->def->cfg);
++    if (object_dynamic_cast(obj, TYPE_RISCV_CPU_THEAD_C906)) {
++        cpu->cfg.marchid = 0;
++        cpu->cfg.mimpid = 0;
++    }
+ 
+ #ifndef CONFIG_USER_ONLY

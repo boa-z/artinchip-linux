@@ -52,7 +52,7 @@ def console(cmd):
                 proc.kill()
 
 
-def boot(cmd, release, cold, second, require_uboot=False, trace=False):
+def boot(cmd, release, cold, second, require_uboot=False, trace=False, thead_mae=False):
     with console(cmd) as (expect, serial):
         if require_uboot:
             expect(b'D21x boot ROM: SPI NAND SPL')
@@ -63,7 +63,7 @@ def boot(cmd, release, cold, second, require_uboot=False, trace=False):
             expect(b'Starting kernel ...')
             expect(b'E0\r\nE1\r\nV0')
             expect(b'\r\nV18000000000000000\r\nV20000000040000000\r\nV3')
-            expect(b'\r\nV4')
+            expect(b'\r\nV47' if thead_mae else b'\r\nV4')
             expect(b'\r\nV58')
             expect(b'\r\nV6\r\nV7\r\n')
             for n in range(2, 5):
@@ -142,7 +142,8 @@ def emulate(args, tmp, fit, root, release, boot_parts=None):
                 'console=ttyS0,115200 earlycon=sbi mtdparts=spi0.0:64m@32m(ubiroot) '
                 'ubi.mtd=ubiroot root=ubi0:rootfs rootfstype=ubifs rw init=/linuxrc panic=-1']
     for second in (False, True):
-        boot(cmd, release, cold, second, require_uboot=bool(boot_parts), trace=args.trace)
+        boot(cmd, release, cold, second, require_uboot=bool(boot_parts), trace=args.trace,
+             thead_mae=args.thead_mae)
     print('D21x QEMU login, UBIFS write and persistence passed')
 
 
@@ -155,7 +156,10 @@ if __name__ == '__main__':
     mode.add_argument('--brom', type=Path, help='stage-0 artifact directory for a blank NAND test')
     parser.add_argument('--rom', type=Path, help='D21x executable NAND ROM from QEMU')
     parser.add_argument('--trace', action='store_true', help='require kernel-only plan and VM markers on both boots')
+    parser.add_argument('--thead-mae', action='store_true', help='require T-Head memory attributes in trampoline PMD')
     args = parser.parse_args()
+    if args.thead_mae and not args.trace:
+        parser.error('--thead-mae requires --trace')
     if args.trace and not args.brom:
         parser.error('--trace requires --brom')
     if bool(args.brom) != bool(args.rom):

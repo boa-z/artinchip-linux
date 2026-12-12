@@ -35,6 +35,7 @@ if [[ ! -f $kernel/.prepared ]]; then
     patch --batch --fuzz=0 -p1 -d "$kernel" < "$board/hashes/linux/0001-spi-artinchip-use-chipselect-accessor.patch"
     touch "$kernel/.prepared"
 fi
+scripts/d21x-early.sh "$kernel"
 cp -r "$board/dts/artinchip" "$kernel/arch/riscv/boot/dts/"
 cat "$board/d21x-cpu.dtsi" >> "$kernel/arch/riscv/boot/dts/artinchip/d213ecv-demo128-nand.dts"
 cd "$kernel"
