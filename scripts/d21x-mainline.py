@@ -73,7 +73,7 @@ def validate(release=None):
     sd = '/soc/mmc@10450000'
     require(fdtget(DTB, sd, 'status') == 'okay' and fdtget(DTB, sd, 'bus-width', 'u') == '4'
             and fdtget(DTB, sd, 'max-frequency', 'u') == '12500000', 'Unexpected SDMC1 configuration')
-    require(fdtget(DTB, dma, 'status') == ('okay' if DMA else 'disabled') and
+    require(fdtget(DTB, dma, 'status') == ('okay' if DMA or DISPLAY else 'disabled') and
             ('dmas' in output('fdtget', '-p', DTB, spi).splitlines()) == DMA, 'Wrong DMA profile')
     if DMA:
         phandle = fdtget(DTB, dma, 'phandle', 'u')
@@ -339,6 +339,9 @@ def smoke(mode, qemu, rom=None):
         d = Path(tmp)
         cmd = [qemu, '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-m', '128M']
         machine = 'artinchip-d21x-d213ecv-demo'
+        if DISPLAY and mode == 'modern':
+            cmd += ['-object', 'can-bus,id=canbus', '-nic', 'user,restrict=on,model=artinchip-gmac']
+            machine += ',canbus0=canbus,canbus1=canbus'
         if mode == 'virt':
             cmd += ['-M', 'virt', '-kernel', IMAGE]
         elif mode == 'modern':
@@ -422,12 +425,12 @@ def smoke(mode, qemu, rom=None):
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
         if DISPLAY and mode == 'modern':
-            cmd += ['-qmp', f'unix:{d}/display.sock,server=on,wait=off',
-                    '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256']
+            from d21x_display import peripheral_devices
+            cmd += peripheral_devices(d)
         if mode == 'falcon' and os.getenv('D21X_TEST_RW') == '1':
             check_persistence(cmd, raw)
             return
-        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout')) as (expect, serial):
+        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout', b'zero-initialized flat cache')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
             if mode == 'falcon':
@@ -521,8 +524,8 @@ def smoke(mode, qemu, rom=None):
                             expect(b'm3-ram# ')
 
             if DISPLAY and mode == 'modern':
-                from d21x_display import check_display
-                check_display(d, serial, expect)
+                from d21x_display import check_peripherals
+                check_peripherals(d, serial, expect)
             serial.write(b'uname -r\r')
             expect(b'\n' + bundle()['release'].encode() + b'\r')
             if mode != 'virt':

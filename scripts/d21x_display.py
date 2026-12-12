@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""Validate the emulated scanout while Linux holds each flipped buffer."""
+"""D213 QEMU-only peripherals and scanout checks for the display profile."""
+import hashlib
 import json
 import socket
 
@@ -22,6 +23,14 @@ def check_display(directory, serial, expect):
                     return
 
         execute('qmp_capabilities')
+        for channel, code in ((6, 0), (7, 1335), (6, 4095), (7, 2048)):
+            execute('qom-set', path='/machine/soc/gpai', property=f'channel{channel}-sample-code', value=code)
+            serial.write(f'cat /sys/bus/iio/devices/iio:device0/in_voltage{channel}_raw\r'.encode())
+            expect(f'\n{code}\r'.encode())
+            expect(b'm3-ram# ')
+        serial.write(b'cat /sys/bus/iio/devices/iio:device0/in_voltage_scale\r')
+        expect(b'0.732421875')
+        expect(b'm3-ram# ')
         serial.write(b'kms-check --step\r')
         for flip in range(1, 5):
             expect(f'flip {flip} sequence '.encode())
@@ -42,4 +51,51 @@ def check_display(directory, serial, expect):
         serial.write(b'qemu-peripherals --disposable-model\r')
         expect(b'I2C3 NACK and repeated START OK')
         expect(b'RTC alarm IRQ OK')
+        expect(b'm3-ram# ')
+
+
+USB_PATTERN = bytes(range(255, -1, -1)) * 32
+
+
+def peripheral_devices(d):
+    stick = d / 'usb.raw'
+    with stick.open('wb') as stream:
+        stream.write(USB_PATTERN)
+        stream.truncate(8 * 1024 * 1024)
+    return ['-drive', f'if=none,id=stick,format=raw,file={stick},readonly=on',
+            '-device', 'usb-storage,bus=usb-bus.1,port=1,drive=stick',
+            '-qmp', f'unix:{d}/display.sock,server=on,wait=off',
+            '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256']
+
+
+def check_peripherals(directory, serial, expect):
+    check_display(directory, serial, expect)
+    serial.write(b'dd if=/dev/sda bs=4096 count=2 2>/dev/null | sha256sum\r')
+    expect(hashlib.sha256(USB_PATTERN).hexdigest().encode())
+    expect(b'm3-ram# ')
+    serial.write(b'can-test\r')
+    expect(b'D213 CAN PASS: 500000 bit/s, 8 frames, SFF EFF RTR DLC0 bidirectional')
+    expect(b'm3-ram# ')
+    for engine, label in (('ve', 'JPEG'), ('ge', 'GE')):
+        serial.write((f'for v in /sys/class/video4linux/video*; do '
+                      f'if grep -qx d213-{engine} $v/name; then '
+                      f'{engine}-test /dev/${{v##*/}}; fi; done\r').encode())
+        expect(f'D213 {label} M2M PASS'.encode())
+        expect(b'm3-ram# ')
+    serial.write(b'pwm-test\r')
+    expect(b'PWM3 A/B arbitration and PWM3_B duty updates OK')
+    expect(b'm3-ram# ')
+    for args, result in ((b' drain', b'PCM drained'), (b'', b'PCM stopped')):
+        serial.write(b'i2s-test' + args + b'\r')
+        expect(result)
+        expect(b'm3-ram# ')
+    serial.write(b'ip addr add 10.0.2.15/24 dev eth0\r')
+    expect(b'm3-ram# ')
+    for count in (50, 3):
+        serial.write(b'ip link set eth0 up\r')
+        expect(b'm3-ram# ')
+        serial.write(f'sleep 2 && ping -i 0.05 -c {count} -s 1400 10.0.2.2\r'.encode())
+        expect(f'{count} packets transmitted, {count} packets received, 0% packet loss'.encode())
+        expect(b'm3-ram# ')
+        serial.write(b'ip link set eth0 down\r')
         expect(b'm3-ram# ')

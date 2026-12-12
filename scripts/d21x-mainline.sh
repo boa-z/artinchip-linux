@@ -31,31 +31,35 @@ export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=${CROSS_
 export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
 export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
 prepare() {
+    local tools=(nand-check kms-check qemu-peripherals can-test ve-test ge-test i2s-test)
     mkdir -p "$build"
     src=$(python3 scripts/components.py prepare linux "$work")
     if [[ ! -x $br/target/bin/busybox && -z ${BUILDROOT_OUT:-} ]]; then
         JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand
     fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
+    cp "$board/pwm-test.sh" "$build/pwm-test"
     cp "$board/init" "$build/ram-init"
-    for tool in nand-check kms-check qemu-peripherals; do
+    for tool in "${tools[@]}"; do
         "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/$tool.c" -o "$build/$tool"
+        touch -d "@$SOURCE_DATE_EPOCH" "$build/$tool"
     done
     cp "$br/target/usr/sbin/"{ubiattach,ubinfo} "$build/"
-    touch -d "@$SOURCE_DATE_EPOCH" "$build"/{busybox,libc.so,ram-init,ubiattach,ubinfo,nand-check,kms-check,qemu-peripherals}
+    touch -d "@$SOURCE_DATE_EPOCH" "$build"/{busybox,libc.so,ram-init,pwm-test,ubiattach,ubinfo}
     {
         for dir in mnt bin lib dev sys proc tmp; do echo "dir /$dir 0755 0 0"; done
         echo 'nod /dev/console 0600 0 0 c 5 1'
+        echo 'file /bin/pwm-test pwm-test 0755 0 0'
         echo 'file /init ram-init 0755 0 0'
         echo 'file /bin/busybox busybox 0755 0 0'
-        for tool in nand-check kms-check qemu-peripherals; do
+        for tool in "${tools[@]}"; do
             echo "file /bin/$tool $tool 0755 0 0"
         done
         echo "file /bin/ubinfo ubinfo 0755 0 0"
         echo "file /bin/ubiattach ubiattach 0755 0 0"
         echo 'file /lib/libc.so libc.so 0755 0 0'
         echo 'slink /lib/ld-musl-riscv64.so.1 libc.so 0777 0 0'
-        for app in sh uname mount umount cat ls dmesg grep sleep free df echo head tail setsid od dd sha256sum chroot switch_root; do
+        for app in sh uname mount umount cat ls dmesg grep sleep free df echo head tail setsid od dd readlink ip ping sha256sum chroot switch_root; do
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"
@@ -69,7 +73,7 @@ case ${1:-build} in
     build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)
         make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
-            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml' \
+            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec' \
             dt_binding_check dtbs_check
         trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")
         if [[ ${2:-} == falcon ]]; then

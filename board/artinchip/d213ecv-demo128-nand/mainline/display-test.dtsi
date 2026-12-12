@@ -88,3 +88,110 @@
 		};
 	};
 };
+
+&usbphy1 {
+	status = "okay";
+};
+
+&ehci1 {
+	status = "okay";
+};
+
+&ohci1 {
+	status = "okay";
+};
+
+&can0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&can0_pins>;
+	status = "okay";
+};
+
+&can1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&can1_pins>;
+	status = "okay";
+};
+
+&gmac0 {
+	status = "okay";
+};
+
+&ve {
+	status = "okay";
+};
+
+/ {
+	test_vref: regulator-vref {
+		compatible = "regulator-fixed";
+		regulator-name = "test-vref";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+	};
+};
+
+&{/soc} {
+	adc@19251000 {
+		compatible = "artinchip,d213-gpai";
+		reg = <0 0x19251000 0 0x1000>;
+		interrupts-extended = <&plic 92 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cmu D213_GPAI>, <&cmu D213_ADCIM>;
+		clock-names = "bus", "adc";
+		resets = <&cmu D213_GPAI>, <&cmu D213_ADCIM>;
+		reset-names = "bus", "adc";
+		vref-supply = <&test_vref>;
+		#io-channel-cells = <1>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		channel@6 {
+			reg = <6>;
+		};
+		channel@7 {
+			reg = <7>;
+		};
+	};
+};
+
+&ge {
+	status = "okay";
+};
+
+&dma {
+	status = "okay";
+};
+
+/* QEMU test fixture only. The real board has an I2S1 header. */
+/ {
+	test_dac: audio-codec {
+		compatible = "ti,pcm5102a";
+		#sound-dai-cells = <0>;
+	};
+
+	sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "D213-I2S";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,bitclock-master = <&test_cpu>;
+		simple-audio-card,frame-master = <&test_cpu>;
+
+		test_cpu: simple-audio-card,cpu {
+			sound-dai = <&i2s1>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&test_dac>;
+		};
+	};
+};
+
+&i2s1 {
+	status = "okay";
+};
+
+&pwm {
+	assigned-clocks = <&cmu D213_PWM>;
+	assigned-clock-rates = <48000000>;
+	status = "okay";
+};
