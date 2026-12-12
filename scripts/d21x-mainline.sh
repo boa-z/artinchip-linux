@@ -5,13 +5,13 @@ cd "$(dirname "$0")/.."
 test "$(id -u)" != 0
 jobs=${JOBS:-6}
 [[ $jobs =~ ^[1-8]$ ]]
-rev=1440c0d0f20e829e8c9cfdd717f2595fcfcc5b2d
+rev=86ead9a2a5b706c4909e73830bbe43b8c21c922f
 archive=.cache/dl/linux/$rev.tar.gz
-work=$PWD/output/m34
+work=$PWD/output/m35-nand
 src=$work/linux-$rev
 build=$work/build
-profile=m35
-if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-dma; fi
+profile=m35-nand
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=m35-nand-dma; fi
 out=$PWD/artifacts/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=$PWD/output/d213ecv-demo128-nand
@@ -24,7 +24,7 @@ prepare() {
         curl --retry 5 -fsSL "https://codeload.github.com/boa-z/linux/tar.gz/$rev" -o "$archive.part"
         mv "$archive.part" "$archive"
     fi
-    echo "d1855de23eadde2b63120e52f0ef3d3b568069edeefbc3cb3e116ff8f0b14212  $archive" | sha256sum -c
+    echo "88baf2c382272f200ac65474e9618829e96d4b70f71d885a241842667f50e3b9  $archive" | sha256sum -c
     if [[ ! -d $src ]]; then tar xzf "$archive" -C "$work"; fi
     if [[ ! -x $br/target/bin/busybox ]]; then JOBS=$jobs scripts/build.sh build d213ecv-demo128-nand; fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
@@ -73,7 +73,7 @@ if [[ ${1:-} == chain ]]; then
 fi
 if [[ ${1:-} == falcon ]]; then
     dest=artifacts/d21x-$profile-falcon
-    cp docs/m3-board-uboot.md "$dest/README.md"
+    cp docs/m3-nandfit.md "$dest/README.md"
     (cd "$dest" && sha256sum Image.gz README.md d213ecv-$profile-{modern,restore,kernel}-brom.{img,json} \
         d213ecv.dtb spl.dtb opensbi.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
         manifest.json opensbi.config uboot.config > SHA256SUMS)

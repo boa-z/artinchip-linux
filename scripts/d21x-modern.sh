@@ -8,7 +8,7 @@ jobs=${JOBS:-4}
 [[ $jobs =~ ^[1-8]$ ]]
 export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PATH"
 export CROSS_COMPILE=riscv64-linux- ARCH=riscv SOURCE_DATE_EPOCH=1767225600 LC_ALL=C TZ=UTC
-out=$PWD/output/d21x-modern35
+out=$PWD/output/d21x-modern35-nand
 mkdir -p "$out" .cache/d21x
 src=$(mktemp -d "$out/src.XXXXXXXX")
 trap 'rm -rf "$src"' EXIT
@@ -25,7 +25,7 @@ fetch() {
     tar -xzf "$archive" --strip-components=1 -C "$src/$repo"
 }
 fetch opensbi cbf9f6734dd85a982c63e3cb5db7ffe09da839ca dfd29ffac0a8f650ad6590eaac6190da48a62e7c5a9f7d30ba0ae2f16be8f0e4
-fetch u-boot 67e34c36a2efb76270392260bddaa2b8bb49a5ac 2189a5d859571e4c801eee638d9975123ff358012f621810dbc188a6e972ac78
+fetch u-boot b3fe1d5cf190f1bd8aa49b2096c57ac9de2e1700 2b7410c52c894ac96d6c5d2f04b52ed0c77874b464e6304f06a71b0bc8a7464d
 # A source archive must not inherit git describe from the integration repository.
 make -C "$src/opensbi" -j"$jobs" PLATFORM=generic OPENSBI_VERSION_GIT= O="$src/sbi" all
 uboot_make() {

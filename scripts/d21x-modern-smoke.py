@@ -12,7 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--qemu', default='qemu-system-riscv64')
     args = parser.parse_args()
-    out = ROOT / 'output/d21x-modern35'
+    out = ROOT / 'output/d21x-modern35-nand'
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=out, check=True)
     fit = ROOT / 'artifacts/d21x-rescue-dmaengine-trace/trace.itb'
     report = check_fit(fit, True)

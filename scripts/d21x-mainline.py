@@ -18,16 +18,16 @@ from firmware import BOARD, ROOT, check_env, check_fit, fdtget, nand_config, par
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
-PROFILE = 'm35-dma' if DMA else 'm35'
+PROFILE = 'm35-nand-dma' if DMA else 'm35-nand'
 OUT = ROOT / f'artifacts/d21x-{PROFILE}-initramfs'
-BUILD = ROOT / 'output/m34/build'
+BUILD = ROOT / 'output/m35-nand/build'
 FIT = OUT / 'mainline.itb'
 IMG = OUT / 'd213ecv-m3-brom.img'
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
 RELEASE = '7.4.0-rc6'
-UBOOT = '67e34c36a2efb76270392260bddaa2b8bb49a5ac'
+UBOOT = 'b3fe1d5cf190f1bd8aa49b2096c57ac9de2e1700'
 OPENSBI = 'cbf9f6734dd85a982c63e3cb5db7ffe09da839ca'
 ARGS = 'console=ttyS0,115200n8 earlycon rdinit=/init'
 
@@ -189,6 +189,7 @@ def check_board_handoff(cmd, tmp):
                 (b'dm tree', (b'ns16550_serial', b'serial@18710000', b'riscv_cpu', b'riscv_timer')),
                 (b'bdinfo', (b'0x0000000040000000', b'0x0000000008000000', b'115200 bps',
                              b'[0x40000000-0x4005ffff]', b'[0x47700000-0x47957fff]')),
+                (b'nandfit', (b'NAND FIT differs from SPL preload',)),
                 (b'bootm 41200000#conf-2', (b'sha256 error!', b'Bad Data Hash'))]:
             serial.write(command + b'\r')
             for marker in markers:
@@ -261,10 +262,23 @@ def smoke(mode, qemu, rom=None):
                     stream.write(b'\xff' * (1024 * 1024 + 32768))
                 for key, data in parts.items():
                     install(stream, key, data)
-                if mode != 'modern':
-                    install(stream, 'kernel', fit.read_bytes())
-                # Synthetic V7 table for an all-good 128 MiB fixture.
-                bbt = struct.pack('<HHBB', 0xaa55, 1024, 0, 0) + bytes([1]) * 1024
+                payload = (FALCON_FIT if mode == 'modern' else fit).read_bytes()
+                states = bytearray([1]) * 1024
+                if mode == 'modern' and not DMA:
+                    # The direct boot fixture can test MTD bad-block skipping independently
+                    # of the vendor SPL. Leave a hole inside the embedded Linux FIT.
+                    erase = 128 * 1024
+                    hole = 4 * erase
+                    require(len(payload) > hole, 'Kernel fixture too short for bad-block test')
+                    install(stream, 'kernel', payload[:hole] + b'\xff' * erase + payload[hole:])
+                    offset = partitions()['kernel']['offset'] + hole
+                    states[offset // erase] = 4
+                    stream.seek(offset // 2048 * 2112 + 2048)
+                    stream.write(b'\x00\x00')
+                    print('Synthetic factory bad block in kernel slot at', hex(offset))
+                else:
+                    install(stream, 'kernel', payload)
+                bbt = struct.pack('<HHBB', 0xaa55, len(states), sum(states) & 255, 0) + states
                 install(stream, 'bbt', bbt.ljust(8190, b'\0') + struct.pack('<H', 0x55aa))
                 install(stream, 'ubiroot', (d / 'root.ubi').read_bytes())
             if DMA:
@@ -289,16 +303,23 @@ def smoke(mode, qemu, rom=None):
         with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
-                expect(b'U-Boot 2026.10-d213ecv')
-                expect(b'DRAM:  112 MiB (total 128 MiB)')
-                expect(b'In:    serial@18710000')
-                expect(b"Using 'conf-2' configuration")
             if mode == 'falcon':
                 expect(b'U-Boot SPL 2021.10')
                 expect(b'Jumping to Linux via RISC-V OpenSBI')
+            if mode in ('modern', 'falcon'):
                 expect(b'U-Boot 2026.10-d213ecv')
                 expect(b'DRAM:  112 MiB (total 128 MiB)')
                 expect(b'In:    serial@18710000')
+                if os.environ.get('D21X_PRELOAD_ONLY') != '1':
+                    expect(b'Hit any key')
+                    serial.write(b' ')
+                    expect(b'=> ')
+                    serial.write(b'nandfit\r')
+                    length = (FALCON / 'linux.itb').stat().st_size
+                    expect(f'NAND FIT matches SPL preload ({length} bytes)'.encode())
+                    expect(b'FIT Image at 43000000')
+                else:
+                    expect(b'FIT Image at 41200000')
                 expect(b"Using 'conf-2' configuration")
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
                 expect(b'Verifying Hash Integrity ... sha256+ OK')
@@ -397,6 +418,7 @@ def smoke(mode, qemu, rom=None):
                         'Missing T-Head supervisor PLIC delegation write')
             if not DMA:
                 check_board_handoff(cmd, d)
+                require(sha256(raw) == before, 'NAND changed during mismatch test')
             control = d / 'no-delegation.dtb'
             shutil.copyfile(SBI_DTB, control)
             subprocess.run(['fdtput', '-t', 's', control, '/soc/interrupt-controller@20000000',
@@ -417,7 +439,7 @@ def smoke(mode, qemu, rom=None):
 CHAIN = OUT.parent / 'd21x-mainline-uboot'
 CHAIN_IMG = CHAIN / 'd213ecv-m3-uboot-brom.img'
 CHAIN_FIT = CHAIN / 'chain.itb'
-FW = ROOT / 'output/d21x-modern35'
+FW = ROOT / 'output/d21x-modern35-nand'
 
 
 def check_chain():
@@ -482,8 +504,22 @@ def check_falcon():
              'CONFIG_ENV_IS_NOWHERE=y', 'CONFIG_DM_SERIAL=y', 'CONFIG_RISCV_TIMER=y',
              'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_TEXT_BASE=0x40200000',
              'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"', 'CONFIG_SYS_BOOTM_LEN=0x1000000',
+             'CONFIG_SPI_SUNXI=y', 'CONFIG_MTD_SPI_NAND=y', 'CONFIG_DM_MTD=y', 'CONFIG_DM_RESET=y',
              'CONFIG_SHA256=y', 'CONFIG_FIT_FULL_CHECK=y'} <= cfg, 'Wrong D213ECV U-Boot configuration')
     require((FW / 'u-boot.bin').stat().st_size < 0x1000000, 'U-Boot overlaps the preloaded FIT')
+    require(not cfg.intersection({'CONFIG_CMD_SF=y', 'CONFIG_CMD_MTD=y', 'CONFIG_CMD_NAND=y'}),
+            'Unexpected flash commands')
+    slot = partitions()['kernel']
+    require((slot['offset'], slot['size']) == (0x400000, 0xc00000), 'Unexpected nandfit slot')
+    spi = '/soc/spi@10400000'
+    cmu = fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'phandle', 'u')
+    require(fdtget(SBI_DTB, spi, 'clocks', 'u') == f'{cmu} 2' and
+            fdtget(SBI_DTB, spi, 'resets', 'u') == f'{cmu} 2' and
+            fdtget(SBI_DTB, spi, 'compatible') == 'artinchip,d21x-spi' and
+            fdtget(SBI_DTB, spi + '/flash@0', 'compatible') == 'spi-nand' and
+            fdtget(SBI_DTB, spi + '/flash@0', 'spi-max-frequency', 'u') == '20000000' and
+            fdtget(SBI_DTB, '/clock-24000000', 'clock-frequency', 'u') == '24000000',
+            'Unexpected U-Boot SPI topology')
     inner = FALCON / 'linux.itb'
     dtb = FALCON / DTB.name
     require(check_dtb(dtb)['reserved'] == [('aic-logo@47700000', 0x47700000, 0x47958000)], 'Missing SPL framebuffer')
@@ -526,7 +562,10 @@ def falcon(package):
     shutil.copyfile(DTB, linux_dtb)
     spl = FALCON / 'spl.dtb'
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', spl, BOARD / 'mainline/firmware.dts'], check=True)
-    for dtb in (spl, linux_dtb):
+    source = (BOARD / 'mainline/firmware.dts').read_bytes()
+    subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', SBI_DTB], check=True,
+                   input=source + (BOARD / 'mainline/uboot.dtsi').read_bytes())
+    for dtb in (spl, linux_dtb, SBI_DTB):
         subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
                         '/reserved-memory/firmware@47fe0000'], check=True)
         # D211 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
@@ -537,7 +576,6 @@ def falcon(package):
     (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
     # OpenSBI enables supervisor PLIC access only for the T-Head compatible.
     # Keep the Linux DTB unchanged to isolate this from Linux's edge IRQ quirk.
-    shutil.copyfile(spl, SBI_DTB)
     subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
                     'compatible', 'thead,c900-plic'], check=True)
     for name in ('linux', 'falcon'):

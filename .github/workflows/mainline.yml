@@ -43,14 +43,15 @@ jobs:
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
           ninja -j4 qemu-system-riscv64
-      - name: Check read-only SPI NAND boot, PF15 interrupts and PLIC delegation
+      - name: Read back the Linux FIT with U-Boot and verify the PIO boot
         run: |
           scripts/d21x-modern.sh
           scripts/d21x-mainline.sh falcon-fit
           scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
-      - name: Verify SD reads and SPI RX DMA using the same Linux Image
+      - name: Verify the default preloaded boot and Linux SPI RX DMA
         env:
           D21X_SPI_DMA: '1'
+          D21X_PRELOAD_ONLY: '1'
         run: |
           scripts/d21x-mainline.sh pack
           scripts/d21x-mainline.sh verify
@@ -59,18 +60,18 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mainline-linux-${{ github.sha }}
-          path: artifacts/d21x-m35-initramfs/
+          path: artifacts/d21x-m35-nand-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-m35-falcon/falcon.itb
-            artifacts/d21x-m35-falcon/linux.itb
-            artifacts/d21x-m35-falcon/manifest.json
-            artifacts/d21x-m35-dma-falcon/falcon.itb
-            artifacts/d21x-m35-dma-falcon/linux.itb
-            artifacts/d21x-m35-dma-falcon/manifest.json
-            output/d21x-modern35/*.config
-            output/d21x-modern35/SHA256SUMS
+            artifacts/d21x-m35-nand-falcon/falcon.itb
+            artifacts/d21x-m35-nand-falcon/linux.itb
+            artifacts/d21x-m35-nand-falcon/manifest.json
+            artifacts/d21x-m35-nand-dma-falcon/falcon.itb
+            artifacts/d21x-m35-nand-dma-falcon/linux.itb
+            artifacts/d21x-m35-nand-dma-falcon/manifest.json
+            output/d21x-modern35-nand/*.config
+            output/d21x-modern35-nand/SHA256SUMS
           if-no-files-found: error
