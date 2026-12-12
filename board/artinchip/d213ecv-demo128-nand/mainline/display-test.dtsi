@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/* Synthetic QEMU sink. The physical panel SKU has not been confirmed. */
+/ {
+	backlight: backlight {
+		compatible = "gpio-backlight";
+		gpios = <&pinctrl 31 GPIO_ACTIVE_HIGH>;
+	};
+
+	panel {
+		compatible = "admatec,9904379", "panel-lvds";
+		width-mm = <223>;
+		height-mm = <125>;
+		data-mapping = "vesa-24";
+		enable-gpios = <&pinctrl 3 GPIO_ACTIVE_HIGH>;
+		backlight = <&backlight>;
+
+		panel-timing {
+			clock-frequency = <52000000>;
+			hactive = <1024>;
+			vactive = <600>;
+			hback-porch = <160>;
+			hfront-porch = <160>;
+			hsync-len = <20>;
+			vback-porch = <20>;
+			vfront-porch = <12>;
+			vsync-len = <3>;
+			hsync-active = <0>;
+			vsync-active = <0>;
+			de-active = <1>;
+			pixelclk-active = <1>;
+		};
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&lvds_out>;
+			};
+		};
+	};
+};
+
+&pinctrl {
+	lvds1_pins: lvds1-pins {
+		function = "lvds1";
+		groups = "lvds1";
+	};
+};
+
+&{/soc} {
+	lvds@18810000 {
+		compatible = "artinchip,d213-lvds";
+		reg = <0 0x18810000 0 0x1000>;
+		clocks = <&cmu D213_LVDS>;
+		resets = <&cmu D213_LVDS>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lvds1_pins>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				lvds_in: endpoint {
+					remote-endpoint = <&de_out>;
+				};
+			};
+
+			port@2 {
+				reg = <2>;
+				lvds_out: endpoint {
+					remote-endpoint = <&panel_in>;
+				};
+			};
+		};
+	};
+
+	display-controller@18a00000 {
+		compatible = "artinchip,d213-de";
+		reg = <0 0x18a00000 0 0x1000>;
+		interrupts-extended = <&plic 59 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cmu D213_DE>, <&cmu D213_PIX>;
+		clock-names = "de", "pix";
+		resets = <&cmu D213_DE>;
+		port {
+			de_out: endpoint {
+				remote-endpoint = <&lvds_in>;
+			};
+		};
+	};
+};

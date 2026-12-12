@@ -20,7 +20,8 @@ from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, na
 from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
-PROFILE = 'd213-p0-dma' if DMA else 'd213-p0'
+DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
+PROFILE = ('d213-p1-display' if DISPLAY else 'd213-p0') + ('-dma' if DMA else '')
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
@@ -65,6 +66,8 @@ def validate(release=None):
     require(fdtget(DTB, '/', 'compatible') == f'artinchip,{D213_BOARD.name} artinchip,{D213_BOARD.soc}',
             'Expected a D213ECV Linux device tree')
     dt = check_dtb(DTB)
+    require(('panel' in output('fdtget', '-l', DTB, '/').splitlines()) == DISPLAY,
+            'Wrong display fixture for this profile')
     spi = '/soc/spi@10400000'
     dma = '/soc/dma-controller@10000000'
     sd = '/soc/mmc@10450000'
@@ -107,7 +110,8 @@ def pack(rev):
         f'partition@{part["offset"]:x} {{ label = "{name}"; '
         f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
         for name, part in partitions().items()))
-    dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []), '-x', 'assembler-with-cpp',
+    dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
+                                   *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []), '-x', 'assembler-with-cpp',
                                    '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
                                    BOARD / 'mainline/d213ecv.dts'])
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
@@ -417,6 +421,9 @@ def smoke(mode, qemu, rom=None):
                     '-device', 'w25n01gv,bus=qspi0,drive=nand']
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
+        if DISPLAY and mode == 'modern':
+            cmd += ['-qmp', f'unix:{d}/display.sock,server=on,wait=off',
+                    '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256']
         if mode == 'falcon' and os.getenv('D21X_TEST_RW') == '1':
             check_persistence(cmd, raw)
             return
@@ -513,6 +520,9 @@ def smoke(mode, qemu, rom=None):
                             expect(b'95 Edge')
                             expect(b'm3-ram# ')
 
+            if DISPLAY and mode == 'modern':
+                from d21x_display import check_display
+                check_display(d, serial, expect)
             serial.write(b'uname -r\r')
             expect(b'\n' + bundle()['release'].encode() + b'\r')
             if mode != 'virt':

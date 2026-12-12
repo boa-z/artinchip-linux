@@ -16,7 +16,14 @@ work=$BSP_OUT/d213-p0
 src=$work/linux-$rev
 build=$work/build-$rev
 profile=d213-p0
-if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile=d213-p0-dma; fi
+if [[ ${D21X_DISPLAY_TEST:-0} == 1 ]]; then
+    profile=d213-p1-display
+    if [[ ${1:-} == brom ]]; then
+        echo 'The synthetic panel is for QEMU only' >&2
+        exit 2
+    fi
+fi
+if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile+=-dma; fi
 out=$BSP_OUT/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=${BUILDROOT_OUT:-$PWD/output/d213ecv-demo128-nand}
@@ -31,15 +38,19 @@ prepare() {
     fi
     cp -L "$br/target/bin/busybox" "$br/target/lib/libc.so" "$build/"
     cp "$board/init" "$build/ram-init"
-    "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/nand-check.c" -o "$build/nand-check"
+    for tool in nand-check kms-check qemu-peripherals; do
+        "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/$tool.c" -o "$build/$tool"
+    done
     cp "$br/target/usr/sbin/"{ubiattach,ubinfo} "$build/"
-    touch -d "@$SOURCE_DATE_EPOCH" "$build"/{busybox,libc.so,ram-init,ubiattach,ubinfo,nand-check}
+    touch -d "@$SOURCE_DATE_EPOCH" "$build"/{busybox,libc.so,ram-init,ubiattach,ubinfo,nand-check,kms-check,qemu-peripherals}
     {
         for dir in mnt bin lib dev sys proc tmp; do echo "dir /$dir 0755 0 0"; done
         echo 'nod /dev/console 0600 0 0 c 5 1'
         echo 'file /init ram-init 0755 0 0'
         echo 'file /bin/busybox busybox 0755 0 0'
-        echo "file /bin/nand-check nand-check 0755 0 0"
+        for tool in nand-check kms-check qemu-peripherals; do
+            echo "file /bin/$tool $tool 0755 0 0"
+        done
         echo "file /bin/ubinfo ubinfo 0755 0 0"
         echo "file /bin/ubiattach ubiattach 0755 0 0"
         echo 'file /lib/libc.so libc.so 0755 0 0'
@@ -48,16 +59,16 @@ prepare() {
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"
-    make -C "$src" O="$build" KCONFIG_ALLCONFIG="$board/kernel.config" alldefconfig
+    make -C "$src" O="$build" LOCALVERSION= KCONFIG_ALLCONFIG="$board/kernel.config" alldefconfig
 }
 case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
     falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     config) prepare ;;
-    build) prepare; make -C "$src" O="$build" -j"$jobs" Image dtbs ;;
+    build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)
-        make -C "$src" O="$build" -j"$jobs" W=1 \
+        make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
             DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml' \
             dt_binding_check dtbs_check
         trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")

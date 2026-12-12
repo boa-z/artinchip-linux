@@ -90,3 +90,24 @@
 	dma-names = "rx", "tx";
 };
 #endif
+
+/ {
+	aliases {
+		i2c3 = &i2c3;
+	};
+};
+
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3_pins>;
+	clock-frequency = <100000>;
+	status = "okay";
+};
+
+&rtc {
+	status = "okay";
+};
+
+#ifdef D21X_DISPLAY_TEST
+#include "display-test.dtsi"
+#endif
