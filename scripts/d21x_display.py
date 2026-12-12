@@ -89,7 +89,8 @@ def check_peripherals(directory, serial, expect):
     serial.write(b'pwm-test\r')
     expect(b'PWM3 A/B arbitration and PWM3_B duty updates OK')
     expect(b'm3-ram# ')
-    for args, result in ((b' drain', b'PCM drained'), (b'', b'PCM stopped')):
+    for args, result in ((b' drain', b'PCM drained'), (b'', b'PCM stopped'),
+                         (b' rates', b'PCM 12 rates, drop/restart/drain PASS')):
         serial.write(b'i2s-test' + args + b'\r')
         expect(result)
         expect(b'm3-ram# ')
