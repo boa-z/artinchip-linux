@@ -31,7 +31,9 @@ def check_display(directory, serial, expect):
         serial.write(b'cat /sys/bus/iio/devices/iio:device0/in_voltage_scale\r')
         expect(b'0.732421875')
         expect(b'm3-ram# ')
-        serial.write(b'kms-check --step\r')
+        serial.write(b'for v in /sys/class/video4linux/video*; do '
+                     b'if grep -qx d213-ge $v/name; then kms-check --step /dev/${v##*/}; fi; done\r')
+        expect(b'GE DMA-BUF alias rejection and rotation OK')
         expect(b'KMS PRIME shared mappings OK')
         for flip in range(1, 5):
             expect(f'flip {flip} sequence '.encode())

@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/dma-buf.h>
+#include <linux/videodev2.h>
 #include <poll.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -49,7 +50,59 @@ static void sync_buffer(int fd, uint64_t flags)
 	}
 }
 
-static uint32_t bars(int fd, unsigned int invert)
+/* Import a DRM buffer into GE, then export the rotated surface for scanout. */
+static uint32_t rotate(int drm, const char *path, int input)
+{
+	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	struct v4l2_format fmt = { .type = out, .fmt.pix = {
+		.width = WIDTH, .height = HEIGHT, .pixelformat = V4L2_PIX_FMT_ABGR32 } };
+	struct v4l2_control angle = { .id = V4L2_CID_ROTATE, .value = 180 };
+	struct v4l2_requestbuffers req = { .count = 1, .type = out, .memory = V4L2_MEMORY_DMABUF };
+	struct v4l2_exportbuffer exp = { .type = cap, .flags = O_RDWR | O_CLOEXEC };
+	struct drm_prime_handle result = {0};
+	struct v4l2_capability info;
+	int ge = open(path, O_RDWR | O_CLOEXEC);
+
+	CHECK(ge >= 0);
+	CHECK(!ioctl(ge, VIDIOC_QUERYCAP, &info) && !strcmp((char *)info.driver, "d213-ge"));
+	CHECK(!ioctl(ge, VIDIOC_S_FMT, &fmt));
+	CHECK(!ioctl(ge, VIDIOC_S_CTRL, &angle));
+	fmt.type = cap;
+	CHECK(!ioctl(ge, VIDIOC_S_FMT, &fmt));
+	CHECK(fmt.fmt.pix.bytesperline == WIDTH * 4 && fmt.fmt.pix.sizeimage == WIDTH * HEIGHT * 4);
+	CHECK(!ioctl(ge, VIDIOC_REQBUFS, &req));
+	CHECK(req.capabilities & V4L2_BUF_CAP_SUPPORTS_DMABUF);
+	req = (struct v4l2_requestbuffers){ .count = 1, .type = cap, .memory = V4L2_MEMORY_MMAP };
+	CHECK(!ioctl(ge, VIDIOC_REQBUFS, &req));
+	CHECK(!ioctl(ge, VIDIOC_EXPBUF, &exp));
+	for (int alias = 1; alias >= 0; alias--) {
+		struct v4l2_buffer src = { .type = out, .memory = V4L2_MEMORY_DMABUF,
+			.m.fd = alias ? exp.fd : input, .bytesused = WIDTH * HEIGHT * 4 };
+		struct v4l2_buffer dst = { .type = cap, .memory = V4L2_MEMORY_MMAP };
+
+		CHECK(!ioctl(ge, VIDIOC_QBUF, &src));
+		CHECK(!ioctl(ge, VIDIOC_QBUF, &dst));
+		if (alias) {
+			CHECK(!ioctl(ge, VIDIOC_STREAMON, &out));
+			CHECK(!ioctl(ge, VIDIOC_STREAMON, &cap));
+		}
+		CHECK(!ioctl(ge, VIDIOC_DQBUF, &dst));
+		CHECK(!ioctl(ge, VIDIOC_DQBUF, &src));
+		CHECK(!!(src.flags & V4L2_BUF_FLAG_ERROR) == alias);
+		CHECK(!!(dst.flags & V4L2_BUF_FLAG_ERROR) == alias);
+		CHECK(dst.bytesused == (alias ? 0 : WIDTH * HEIGHT * 4));
+	}
+	CHECK(!ioctl(ge, VIDIOC_STREAMOFF, &out));
+	CHECK(!ioctl(ge, VIDIOC_STREAMOFF, &cap));
+	CHECK(!close(ge));
+	result.fd = exp.fd;
+	CHECK(!ioctl(drm, DRM_IOCTL_PRIME_FD_TO_HANDLE, &result));
+	CHECK(!close(exp.fd));
+	puts("GE DMA-BUF alias rejection and rotation OK");
+	return result.handle;
+}
+
+static uint32_t bars(int fd, unsigned int invert, const char *ge)
 {
 	struct drm_mode_create_dumb create = { .width = WIDTH, .height = HEIGHT, .bpp = 32 };
 	struct drm_prime_handle export = { .flags = DRM_CLOEXEC | DRM_RDWR };
@@ -93,6 +146,12 @@ static uint32_t bars(int fd, unsigned int invert)
 	sync_buffer(export.fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
 	CHECK(!munmap(producer, create.size));
 	CHECK(!munmap(consumer, create.size));
+	if (ge) {
+		CHECK(create.pitch == WIDTH * 4);
+		release.handle = import.handle;
+		CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
+		import.handle = rotate(fd, ge, export.fd);
+	}
 	CHECK(!close(export.fd));
 	CHECK(!close(peer));
 
@@ -128,7 +187,7 @@ int main(int argc, char **argv)
 		.count_connectors = 1, .mode_valid = 1 };
 	struct drm_mode_get_connector get = {0};
 	struct drm_mode_crtc disable = {0};
-	int step = argc == 2 && !strcmp(argv[1], "--step");
+	int step = argc >= 2 && !strcmp(argv[1], "--step");
 
 	CHECK((fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
 	p.fd = fd;
@@ -141,8 +200,11 @@ int main(int argc, char **argv)
 	get.count_props = get.count_encoders = 0;
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &get));
 	CHECK(set.mode.hdisplay == WIDTH && set.mode.vdisplay == HEIGHT && set.mode.clock == 52000);
-	fb[0] = bars(fd, 0);
-	fb[1] = bars(fd, 7);
+	const char *ge = step && argc == 3 ? argv[2] : NULL;
+
+	fb[0] = bars(fd, 0, NULL);
+	/* Rotation reverses the bars (xor 7) and swaps the halves (xor 3). */
+	fb[1] = bars(fd, ge ? 3 : 7, ge);
 	puts("KMS PRIME shared mappings OK");
 	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
