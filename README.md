@@ -2,6 +2,8 @@
 
 [Mainline D213ECV boot](docs/m3-mainline.md) reached a BusyBox RAM shell on physical hardware with upstream Linux 7.4-rc6.
 
+The [modern BROM experiment](docs/m3-falcon.md) boots OpenSBI 1.9 and U-Boot 2026.10 via the V7 SPL on simulated NAND. It updates the kernel, Falcon DTB and both environment copies.
+
 The [U-Boot 2026.10 chain test](docs/m3-uboot.md) updates only the kernel partition on V7 boards and retains the resident OpenSBI 0.9.
 
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
@@ -98,7 +100,7 @@ tests do not mutate the rootfs image. The development image allows a serial
 root login without a password and is intended for isolated QEMU development.
 
 [Mainline CI](.github/workflows/mainline.yml) builds one Linux revision for
-both QEMU virt and the D21x C906 model. The D21x job checks the chain FIT
+both QEMU virt and the D21x C906 model. The D21x job checks the Falcon FIT
 and boots a preloaded Linux FIT with modern OpenSBI and U-Boot. V7 BROM
 packaging and NAND boot tests use local vendor inputs. The previous M0–M2
 workflows remain available through manual dispatch for recovery builds.

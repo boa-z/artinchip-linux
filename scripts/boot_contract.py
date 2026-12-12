@@ -38,7 +38,9 @@ def check_dtb(path):
     require(prop(path, '/chosen', 'stdout-path') == 'serial0:115200n8', 'DTB stdout mismatch')
     for node, compat in [('/soc/clint@24000000', 'riscv,clint0'),
                          ('/soc/interrupt-controller@20000000', 'riscv,plic0')]:
-        require(prop(path, node, 'compatible') == compat, 'DTB interrupt/timer compatible mismatch')
+        actual = prop(path, node, 'compatible')
+        require(actual == compat or (compat == 'riscv,clint0' and actual == 'thead,c900-clint'),
+                'DTB interrupt/timer compatible mismatch')
         require(bool(cells(path, node, 'interrupts-extended')), 'DTB interrupt routing absent')
     intc = cells(path, cpu + '/interrupt-controller', 'phandle')[0]
     require(cells(path, cpu + '/interrupt-controller', '#interrupt-cells') == [1], 'DTB CPU interrupt cells mismatch')

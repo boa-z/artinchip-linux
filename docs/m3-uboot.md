@@ -41,10 +41,11 @@ After the mainline build and pack steps, run these commands.
 scripts/d21x-modern.sh
 scripts/d21x-mainline.sh chain
 scripts/d21x-mainline.sh test chain "$D21X_QEMU" "$D21X_ROM"
+scripts/d21x-mainline.sh falcon-fit
 scripts/d21x-mainline.sh test modern "$D21X_QEMU"
 ```
 
 The separate `modern` test preloads Linux on QEMU with OpenSBI 1.9 and
-U-Boot 2026.10. It drops the legacy firmware reservations from a temporary
+U-Boot 2026.10. It drops the legacy firmware reservations from the Falcon
 DTB because OpenSBI supplies exact regions through the control DTB. It tests
 SBI 3.0 without physical DDR initialization, USB transfer or NAND loading.

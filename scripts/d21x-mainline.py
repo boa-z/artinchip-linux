@@ -3,6 +3,8 @@
 import gzip
 import json
 import shutil
+import struct
+import zlib
 import subprocess
 import sys
 import tempfile
@@ -78,18 +80,21 @@ V7 = ROOT / 'artifacts/d21x-brom-daily-pio'
 V7_HASH = '2391b82e76b8bb5d6ec0994e27c7d296c220f077251d6ceb11e2755e33d45d1e'
 
 
-def check_brom(img=IMG, fit=FIT):
-    records = verify_image(img, kernel_only=True)
-    plan = json.loads(output('artinchip-flash', 'burn', img, '--partition', 'kernel', '--plan', '--json'))
+def check_brom(img=IMG, fit=FIT, extra=None):
+    records = verify_image(img, kernel_only=not extra, falcon_update=bool(extra))
+    parts = 'kernel,falcon,env' if extra else 'kernel'
+    plan = json.loads(output('artinchip-flash', 'burn', img, '--partition', parts, '--plan', '--json'))
     expected = [('image.updater.' + key, '') for key in UPDATER] + [('image.info', ''), ('image.target.kernel', 'kernel')]
+    if extra:
+        expected += [('image.target.falcon', 'falcon'), ('image.target.env', 'env;env_r')]
     require(plan['mode'] == 1 and [(c['name'], c['partition']) for c in plan['components'] if c['selected']] == expected,
             'Unexpected BROM flash plan')
-    require(records['components'][-1]['sha256'] == sha256(fit), 'Wrong kernel in BROM container')
+    require([r['sha256'] for r in records['components'][6:]] ==
+            [sha256(fit)] + [sha256(file) for file in (extra or {}).values()], 'Unexpected NAND contents')
     return records
 
 
-def brom(img=IMG, fit=FIT):
-    import struct
+def brom(img=IMG, fit=FIT, extra=None):
     validate()
     base = V7 / 'd213ecv-brom.img'
     require(sha256(base) == V7_HASH, 'Use the archived V7 Daily PIO container')
@@ -109,12 +114,16 @@ def brom(img=IMG, fit=FIT):
                 check_env(file)
             cfg['image']['updater'][key] = dict(file=file.name, ram=f'0x{ram:08x}',
                                                 attr=['required', 'run'] if key in ('ddr', 'spl') else ['required'])
+        for key, file in (extra or {}).items():
+            shutil.copyfile(file, stage / file.name)
+            cfg['image']['target'][key] = dict(file=file.name, attr=['mtd', 'required'],
+                                             part=['env', 'env_r'] if key == 'env' else [key])
         shutil.copyfile(fit, stage / fit.name)
-        image, result = write_image(stage, cfg, kernel_only=True)
+        image, result = write_image(stage, cfg, kernel_only=not extra, falcon_update=bool(extra))
         require(result['components'][:5] == original['components'][:5], 'V7 updater changed')
         image.replace(img)
-    manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(img, fit), 'physical_boot': 'unverified'}
-    (img.parent / 'brom.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    manifest = {'v7_sha256': V7_HASH, 'firmware': check_brom(img, fit, extra), 'physical_boot': 'unverified'}
+    (img.with_suffix('.json') if extra else img.parent / 'brom.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(sha256(img), img.name)
 
 
@@ -133,19 +142,20 @@ def smoke(mode, qemu, rom=None):
         elif mode == 'modern':
             fw = ROOT / 'output/d21x-modern'
             subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=fw, check=True)
-            # OpenSBI supplies exact PMP regions via U-Boot's control FDT.
-            # Avoid adding the two legacy guard regions a second time.
-            for path in (DTB, IMAGE, OUT / 'boot.its'):
-                shutil.copyfile(path, d / path.name)
-            subprocess.run(['fdtput', '-r', d / DTB.name, '/reserved-memory/firmware@40000000',
-                            '/reserved-memory/firmware@47fe0000'], check=True)
-            subprocess.run(['mkimage', '-f', 'boot.its', 'modern.itb'], cwd=d, check=True)
-            check_fit(d / 'modern.itb', True)
+            check_falcon()
             cmd += ['-M', machine, '-bios', fw / 'fw_dynamic.bin', '-kernel', fw / 'u-boot.bin',
-                    '-device', f'loader,file={d}/modern.itb,addr=0x41200000,force-raw=on']
-        elif mode in ('nand', 'chain'):
+                    '-device', f'loader,file={FALCON}/linux.itb,addr=0x41200000,force-raw=on']
+        elif mode in ('nand', 'chain', 'falcon', 'restore'):
             fit = FIT
-            if mode == 'chain':
+            extra = {}
+            if mode in ('falcon', 'restore'):
+                restore = mode == 'restore'
+                extra = falcon_files(restore)
+                check_falcon()
+                fit = FIT if restore else FALCON_FIT
+                check_brom(RESTORE_IMG if restore else MODERN_IMG, fit, extra)
+                check_env(extra['env'])
+            elif mode == 'chain':
                 fit = CHAIN_FIT
                 check_chain()
                 check_brom(CHAIN_IMG, fit)
@@ -155,6 +165,9 @@ def smoke(mode, qemu, rom=None):
             usb, (_, root, _, parts) = prepare(args, d)
             with console(usb) as (expect, _):
                 expect(b'Init UPGMODE')
+            if extra:
+                parts['env'] = parts['env_r'] = extra['env'].read_bytes()
+                parts['falcon'] = extra['falcon'].read_bytes()
             raw = d / 'nand.raw'
             install = runpy.run_path(str(ROOT / 'scripts/d21x-smoke.py'))['install']
             with raw.open('wb') as stream:
@@ -171,11 +184,15 @@ def smoke(mode, qemu, rom=None):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
                 expect(b'U-Boot 2026.10')
-                expect(b'Hit any key')
-                serial.write(b' ')
-                expect(b'=> ')
-                serial.write(b'bootm 41200000#conf-1\r')
-            if mode in ('nand', 'chain'):
+                expect(b"Using 'conf-2' configuration")
+            if mode == 'falcon':
+                expect(b'U-Boot SPL 2021.10')
+                expect(b'Jumping to Linux via RISC-V OpenSBI')
+                expect(b'U-Boot 2026.10')
+                expect(b"Using 'conf-2' configuration")
+                expect(b'Verifying Hash Integrity ... sha256+ OK')
+                expect(b'Verifying Hash Integrity ... sha256+ OK')
+            if mode in ('nand', 'chain', 'restore'):
                 expect(b'U-Boot SPL 2021.10')
                 expect(b'Boot experimental Linux from NAND')
                 if mode == 'chain':
@@ -186,7 +203,11 @@ def smoke(mode, qemu, rom=None):
                 expect(b'Starting kernel')
             expect(b'Linux version ' + RELEASE.encode())
             if mode != 'virt':
-                expect(b'SBI specification v3.0 detected' if mode == 'modern' else b'SBI specification v0.3 detected')
+                if mode in ('modern', 'falcon'):
+                    expect(b'SBI specification v3.0 detected')
+                    expect(b'SBI implementation ID=0x1 Version=0x10009')
+                else:
+                    expect(b'SBI specification v0.3 detected')
             expect(b'D213ECV mainline RAM diagnostics')
             expect(ARGS.encode() + b'\r')
             expect(b'rootfs / rootfs rw')
@@ -249,8 +270,87 @@ def chain():
         brom(CHAIN_IMG, CHAIN_FIT)
 
 
+FALCON = OUT.parent / 'd21x-mainline-falcon'
+FALCON_FIT = FALCON / 'falcon.itb'
+MODERN_IMG = FALCON / 'd213ecv-m3-modern-brom.img'
+RESTORE_IMG = FALCON / 'd213ecv-m3-restore-brom.img'
+
+
+def falcon_files(restore):
+    return {'falcon': FALCON / 'd213ecv.dtb', 'env': FALCON / ('normal.env' if restore else 'falcon.env')}
+
+
+def check_falcon():
+    inner = FALCON / 'linux.itb'
+    dtb = FALCON / DTB.name
+    require(check_dtb(dtb)['reserved'] == [('aic-logo@47700000', 0x47700000, 0x47958000)], 'Missing SPL framebuffer')
+    require(gzip.decompress((FALCON / 'Image.gz').read_bytes()) == IMAGE.read_bytes(), 'Wrong Linux image')
+    reports = []
+    for fit, default, refs, blobs in [
+        (inner, 'conf-2', {'kernel': 'kernel', 'fdt': 'fdt-1'},
+         [('kernel', FALCON / 'Image.gz', '40200000'), ('fdt-1', dtb, None)]),
+        (FALCON_FIT, 'conf-1', {'kernel': 'linux-fit', 'firmware': 'opensbi', 'loadables': 'uboot', 'fdt': 'fdt-1'},
+         [('opensbi', FW / 'fw_dynamic.bin', '40000000'), ('linux-fit', inner, '41200000'),
+          ('uboot', FW / 'u-boot.bin', '40200000'), ('fdt-1', dtb, '44000000')])]:
+        report = check_fit(fit, True)
+        require(report['default_configuration'] == default and len(report['images']) == len(blobs), 'Wrong FIT')
+        for key, value in refs.items():
+            require(fdtget(fit, '/configurations/' + default, key) == value, 'Bad boot reference')
+        for record, (name, path, address) in zip(report['images'], blobs):
+            node = '/images/' + name
+            require(record['name'] == name and record['sha256'] == sha256(path) and
+                    fdtget(fit, node + '/hash-1', 'algo') == 'sha256', 'Wrong FIT payload')
+            if address:
+                require(fdtget(fit, node, 'load', 'x') == address, 'Wrong FIT load')
+            if name in ('opensbi', 'uboot', 'kernel'):
+                require(fdtget(fit, node, 'entry', 'x') == address, 'Wrong FIT entry')
+        reports.append(report)
+    require((FW / 'fw_dynamic.bin').stat().st_size < 0x200000 and inner.stat().st_size < 0xe00000,
+            'Payload collides with U-Boot or SPL')
+    return reports
+
+
+def falcon(package):
+    validate()
+    subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
+    FALCON.mkdir(exist_ok=True)
+    for name in ('fw_dynamic.bin', 'u-boot.bin', 'opensbi.config', 'uboot.config'):
+        shutil.copyfile(FW / name, FALCON / name)
+    dtb = FALCON / DTB.name
+    shutil.copyfile(DTB, dtb)
+    subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
+                    '/reserved-memory/firmware@47fe0000'], check=True)
+    # D211 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
+    subprocess.run(['fdtput', '-t', 's', dtb, '/soc/clint@24000000', 'compatible', 'thead,c900-clint'], check=True)
+    # SPL's display driver reads this property from NAND before OpenSBI runs.
+    subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
+                    'reg', '0', '47700000', '0', '258000'], check=True)
+    (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
+    for name in ('linux', 'falcon'):
+        shutil.copyfile(BOARD / 'mainline' / (name + '.its'), FALCON / (name + '.its'))
+        subprocess.run(['mkimage', '-f', name + '.its', name + '.itb'], cwd=FALCON, check=True)
+    manifest = dict(project=output('git', 'rev-parse', 'HEAD'), dirty=bool(output('git', 'status', '--porcelain')),
+                    linux=sha256(IMAGE), fits=check_falcon(), physical_boot='unverified')
+    (FALCON / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    if not package:
+        return
+    from brom import extract
+    payloads = extract(V7 / 'd213ecv-brom.img', json.loads((V7 / 'firmware-manifest.json').read_text()), 'artinchip-flash')
+    normal = payloads['image.target.env']
+    require(normal.count(b'\0boot_os=no\0') == 1 and normal.endswith(b'\xff'), 'Unexpected V7 environment')
+    body = normal[5:].replace(b'\0boot_os=no\0', b'\0boot_os=yes\0')[:-1]
+    fast = struct.pack('<I', zlib.crc32(body)) + normal[4:5] + body
+    for restore, img, fit in [(True, RESTORE_IMG, FIT), (False, MODERN_IMG, FALCON_FIT)]:
+        extra = falcon_files(restore)
+        extra['env'].write_bytes(normal if restore else fast)
+        check_env(extra['env'])
+        brom(img, fit, extra)
+
+
 if __name__ == '__main__':
-    if sys.argv[1] in ('chain', 'chain-fit'):
+    if sys.argv[1] in ('falcon', 'falcon-fit'):
+        falcon(sys.argv[1] == 'falcon')
+    elif sys.argv[1] in ('chain', 'chain-fit'):
         chain()
     elif sys.argv[1] == 'pack':
         pack(sys.argv[2])

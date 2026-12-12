@@ -13,10 +13,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   boot:
-    strategy:
-      fail-fast: false
-      matrix:
-        machine: [virt, d21x]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -38,10 +34,8 @@ jobs:
           scripts/d21x-mainline.sh pack
           scripts/d21x-mainline.sh verify
       - name: Boot the Image on QEMU virt
-        if: matrix.machine == 'virt'
         run: scripts/d21x-mainline.sh test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
-        if: matrix.machine == 'd21x'
         run: |
           scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu.git 2b1a01e4fb8f179c10d48d98f75d584213f09c02 .cache/qemu
           patch --batch --fuzz=0 -d .cache/qemu -p1 < board/artinchip/d213ecv-demo128-nand/qemu-c906-id.patch
@@ -49,25 +43,23 @@ jobs:
           cd .cache/emulator
           ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system
           ninja -j4 qemu-system-riscv64
-      - name: Validate the chain FIT and boot via modern OpenSBI and U-Boot in RAM
-        if: matrix.machine == 'd21x'
+      - name: Validate the Falcon FIT and boot via modern OpenSBI and U-Boot in RAM
         run: |
           scripts/d21x-modern.sh
-          scripts/d21x-mainline.sh chain-fit
+          scripts/d21x-mainline.sh falcon-fit
           scripts/d21x-mainline.sh test modern .cache/emulator/qemu-system-riscv64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: matrix.machine == 'virt'
         with:
           name: mainline-linux-${{ github.sha }}
           path: artifacts/d21x-mainline-initramfs/
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: matrix.machine == 'd21x'
         with:
           name: d21x-firmware-${{ github.sha }}
           path: |
-            artifacts/d21x-mainline-uboot/chain.itb
-            artifacts/d21x-mainline-uboot/manifest.json
+            artifacts/d21x-mainline-falcon/falcon.itb
+            artifacts/d21x-mainline-falcon/linux.itb
+            artifacts/d21x-mainline-falcon/manifest.json
             output/d21x-modern/*.config
             output/d21x-modern/SHA256SUMS
           if-no-files-found: error

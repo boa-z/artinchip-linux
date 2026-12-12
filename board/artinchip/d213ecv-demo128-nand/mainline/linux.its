@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: MIT
+/dts-v1/;
+/ {
+	description = "D213ECV mainline RAM Linux";
+	#address-cells = <1>;
+	images {
+		kernel {
+			description = "Linux with BusyBox initramfs";
+			data = /incbin/("Image.gz");
+			type = "kernel";
+			arch = "riscv";
+			os = "linux";
+			compression = "gzip";
+			load = <0x40200000>;
+			entry = <0x40200000>;
+			hash-1 { algo = "sha256"; };
+		};
+		fdt-1 {
+			description = "D213ECV RAM console";
+			data = /incbin/("d213ecv.dtb");
+			type = "flat_dt";
+			arch = "riscv";
+			compression = "none";
+			hash-1 { algo = "sha256"; };
+		};
+	};
+	configurations {
+		default = "conf-2";
+		conf-2 {
+			description = "Boot mainline Linux with resident SBI";
+			kernel = "kernel";
+			fdt = "fdt-1";
+		};
+	};
+};

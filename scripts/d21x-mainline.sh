@@ -45,7 +45,8 @@ case ${1:-build} in
     pack) python3 scripts/d21x-mainline.py pack "$rev" ;;
     brom) .cache/firmware-venv/bin/python scripts/d21x-mainline.py brom ;;
     chain-fit) python3 scripts/d21x-mainline.py chain-fit ;;
-    chain|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
+    falcon|chain|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     config) prepare ;;
     build) prepare; make -C "$src" O="$build" -j"$jobs" Image ;;
     verify) python3 scripts/d21x-mainline.py verify ;;
@@ -62,4 +63,11 @@ if [[ ${1:-} == chain ]]; then
     cp docs/m3-uboot.md "$dest/README.md"
     (cd "$dest" && sha256sum Image.gz README.md brom.json chain.itb chain.its d213ecv.dtb \
         d213ecv-m3-uboot-brom.img manifest.json u-boot.bin uboot.config > SHA256SUMS)
+fi
+if [[ ${1:-} == falcon ]]; then
+    dest=artifacts/d21x-mainline-falcon
+    cp docs/m3-falcon.md "$dest/README.md"
+    (cd "$dest" && sha256sum Image.gz README.md d213ecv-m3-{modern,restore}-brom.{img,json} \
+        d213ecv.dtb {normal,falcon}.env {linux,falcon}.{its,itb} fw_dynamic.bin u-boot.bin \
+        manifest.json opensbi.config uboot.config > SHA256SUMS)
 fi
