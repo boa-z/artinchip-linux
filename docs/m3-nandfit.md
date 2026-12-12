@@ -36,7 +36,13 @@ BBT 校验通过，512 块无冲突，UBIFS 只读挂载成功，ECC 纠错和�
 内核与 DTB 的 SHA256 均匹配本地构建。Linux 直接识别 `efaa21` 并注册 12 个分区。
 `mtd10` 的 512 块全部正常，BBT 无冲突，ECC 纠错和失败均为零。UBI 以只读方式
 挂接，UBIFS 挂载至 `/mnt`，`chroot` 成功运行卷内 BusyBox。UBI 仍提示坏块
-预留仅 10 块，目标为 20 块。串口记录止于 `m3-ram#`，尚未确认根切换。
+预留仅 10 块，目标为 20 块。
+
+实板执行 `exit 33` 后进入 `m3-ubifs-ro#`。Linux 7.4.0-rc6 下的 `/proc/mounts`
+确认 `ubi0:rootfs / ubifs ro`，`/bin/busybox` 的 SHA256 与切换前的
+`/mnt/bin/busybox` 一致。`df -h` 显示根卷总计 51.9 MiB，可用 49.0 MiB。
+本次验证覆盖从 initramfs 手动切换到只读 NAND 根。自动进入系统服务、写入和
+重启后回读仍待主线内核验证。
 
 ```text
 21a5ffc5f012ec7df094e40f530c8ea114ca4fe3298d36c3c46cb9d861dae0e6  Image.gz

@@ -13,6 +13,8 @@ Falcon environment, modern firmware, Linux and UBIFS root. Default boot uses
 the SPL preload. Interrupt autoboot and run `nandfit` to read the Linux FIT
 again through U-Boot MTD. With the SPI sampling fix, one physical default
 boot identified the Winbond NAND and mounted `ubi0:rootfs` read-only at `/mnt`.
+After `exit 33`, the board ran the BusyBox shell with that volume mounted at `/`.
+The BusyBox SHA256 digest matched before and after `switch_root`.
 
 An independent, upstream-oriented embedded Linux platform for future ArtInChip
 D211/D213 support. Standard Buildroot, Linux, OpenSBI and eventually U-Boot are
