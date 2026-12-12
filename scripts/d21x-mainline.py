@@ -21,7 +21,9 @@ from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
-PROFILE = ('d213-p1-display' if DISPLAY else 'd213-p0') + ('-dma' if DMA else '')
+LVDS = os.environ.get('D21X_LVDS') == '1'
+require(not LVDS or not (DISPLAY or DMA), 'LVDS requires PIO without QEMU fixtures')
+PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-dma' if DMA else '')
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
@@ -29,7 +31,7 @@ BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-IMG = Path(os.getenv('BROM_IMAGE', ROOT / 'artifacts/d213ecv-full-brom.img')).absolute()
+IMG = Path(os.getenv('BROM_IMAGE', BSP / 'd213-lvds.img' if LVDS else ROOT / 'artifacts/d213ecv-full-brom.img')).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
@@ -66,8 +68,11 @@ def validate(release=None):
     require(fdtget(DTB, '/', 'compatible') == f'artinchip,{D213_BOARD.name} artinchip,{D213_BOARD.soc}',
             'Expected a D213ECV Linux device tree')
     dt = check_dtb(DTB)
-    require(('panel' in output('fdtget', '-l', DTB, '/').splitlines()) == DISPLAY,
+    require(('panel' in output('fdtget', '-l', DTB, '/').splitlines()) == (DISPLAY or LVDS),
             'Wrong display fixture for this profile')
+    if LVDS:
+        require(fdtget(DTB, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
+                'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
     spi = '/soc/spi@10400000'
     dma = '/soc/dma-controller@10000000'
     sd = '/soc/mmc@10450000'
@@ -111,7 +116,8 @@ def pack(rev):
         f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
-                                   *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []), '-x', 'assembler-with-cpp',
+                                   *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
+                                   *(['-DD21X_LVDS'] if LVDS else []), '-x', 'assembler-with-cpp',
                                    '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
                                    BOARD / 'mainline/d213ecv.dts'])
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', DTB], input=dts, check=True)
@@ -211,6 +217,7 @@ def check_brom(image):
 
 
 def full_image():
+    require(not DISPLAY, 'QEMU peripherals cannot be packed into a board image')
     for key, digest in INPUT_SHA256.items():
         if key == 'image.target.rootfs' and 'ROOTFS_UBIFS' in os.environ:
             continue
@@ -437,6 +444,8 @@ def smoke(mode, qemu, rom=None):
                     '-device', 'w25n01gv,bus=qspi0,drive=nand']
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
+        if (DISPLAY and mode == 'modern') or (LVDS and mode != 'virt'):
+            cmd += ['-qmp', f'unix:{d}/display.sock,server=on,wait=off']
         if DISPLAY and mode == 'modern':
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(d)
@@ -546,6 +555,9 @@ def smoke(mode, qemu, rom=None):
             if DISPLAY and mode == 'modern':
                 from d21x_display import check_peripherals
                 check_peripherals(d, serial, expect)
+            elif LVDS and mode != 'virt':
+                from d21x_display import check_display
+                check_display(d, serial, expect)
             serial.write(b'uname -r\r')
             expect(b'\n' + bundle()['release'].encode() + b'\r')
             if mode != 'virt':
@@ -571,6 +583,9 @@ def smoke(mode, qemu, rom=None):
             require(sha256(raw) == before, 'NAND changed during read-only boot')
             print('Read-only NAND root passed, raw NAND including OOB unchanged')
         if mode == 'modern':
+            if LVDS:
+                from d21x_display import check_lvds_sequence
+                check_lvds_sequence(trace)
             # Verify the delegation write, then repeat with only the firmware match removed.
             with trace.open() as log:
                 require(any('addr 0x201ffffc value 0x1 size 4 ' in line for line in log),
@@ -617,6 +632,9 @@ def check_falcon():
             'Unexpected flash commands')
     slot = partitions()['kernel']
     require((slot['offset'], slot['size']) == (0x400000, 0xc00000), 'Unexpected nandfit slot')
+    if LVDS:
+        require(fdtget(DTB, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
+                'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
     spi = '/soc/spi@10400000'
     cmu = fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'phandle', 'u')
     require(fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'compatible') == 'artinchip,d213-cmu' and

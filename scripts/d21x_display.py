@@ -7,7 +7,27 @@ import socket
 from firmware import require
 
 
-def check_display(directory, serial, expect):
+def check_lvds_sequence(trace):
+    # panel-simple can keep PA3 high across a modeset until runtime suspend.
+    power = [(0x18700014, 8), (0x18700010, 8)]
+    cycle = [(0x18810000, 0x13), (0x18a001d0, 1), (0x18700214, 128),
+             (0x18700210, 128), (0x18810000, 0), (0x18a001d0, 0)]
+    writes = {f'addr {addr:#x} value {value:#x} size 4 ': (addr, value) for addr, value in power + cycle}
+    seen = []
+    with trace.open() as log:
+        for line in log:
+            if 'addr 0x18' not in line:
+                continue
+            for key, pair in writes.items():
+                if key in line and (seen or pair == power[0]):
+                    seen.append(pair)
+    on, off = power
+    require(seen in ([on, *cycle, *cycle, off], [on, *cycle, off] * 2),
+            f'Unexpected LVDS power sequence: {[(hex(a), hex(v)) for a, v in seen]}')
+    print('LVDS1 power, serializer, scanout and backlight sequence OK')
+
+
+def check_display(directory, serial, expect, *, peripherals=False):
     image = directory / 'screen.ppm'
     with socket.socket(socket.AF_UNIX) as sock, sock.makefile('rb') as stream:
         sock.settimeout(8)
@@ -23,20 +43,23 @@ def check_display(directory, serial, expect):
                     return
 
         execute('qmp_capabilities')
-        # The boot-time PLIC write is already logged. Avoid tracing every
-        # audio FIFO write during playback. DMA task tracing is independent.
-        execute('trace-event-set-state', name='memory_region_ops_write', enable=False)
-        for channel, code in ((6, 0), (7, 1335), (6, 4095), (7, 2048)):
-            execute('qom-set', path='/machine/soc/gpai', property=f'channel{channel}-sample-code', value=code)
-            serial.write(f'cat /sys/bus/iio/devices/iio:device0/in_voltage{channel}_raw\r'.encode())
-            expect(f'\n{code}\r'.encode())
+        if peripherals:
+            # The boot-time PLIC write is already logged. Avoid tracing every
+            # audio FIFO write during playback. DMA task tracing is independent.
+            execute('trace-event-set-state', name='memory_region_ops_write', enable=False)
+            for channel, code in ((6, 0), (7, 1335), (6, 4095), (7, 2048)):
+                execute('qom-set', path='/machine/soc/gpai', property=f'channel{channel}-sample-code', value=code)
+                serial.write(f'cat /sys/bus/iio/devices/iio:device0/in_voltage{channel}_raw\r'.encode())
+                expect(f'\n{code}\r'.encode())
+                expect(b'm3-ram# ')
+            serial.write(b'cat /sys/bus/iio/devices/iio:device0/in_voltage_scale\r')
+            expect(b'0.732421875')
             expect(b'm3-ram# ')
-        serial.write(b'cat /sys/bus/iio/devices/iio:device0/in_voltage_scale\r')
-        expect(b'0.732421875')
-        expect(b'm3-ram# ')
-        serial.write(b'for v in /sys/class/video4linux/video*; do '
-                     b'if grep -qx d213-ge $v/name; then kms-check --step /dev/${v##*/}; fi; done\r')
-        expect(b'GE DMA-BUF alias rejection and rotation OK')
+            serial.write(b'for v in /sys/class/video4linux/video*; do '
+                         b'if grep -qx d213-ge $v/name; then kms-check --step /dev/${v##*/}; fi; done\r')
+            expect(b'GE DMA-BUF alias rejection and rotation OK')
+        else:
+            serial.write(b'kms-check --step\r')
         expect(b'KMS PRIME shared mappings OK')
         for flip in range(1, 5):
             if flip == 3:
@@ -57,6 +80,11 @@ def check_display(directory, serial, expect):
         expect(b'KMS repeated modeset OK')
         expect(b'KMS 1024x600 double buffer OK')
         expect(b'm3-ram# ')
+        if not peripherals:
+            # Wait for panel-simple's 1 s autosuspend before stopping QEMU.
+            serial.write(b'sleep 2\r')
+            expect(b'm3-ram# ')
+            return
         serial.write(b'qemu-peripherals --disposable-model\r')
         expect(b'I2C3 FIFO, SMBus block, PEC and recovery OK')
         expect(b'I2C3 NACK and repeated START OK')
@@ -74,12 +102,11 @@ def peripheral_devices(d):
         stream.truncate(8 * 1024 * 1024)
     return ['-drive', f'if=none,id=stick,format=raw,file={stick},readonly=on',
             '-device', 'usb-storage,bus=usb-bus.1,port=1,drive=stick',
-            '-qmp', f'unix:{d}/display.sock,server=on,wait=off',
             '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256']
 
 
 def check_peripherals(directory, serial, expect):
-    check_display(directory, serial, expect)
+    check_display(directory, serial, expect, peripherals=True)
     serial.write(b'dd if=/dev/sda bs=4096 count=2 2>/dev/null | sha256sum\r')
     expect(hashlib.sha256(USB_PATTERN).hexdigest().encode())
     expect(b'm3-ram# ')

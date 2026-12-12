@@ -16,6 +16,13 @@ work=$BSP_OUT/d213-p0
 src=$work/linux-$rev
 build=$work/build-$rev
 profile=d213-p0
+if [[ ${D21X_LVDS:-0} == 1 ]]; then
+    profile=d213-lvds
+    if [[ ${D21X_DISPLAY_TEST:-0} == 1 || ${D21X_SPI_DMA:-0} == 1 ]]; then
+        echo 'The LVDS board profile requires NAND PIO and no QEMU fixtures' >&2
+        exit 2
+    fi
+fi
 if [[ ${D21X_DISPLAY_TEST:-0} == 1 ]]; then
     profile=d213-p1-display
     if [[ ${1:-} == brom ]]; then
@@ -81,7 +88,7 @@ case ${1:-build} in
     build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)
         make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
-            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec' \
+            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml' \
             dt_binding_check dtbs_check
         trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")
         if [[ ${2:-} == falcon ]]; then

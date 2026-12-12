@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/* J18, single-link LVDS1. PA3 switches VCC_LCD, PC7 enables the backlight. */
+/ {
+	vcc_lcd: regulator-lcd {
+		compatible = "regulator-fixed";
+		regulator-name = "VCC_LCD";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&pinctrl 3 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	backlight: backlight {
+		compatible = "gpio-backlight";
+		gpios = <&pinctrl 31 GPIO_ACTIVE_HIGH>;
+	};
+
+#ifdef D21X_LVDS
+	panel {
+		compatible = "artinchip,d213ecv-demo-v4-0-panel";
+		power-supply = <&vcc_lcd>;
+		backlight = <&backlight>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&lvds_out>;
+			};
+		};
+	};
+#endif
+};
+
+&pinctrl {
+	lvds1_bias: lvds1-bias-pins {
+		pins = "PD8", "PD9", "PD10", "PD11", "PD12",
+		       "PD13", "PD14", "PD15", "PD16", "PD17";
+		bias-disable;
+	};
+
+	lvds1_pins: lvds1-pins {
+		function = "lvds1";
+		groups = "lvds1";
+	};
+};
+
+&{/soc} {
+	lvds@18810000 {
+		compatible = "artinchip,d213-lvds";
+		reg = <0 0x18810000 0 0x1000>;
+		clocks = <&cmu D213_LVDS>;
+		resets = <&cmu D213_LVDS>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lvds1_pins &lvds1_bias>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				lvds_in: endpoint {
+					remote-endpoint = <&de_out>;
+				};
+			};
+
+			port@2 {
+				reg = <2>;
+				lvds_out: endpoint {
+					remote-endpoint = <&panel_in>;
+				};
+			};
+		};
+	};
+
+	display-controller@18a00000 {
+		compatible = "artinchip,d213-de";
+		reg = <0 0x18a00000 0 0x1000>;
+		interrupts-extended = <&plic 59 IRQ_TYPE_LEVEL_HIGH>;
+		clocks = <&cmu D213_DE>, <&cmu D213_PIX>;
+		clock-names = "de", "pix";
+		resets = <&cmu D213_DE>;
+		port {
+			de_out: endpoint {
+				remote-endpoint = <&lvds_in>;
+			};
+		};
+	};
+};

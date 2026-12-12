@@ -295,6 +295,11 @@ int main(int argc, char **argv)
 	get.count_props = get.count_encoders = 0;
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &get));
 	CHECK(set.mode.hdisplay == WIDTH && set.mode.vdisplay == HEIGHT && set.mode.clock == 52000);
+	CHECK(get.connector_type == DRM_MODE_CONNECTOR_LVDS);
+	CHECK(set.mode.hsync_start == 1184 && set.mode.hsync_end == 1204 && set.mode.htotal == 1364);
+	CHECK(set.mode.vsync_start == 612 && set.mode.vsync_end == 615 && set.mode.vtotal == 635);
+	CHECK(set.mode.flags == (DRM_MODE_FLAG_NHSYNC | DRM_MODE_FLAG_NVSYNC));
+	puts("LVDS 52000 kHz 1024/1184/1204/1364 600/612/615/635 -H -V");
 	const char *ge = step && argc == 3 ? argv[2] : NULL;
 
 	fb[0] = bars(fd, 0, NULL);
