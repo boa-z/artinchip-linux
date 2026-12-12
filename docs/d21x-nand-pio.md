@@ -6,11 +6,35 @@ mounted the existing volume read-only at `/mnt` from RAM. V6 keeps that PIO
 workaround and the early markers, disables initramfs and starts `/linuxrc`
 from UBIFS. The physical board attached mtd10, mounted `ubi0:rootfs` as `/`, ran
 `/linuxrc`, completed free-space fixup and reached Buildroot login. The operator
-logged in as root and confirmed Linux 6.18.67 on riscv64. Final mount flags and
-file persistence still need board confirmation. One model run timed out during
-free-space fixup. Two subsequent runs each passed two boots and persistence.
+logged in as root and confirmed Linux 6.18.67 on riscv64. The following results are from
+the operator's serial session on D213ECV-DEMO-V4-0.
 
-实板已登录，直接从下方读写验证继续，无需重刷。
+| Check | Observed result |
+|---|---|
+| CPU | T-Head C906, hart 0, Sv39, vendor 0x5b7, architecture and implementation IDs both zero |
+| Root mount after login | `ubi0:rootfs / ubifs rw`, 51.9 MiB total, 48.9 MiB available |
+| Storage | `ubi0` on mtd10, dynamic rootfs volume 0, 498 LEBs, state OK, zero reported bad PEBs |
+| Persistence | Wrote `/root/nand-test.txt`, ran `sync`, read it, ran `reboot`, logged in again and read the same text |
+
+The file contained `D213ECV Linux 6.18.67 NAND persistence OK` on both reads.
+This covers one orderly reboot. Power-loss recovery and endurance remain untested.
+The DDMA timeout remains open. Keep SPI0 PIO enabled for this baseline.
+
+Local V6 reference artifacts from the build documented in `58d04ae` have these SHA256 values.
+
+```text
+1f20037daaf2687af70059670ebf8abe5ab31ad69af9c0d25d5e23655d02ed0e  d213ecv-brom.img
+c27e8c2538040f200b3ee100f61e09299d8479fe097901fd96df2b88d95eeef5  trace.itb
+```
+
+One model run timed out during free-space fixup. Two subsequent runs each
+passed two boots and persistence.
+
+实板已确认 `ubi0:rootfs` 以读写模式挂载到 `/`。写入文件并执行 `sync` 后，
+通过 `reboot` 重启并重新登录，回读内容一致。该结果限于 SPI0 PIO 和正常重启，
+尚未验证突然断电恢复或长期耐久性。已通过测试的板子无需重刷。
+
+## Board procedure / 实板复现
 
 适用于 V5 已成功只读挂载原有 rootfs 的板子。先备份重要数据。串口 115200 8N1，
 进入 USB BROM 模式。使用 artinchip-flash 0.2.2，替换 PORT-PATH。确认 Stage 0、

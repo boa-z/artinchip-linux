@@ -128,5 +128,7 @@ architecture and implementation IDs. In a disposable QEMU source tree apply
 and rebuild QEMU. Add `--thead-mae` to the trace test above to require the
 T-Head trampoline attributes observed in this model. V2 reproduced the same
 cause and PC there with the full sign-extended address. V3 passed both cold
-boots. The simulated IDs exercise the observed code path. They are not a
-measurement of the board's CSRs. On hardware V3 reached mount_root_generic and panicked mounting the root filesystem. Userspace remains unverified.
+boots. On hardware V3 reached `mount_root_generic` and panicked mounting the
+root filesystem. The [V6 PIO test](d21x-nand-pio.md) subsequently reached
+userspace. Its `/proc/cpuinfo` reported `mvendorid=0x5b7`, `marchid=0x0`
+and `mimpid=0x0`, confirming the CPU IDs used in the regression test.
