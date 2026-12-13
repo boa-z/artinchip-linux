@@ -4,7 +4,7 @@ The [P5.1 D213ECV-DEMO-V4-0 candidate](docs/d213-p5.md) automatically starts
 Buildroot on read-only SPI NAND. At `artinchip-linux login:` enter `root`.
 For RAM diagnostics press `r` then Enter at the two-second prompt.
 P5 passed hardware NAND and 600-flip display tests.
-The second JPEG failed on hardware. P5.1 updates VE interrupt handling for retest.
+On P5.1 the board decoded 300 test JPEGs with 300 additional VE interrupts.
 
 Use the [BROM procedure](docs/m3-nandfit.md) with
 `artifacts/d213ecv-full-brom.img`. The [P0 board results](docs/d213-p0.md)
