@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/videodev2.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,7 +72,7 @@ static unsigned char *setup(int fd, unsigned int type, unsigned int fmt)
 	return addr;
 }
 
-static int test(const char *device, int grey)
+static int test(const char *device, int grey, int frames)
 {
 	const unsigned char *sample = grey ? grey_jpeg : jpeg;
 	const unsigned int length = grey ? sizeof(grey_jpeg) : sizeof(jpeg);
@@ -100,16 +101,21 @@ static int test(const char *device, int grey)
 		grey ? V4L2_PIX_FMT_NV12 : V4L2_PIX_FMT_GREY };
 	if (ioctl(fd, VIDIOC_S_FMT, &change) != -1 || errno != EBUSY)
 		return 1;
-	for (int n = 0; n < 5; n++) {
-		int error = n >= 1 && n <= 3;
+	for (int n = 0; n < (frames ? frames : 5); n++) {
+		struct pollfd ready = { .fd = fd, .events = POLLIN };
+		int scale = frames ? 1 + n % 2 : 1;
+		int ret;
+		int error = !frames && n >= 1 && n <= 3;
 		struct v4l2_buffer s = { .type = out, .memory = V4L2_MEMORY_MMAP,
-			.bytesused = length - (n == 1) };
+			.bytesused = length - (error && n == 1) };
 		struct v4l2_buffer d = { .type = cap, .memory = V4L2_MEMORY_MMAP };
 
 		memcpy(src, sample, length);
-		if (n == 2)
+		/* Alternate the DC quantizer to expose stale tables or frames. */
+		src[7] = scale;
+		if (error && n == 2)
 			src[length - (grey ? 8 : 7)] |= 0x80; /* Invalid Huffman code. */
-		if (n == 3) { /* Component count disagrees with CAPTURE. */
+		if (error && n == 3) { /* Component count disagrees with CAPTURE. */
 			s.bytesused = grey ? sizeof(jpeg) : sizeof(grey_jpeg);
 			memcpy(src, grey ? jpeg : grey_jpeg, s.bytesused);
 		}
@@ -120,26 +126,47 @@ static int test(const char *device, int grey)
 			call(VIDIOC_STREAMON, &out);
 			call(VIDIOC_STREAMON, &cap);
 		}
+		do {
+			ret = poll(&ready, 1, 3000);
+		} while (ret < 0 && errno == EINTR);
+		if (ret < 0) {
+			perror("poll");
+			return 1;
+		}
+		if (!(ready.revents & POLLIN)) {
+			fprintf(stderr, "JPEG %s job %d %s revents=%#x\n",
+				grey ? "GREY" : "NV12", n, ret ? "poll error" : "timeout",
+				ready.revents);
+			return 1;
+		}
 		call(VIDIOC_DQBUF, &d);
 		call(VIDIOC_DQBUF, &s);
-		printf("JPEG %s job %d flags=%#x/%#x bytes=%u\n",
-		       grey ? "GREY" : "NV12", n, s.flags, d.flags, d.bytesused);
+		if (!frames)
+			printf("JPEG %s job %d flags=%#x/%#x bytes=%u\n",
+			       grey ? "GREY" : "NV12", n, s.flags, d.flags, d.bytesused);
 		if (!!(d.flags & V4L2_BUF_FLAG_ERROR) != error ||
 		    !!(s.flags & V4L2_BUF_FLAG_ERROR) != error ||
-		    d.bytesused != (error ? 0 : size))
+		    d.bytesused != (error ? 0 : size) ||
+		    (frames && (s.sequence != (unsigned int)n || d.sequence != s.sequence))) {
+			fprintf(stderr, "JPEG %s job %d flags=%#x/%#x bytes=%u sequence=%u/%u\n",
+				grey ? "GREY" : "NV12", n, s.flags, d.flags, d.bytesused,
+				s.sequence, d.sequence);
 			return 1;
-		if (n == 2)
+		}
+		if (error && n == 2)
 			continue;
 		for (unsigned int i = 0; i < size; i++) {
 			int expected = i < 256 ? 128 : i % 2 ? 120 : 136;
 
 			if (grey)
 				expected = levels[2 * (i / 128) + (i % 16) / 8];
+			expected = 128 + scale * (expected - 128);
 			if (error)
 				expected = 0xa5;
 
 			if (dst[i] != expected) {
-				printf("offset %u got %d expected %d\n", i, dst[i], expected);
+				printf("JPEG %s job %d offset %u got %d expected %d\n",
+				       grey ? "GREY" : "NV12", n, i, dst[i], expected);
 				return 1;
 			}
 		}
@@ -149,12 +176,15 @@ static int test(const char *device, int grey)
 	munmap(src, 4096);
 	munmap(dst, size);
 	close(fd);
+	if (frames)
+		printf("JPEG %s %d valid frames OK\n", grey ? "GREY" : "NV12", frames);
 	return 0;
 }
 
 int main(int argc, char **argv)
 {
-	int ret;
+	int ret, frames = 0;
+	const char *dev = argc > 1 ? argv[1] : "/dev/video0";
 
 	if (argc > 1 && !strcmp(argv[1], "--sample"))
 		return fwrite(jpeg, 1, sizeof(jpeg), stdout) != sizeof(jpeg);
@@ -163,8 +193,18 @@ int main(int argc, char **argv)
 	setbuf(stdout, NULL);
 	if (getpid() == 1)
 		mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
-	const char *dev = argc > 1 ? argv[1] : "/dev/video0";
-	ret = test(dev, 0) || test(dev, 1) || test(dev, 0);
+	if (!strcmp(dev, "--stress")) {
+		char *end;
+		long count = argc >= 3 ? strtol(argv[2], &end, 10) : 0;
+
+		if (argc != 4 || count < 1 || count > 10000 || *end) {
+			fprintf(stderr, "Usage: ve-test --stress 1..10000 /dev/videoN\n");
+			return 2;
+		}
+		frames = count;
+		dev = argv[3];
+	}
+	ret = test(dev, 0, frames) || test(dev, 1, frames) || test(dev, 0, frames);
 	printf("D213 JPEG M2M %s\n", ret ? "FAIL" : "PASS");
 	if (getpid() == 1)
 		for (;;)

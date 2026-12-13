@@ -71,3 +71,9 @@ Linux `6fa092203` 使用 QEMU `e1d8e4fd1` 加 C906 ID 补丁。该模型启用 J
 [官方开发板说明](https://aicdoc.artinchip.com/topics/product/d213ecV4.html)给出 7 英寸 1024×600 LVDS。[硬件手册](https://www.artinchip.com/upload/files/article/20240219/17083323197441543.pdf)和[原理图第 4 页](https://aicdoc.artinchip.com/out/downloads/D213EC-DEMO-V4-0.pdf)显示 J18 的 LVDS1 差分信号，PA3 经 Q5、Q1 控制 3.3 V VCC_LCD，PC7 经 R20 接背光 EN。测试树采用 `regulator-fixed` 及 `gpio-backlight`。Luban Demo128 的垂直前肩、同步、后肩为 12/3/20，Luban-Lite `panel_simple.c` 为 20/2/12。两者均为 52 MHz。模型暂取前者。`admatec,9904379` 对应 10.1 英寸，禁止将其或示例物理尺寸复制到实板树。取得实际 FPC 料号和规格书后，优先检查已有 `panel-simple` 匹配，再决定是否补充 `panel-lvds` 型号及绑定。
 
 VE 使用 `V4L2_PIX_FMT_JPEG` 输入单扫描 baseline 8 位 4:2:0，宽高按 16 对齐，显式提供量化表和四张 Huffman 表。用 `/sys/class/video4linux/video*/name` 定位 `d213-ve` 后运行 `ve-test /dev/videoN`。16×16 单 MCU 正常输出 384 字节 NV12，逐像素 Y=128、Cb=136、Cr=120。截断 EOI 和坏熵码分别测试解析拒绝与硬件模型报错，两个错误帧输出均为零字节。随后正常帧再输出 384 字节，关闭重开后重复。实板坏码流行为仍待测。
+
+### VE 连续有效帧验证
+
+先确认测试 DT 已单独启用 `&ve`，用 `cat /sys/class/video4linux/video*/name` 找到 `d213-ve`。例如节点为 `/dev/video2` 时，在含测试工具的系统执行 `ve-test --stress 100 /dev/video2`。不要为实板引入整个 QEMU 测试设备树。
+
+参数范围为 1 到 10000，表示每轮帧数。工具按 NV12、GREY、NV12 顺序开关设备，每轮在同一对 MMAP 缓冲上连续解码。奇偶帧交替设置 DC 量化步长 1 和 2，逐字节检查输出及两队列的序号，等待 CAPTURE 就绪的单次超时为 3 秒。100 帧参数应完成共 300 帧，输出三行 `valid frames OK` 以及 `D213 JPEG M2M PASS`。保留内核日志和测试输出，单独执行原来的 `ve-test /dev/video2` 验证错误帧恢复。连续有效帧测试只覆盖 16×16 样本，尚待实板验证。
