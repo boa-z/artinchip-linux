@@ -68,9 +68,11 @@ MODEL = {0x10000000: '64 memcpy + RX', 0x10220000: 'USB disk', 0x10220400: 'prob
          0x19230000: 'CAN', 0x19231000: 'CAN', 0x19240000: 'PWM3',
          0x19010000: 'CP filter', 0x19253000: '0–2 zones',
          0x19251000: 'CH6/7', 0x20000000: 'PLIC IRQs'}
-HISTORY = {0x10000000: 'P5 RX', 0x10400000: 'P5 FIT', 0x18710000: 'P5 login',
-           0x18810000: 'P5 bars', 0x18a00000: 'P6 flips', 0x18b00000: 'P6 pixels',
-           0x18c00000: 'P6 JPEG'}
+HISTORY = {0x10000000: 'P7 RX IRQs', 0x10400000: 'P7 FIT', 0x18710000: 'P7 login',
+           0x10220000: 'P7 USB disk', 0x10220400: 'P7 root hub', 0x10450000: 'P7 SDHC RO',
+           0x18810000: 'P7 four colors', 0x18a00000: 'P7 30 flips', 0x18b00000: 'P7 pixels',
+           0x18c00000: 'P7 JPEG, early IRQs', 0x19030000: 'P7 rtc0', 0x19223000: 'P7 i2c-3',
+           0x19230000: 'P7 can0', 0x19231000: 'P7 can1', 0x19253000: 'P7 two zones'}
 
 
 def render(args):
@@ -127,7 +129,7 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | ADCIM, GPAI, RTP, TSEN, PSADC | GPAI and TSEN use separate test profiles. No shared conversion arbiter | Check ADC reference, mux conflicts and concurrent sampling |
 | Audio codec, AMIC, DMIC, DSPK | SDK audio block, external I2S1 fixture only | Establish board routing and bias, test playback and capture |
 | Touch and camera | SDK demo NAND declares gt9xx at 0x5d. DVP has synthetic source only | Identify panel controller and sensor, confirm PA8/9 polarity and voltage |
-| Panel and backlight | P8 LVDS bridge, fixed panel and GPIO backlight, historical P5 output | Verify visible quadrants and repeated enables on P8 |
+| Panel and backlight | P8 LVDS bridge, fixed panel and GPIO backlight, [P7 four-color output](d213-p7.md) | Verify visible quadrants and repeated enables on P8 |
 | GE and VE | V4L2 M2M JPEG decode and conversion. No H.264 Request API yet | Check reference lifetime, malformed streams, memory pressure, PNG and JPEG encode evidence |
 | CE, TRNG, SID and SPI ENC | SID read cells only. CE presence alone cannot confirm algorithms | Establish revision and non-destructive known-answer tests |
 | Boot and recovery | Vendor DDR PBP retained. SPL and SBI handoff tested in model | Confirm WRI semantics, alternate media, DDR training and power failure behavior |

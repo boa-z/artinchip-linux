@@ -19,22 +19,22 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 |---|---|---|---|---|---|---|
 | 00000000 | L:BROM | – | – | – / – / – | – | – |
 | 00100000 | L:SRAM | – | – | – / – / – | – | – |
-| 10000000 | M:DMA D:dma L:DMA | artinchip,d213-dma | DMA_SUN6I=y | off / + / + | 64 memcpy + RX | P5 RX |
+| 10000000 | M:DMA D:dma L:DMA | artinchip,d213-dma | DMA_SUN6I=y | off / + / + | 64 memcpy + RX | P7 RX IRQs |
 | 10020000 | M:CE D:crypto L:CE | – | – | – / – / – | – | – |
 | 10200000 | M:USB_DEV D:aicudc L:USB_DEV | – | – | – / – / – | – | – |
 | 10210000 | M:USB_HOST0 D:usbh0 L:USB_HOST0 | – | – | – / – / – | – | – |
 | 10210400 | D:ohci0 | – | – | – / – / – | – | – |
-| 10220000 | M:USB_HOST1 D:usbh1 L:USB_HOST1 | artinchip,d213-ehci | USB_EHCI_HCD_PLATFORM=y | off / + / + | USB disk | – |
-| 10220400 | D:ohci1 | artinchip,d213-ohci | USB_OHCI_HCD_PLATFORM=y | off / + / + | probe | – |
+| 10220000 | M:USB_HOST1 D:usbh1 L:USB_HOST1 | artinchip,d213-ehci | USB_EHCI_HCD_PLATFORM=y | off / + / + | USB disk | P7 USB disk |
+| 10220400 | D:ohci1 | artinchip,d213-ohci | USB_OHCI_HCD_PLATFORM=y | off / + / + | probe | P7 root hub |
 | 10220800 | Linux DT | artinchip,d213-usb1-phy | PHY_ARTINCHIP_D213_USB=y | off / + / + | host | – |
 | 10280000 | M:GMAC0 D:gmac0 L:GMAC0 | artinchip,d213-gmac | ARTINCHIP_D21X_GMAC=y | off / off / + | ping | – |
 | 10290000 | M:GMAC1 D:gmac1 L:GMAC1 | – | – | – / – / – | – | – |
-| 10400000 | M:SPI0 D:spi0 L:QSPI0 | artinchip,d213-spi | SPI_SUN6I=y | off / + / + | FIT/ECC, isolated TX DMA | P5 FIT |
+| 10400000 | M:SPI0 D:spi0 L:QSPI0 | artinchip,d213-spi | SPI_SUN6I=y | off / + / + | FIT/ECC, isolated TX DMA | P7 FIT |
 | 10410000 | M:SPI1 D:spi1 L:QSPI1 | artinchip,d213-spi | SPI_SUN6I=y | off / off / off | – | – |
 | 10420000 | M:SPI2 D:spi2 L:QSPI2 | artinchip,d213-spi | SPI_SUN6I=y | off / off / off | – | – |
 | 10430000 | M:SPI3 D:spi3 L:QSPI3 | artinchip,d213-spi | SPI_SUN6I=y | off / off / off | – | – |
 | 10440000 | M:SDMC0 D:sdmc0 L:SDMC0 | artinchip,d213-sdmc | MMC_ARTINCHIP_D21X=y | off / off / off | – | – |
-| 10450000 | M:SDMC1 D:sdmc1 L:SDMC1 | artinchip,d213-sdmc | MMC_ARTINCHIP_D21X=y | off / + / + | RO + lab writes | – |
+| 10450000 | M:SDMC1 D:sdmc1 L:SDMC1 | artinchip,d213-sdmc | MMC_ARTINCHIP_D21X=y | off / + / + | RO + lab writes | P7 SDHC RO |
 | 10460000 | M:SDMC2 D:sdmc2 L:SDMC2 | artinchip,d213-sdmc | MMC_ARTINCHIP_D21X=y | off / off / off | – | – |
 | 107f0000 | M:PBUS D:pbus L:PBUS | – | – | – / – / – | – | – |
 | 18000000 | M:SYSCFG D:syscfg L:SYSCFG | artinchip,d213-syscfg | MFD_SYSCON=y | + / + / + | – | – |
@@ -53,7 +53,7 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | 18610000 | M:AUDIO D:codec L:AUDIO | – | – | – / – / – | – | – |
 | 18700000 | M:GPIO D:pinctrl L:GPIO | artinchip,d213-pinctrl | PINCTRL_ARTINCHIP_D21X=y | + / + / + | key IRQ | – |
 | 1870f000 | L:PMT | – | – | – / – / – | – | – |
-| 18710000 | M:UART0 D:uart0 L:UART0 | ns16550a | SERIAL_OF_PLATFORM=y | + / + / + | login | P5 login |
+| 18710000 | M:UART0 D:uart0 L:UART0 | ns16550a | SERIAL_OF_PLATFORM=y | + / + / + | login | P7 login |
 | 18711000 | M:UART1 D:uart1 L:UART1 | ns16550a | SERIAL_OF_PLATFORM=y | off / off / off | – | – |
 | 18712000 | M:UART2 D:uart2 L:UART2 | ns16550a | SERIAL_OF_PLATFORM=y | off / off / off | – | – |
 | 18713000 | M:UART3 D:uart3 L:UART3 | ns16550a | SERIAL_OF_PLATFORM=y | off / off / off | – | – |
@@ -63,29 +63,29 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | 18717000 | M:UART7 D:uart7 L:UART7 | ns16550a | SERIAL_OF_PLATFORM=y | off / off / off | – | – |
 | 18800000 | M:LCD D:rgb0 L:LCD | – | – | – / – / – | – | – |
 | 18800004 | D:dbi0 | – | – | – / – / – | – | – |
-| 18810000 | M:LVDS D:lvds0 L:LVDS | artinchip,d213-lvds | DRM_ARTINCHIP_D21X_LVDS=y | – / + / + | scanout | P5 bars |
+| 18810000 | M:LVDS D:lvds0 L:LVDS | artinchip,d213-lvds | DRM_ARTINCHIP_D21X_LVDS=y | – / + / + | scanout | P7 four colors |
 | 18820000 | M:MIPI_DSI D:dsi0 L:MIPI_DSI | – | – | – / – / – | – | – |
 | 18830000 | M:DVP D:dvp0 L:DVP | artinchip,d213-dvp | VIDEO_ARTINCHIP_D213_DVP=y | – / – / – | YUV422 + BT.656 | – |
 | 18840000 | L:MIPI_CSI | – | – | – / – / – | – | – |
-| 18a00000 | M:DE D:de0 L:DE | artinchip,d213-de | DRM_ARTINCHIP=y | – / + / + | flips, direct NV12 | P6 flips |
-| 18b00000 | M:GE D:ge L:GE | artinchip,d213-ge | VIDEO_ARTINCHIP_D213_GE=y | off / + / + | NV12 to RGB | P6 pixels |
-| 18c00000 | M:VE D:ve L:VE | artinchip,d213-ve | VIDEO_ARTINCHIP_D213_VE=y | off / + / + | JPEG | P6 JPEG |
+| 18a00000 | M:DE D:de0 L:DE | artinchip,d213-de | DRM_ARTINCHIP=y | – / + / + | flips, direct NV12 | P7 30 flips |
+| 18b00000 | M:GE D:ge L:GE | artinchip,d213-ge | VIDEO_ARTINCHIP_D213_GE=y | off / + / + | NV12 to RGB | P7 pixels |
+| 18c00000 | M:VE D:ve L:VE | artinchip,d213-ve | VIDEO_ARTINCHIP_D213_VE=y | off / + / + | JPEG | P7 JPEG, early IRQs |
 | 19000000 | M:WDT D:wdt0 L:WDT | artinchip,d213-wdt | ARTINCHIP_D21X_WDT=y | off / off / off | reset | – |
 | 1900f000 | M:WRI D:wri L:WRI | – | – | – / – / – | – | – |
 | 19010000 | M:SID D:sid L:SID | artinchip,d213-sid | NVMEM_ARTINCHIP_D21X=y | off / + / off | CP filter | – |
-| 19030000 | M:RTC D:rtc L:RTC | artinchip,d213-rtc | RTC_DRV_ARTINCHIP=y | off / + / + | alarm | – |
+| 19030000 | M:RTC D:rtc L:RTC | artinchip,d213-rtc | RTC_DRV_ARTINCHIP=y | off / + / + | alarm | P7 rtc0 |
 | 19050000 | M:GTC L:GTC | – | – | – / – / – | – | – |
 | 19220000 | M:I2C0 D:i2c0 L:I2C0 | artinchip,d213-i2c | I2C_ARTINCHIP=y | off / off / off | – | – |
 | 19221000 | M:I2C1 D:i2c1 L:I2C1 | artinchip,d213-i2c | I2C_ARTINCHIP=y | off / off / off | – | – |
 | 19222000 | M:I2C2 D:i2c2 L:I2C2 | artinchip,d213-i2c | I2C_ARTINCHIP=y | off / off / off | – | – |
-| 19223000 | M:I2C3 D:i2c3 L:I2C3 | artinchip,d213-i2c | I2C_ARTINCHIP=y | off / + / + | SMBus, optional GT911 drag | – |
-| 19230000 | M:CAN0 D:can0 L:CAN0 | artinchip,d213-can | CAN_SJA1000_PLATFORM=y | off / + / + | CAN | – |
-| 19231000 | M:CAN1 D:can1 L:CAN1 | artinchip,d213-can | CAN_SJA1000_PLATFORM=y | off / + / + | CAN | – |
+| 19223000 | M:I2C3 D:i2c3 L:I2C3 | artinchip,d213-i2c | I2C_ARTINCHIP=y | off / + / + | SMBus, optional GT911 drag | P7 i2c-3 |
+| 19230000 | M:CAN0 D:can0 L:CAN0 | artinchip,d213-can | CAN_SJA1000_PLATFORM=y | off / + / + | CAN | P7 can0 |
+| 19231000 | M:CAN1 D:can1 L:CAN1 | artinchip,d213-can | CAN_SJA1000_PLATFORM=y | off / + / + | CAN | P7 can1 |
 | 19240000 | M:PWM D:pwm L:PWM | artinchip,d213-pwm | PWM_ARTINCHIP=y | off / off / + | PWM3 | – |
 | 19250000 | M:ADCIM D:adcim L:ADCIM | – | – | – / – / – | – | – |
 | 19251000 | M:GPAI D:gpai L:GPAI | artinchip,d213-gpai | ARTINCHIP_D21X_GPAI=y | – / – / + | CH6/7 | – |
 | 19252000 | M:RTP D:rtp L:RTP | – | – | – / – / – | – | – |
-| 19253000 | M:TSEN D:tsen L:TSEN | artinchip,d213-tsen | ARTINCHIP_D213_THERMAL=y | off / + / off | 0–2 zones | – |
+| 19253000 | M:TSEN D:tsen L:TSEN | artinchip,d213-tsen | ARTINCHIP_D213_THERMAL=y | off / + / off | 0–2 zones | P7 two zones |
 | 19260000 | M:CIR D:cir L:CIR | – | – | – / – / – | – | – |
 | 20000000 | D:plic0 | artinchip,d213-plic | SIFIVE_PLIC=y | + / + / + | PLIC IRQs | – |
 | 24000000 | D:clint0 | artinchip,d213-clint | – | + / + / + | – | – |
@@ -103,7 +103,7 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | ADCIM, GPAI, RTP, TSEN, PSADC | GPAI and TSEN use separate test profiles. No shared conversion arbiter | Check ADC reference, mux conflicts and concurrent sampling |
 | Audio codec, AMIC, DMIC, DSPK | SDK audio block, external I2S1 fixture only | Establish board routing and bias, test playback and capture |
 | Touch and camera | SDK demo NAND declares gt9xx at 0x5d. DVP has synthetic source only | Identify panel controller and sensor, confirm PA8/9 polarity and voltage |
-| Panel and backlight | P8 LVDS bridge, fixed panel and GPIO backlight, historical P5 output | Verify visible quadrants and repeated enables on P8 |
+| Panel and backlight | P8 LVDS bridge, fixed panel and GPIO backlight, [P7 four-color output](d213-p7.md) | Verify visible quadrants and repeated enables on P8 |
 | GE and VE | V4L2 M2M JPEG decode and conversion. No H.264 Request API yet | Check reference lifetime, malformed streams, memory pressure, PNG and JPEG encode evidence |
 | CE, TRNG, SID and SPI ENC | SID read cells only. CE presence alone cannot confirm algorithms | Establish revision and non-destructive known-answer tests |
 | Boot and recovery | Vendor DDR PBP retained. SPL and SBI handoff tested in model | Confirm WRI semantics, alternate media, DDR training and power failure behavior |
