@@ -382,7 +382,8 @@ def check_auto_boot(cmd, raw, before, mode):
     from d21x_console import console
     with console(cmd, timeout=180, reject=(b'Kernel panic', b'm3-ram#', b'UBIFS error',
                                          b'RX DMA timeout', b'Login incorrect', b'seedrng:',
-                                         b'mount: mounting', b'scanout underflow')) as (expect, serial):
+                                         b'mount: mounting', b'scanout underflow', b'nobody cared',
+                                         b'Disabling IRQ', b'JPEG failed:', b'D213 JPEG M2M FAIL')) as (expect, serial):
         expect(b'Starting Buildroot on read-only ubi0:rootfs')
         expect(b'artinchip-linux login: ')
         serial.write(b'root\r')
@@ -408,7 +409,9 @@ def check_auto_boot(cmd, raw, before, mode):
             expect(b'KMS 1024x600 double buffer OK')
             expect(b'# ')
         if VE:
-            serial.write(b've-test --stress 10 /dev/video0\r')
+            serial.write(b've-test --stress 100 /dev/video0\r')
+            for fmt in (b'NV12', b'GREY', b'NV12'):
+                expect(b'JPEG ' + fmt + b' 100 valid frames OK')
             expect(b'D213 JPEG M2M PASS')
     require(sha256(raw) == before, 'NAND changed during automatic read-only boot')
     print('Read-only UBIFS Buildroot login passed, raw NAND including OOB unchanged')
