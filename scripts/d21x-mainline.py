@@ -19,21 +19,23 @@ from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_co
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
+BOARD_IO = os.environ.get('D21X_BOARD_IO') == '1'
+SD_WRITE = os.environ.get('D21X_TEST_SD_WRITE') == '1'
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
 GE = os.environ.get('D21X_GE') == '1'
 VE = os.environ.get('D21X_VE') == '1'
 PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
-require(not (LVDS and DISPLAY), 'LVDS cannot use QEMU fixtures')
+require(not ((LVDS or BOARD_IO) and DISPLAY), 'Physical board profiles cannot use QEMU fixtures')
 PROFILE = 'd213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0'
-for enabled, suffix in ((VE, '-ve'), (GE, '-ge'), (PM, '-pm'), (DMA, '-dma')):
+for enabled, suffix in ((VE, '-ve'), (GE, '-ge'), (PM, '-pm'), (DMA, '-dma'), (BOARD_IO, '-io'), (SD_WRITE, '-sd-write')):
     if enabled:
         PROFILE += suffix
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
-BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
+BUILD = BSP / 'd213-p0' / ('build-' + revision('linux') + ('-sd-write' if SD_WRITE else ''))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
@@ -66,6 +68,10 @@ def check_board_options(tree):
         require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
                 set(CONFIG.read_text().splitlines()), 'Missing thermal calibration support')
     devices = output('fdtget', '-l', tree, '/soc').splitlines()
+    for node in ('usb@10220000', 'usb@10220400', 'phy@10220800', 'can@19230000', 'can@19231000'):
+        expected = 'okay' if BOARD_IO or DISPLAY else 'disabled'
+        require(fdtget(tree, '/soc/' + node, 'status') == expected, f'Wrong board routing for {node}')
+    require(fdtget(tree, '/soc/watchdog@19000000', 'status') == 'disabled', 'Unexpected watchdog')
     for enabled, engine, node in ((VE, 'VE', 'video-codec@18c00000'),
                                   (GE, 'GE', 'video-processor@18b00000')):
         if enabled or DISPLAY:
@@ -121,6 +127,7 @@ def validate(release=None):
     load, entry = [int(fdtget(FIT, '/images/kernel', k, 'x'), 16) for k in ('load', 'entry')]
     layout = check_layout(header, load, entry, FIT.stat().st_size, extra_reserved=dt['reserved'])
     lines = set(CONFIG.read_text().splitlines())
+    require(('CONFIG_MMC_ARTINCHIP_D21X_WRITE=y' in lines) == SD_WRITE, 'Wrong SD write policy')
     for key in ('CMODEL_MEDANY', 'MMU', 'RISCV_SBI', 'RISCV_ALTERNATIVE_EARLY', 'ERRATA_THEAD_MAE',
                 'ERRATA_THEAD_CMO', 'ERRATA_THEAD_GHOSTWRITE', 'SERIAL_8250_CONSOLE', 'SERIAL_OF_PLATFORM',
                 'BLK_DEV_INITRD', 'CMDLINE_FORCE', 'DEVTMPFS', 'BINFMT_SCRIPT',
@@ -143,6 +150,7 @@ def pack(rev):
         f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
+                                   *(['-DD21X_BOARD_IO'] if BOARD_IO else []),
                                    *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
                                    *(['-DD21X_GE'] if GE else []),
                                    *(['-DD21X_VE'] if VE else []),
@@ -247,7 +255,7 @@ def check_brom(image):
 
 
 def full_image():
-    require(not DISPLAY, 'QEMU peripherals cannot be packed into a board image')
+    require(not SD_WRITE and not DISPLAY, 'QEMU peripherals cannot be packed into a board image')
     for key, digest in INPUT_SHA256.items():
         if key == 'image.target.rootfs' and 'ROOTFS_UBIFS' in os.environ:
             continue
@@ -378,6 +386,30 @@ def sd_pattern(start, count):
                     for sector in range(start, start + count))
 
 
+def check_sd_writes(cmd, card):
+    from d21x_console import console
+    expected = bytearray(card.read_bytes())
+    with console(cmd, timeout=150, reject=(b'Kernel panic', b'I/O error', b'WARNING:',
+                                           b'mmc0: error', b'write failed')) as (expect, serial):
+        expect(b'artinchip-linux login: ')
+        serial.write(b'root\r')
+        expect(b'# ')
+        serial.write(b'cat /sys/block/mmcblk0/ro /sys/block/mmcblk0/size\r')
+        expect(f'\n0\r\n{SD_SECTORS}\r'.encode())
+        expect(b'# ')
+        # Copy deterministic sectors from the head. Check the host backing file
+        # after exit, including every byte outside the target ranges.
+        for start, count in ((65533, 8), (SD_SECTORS - 1, 1)):
+            serial.write((f'dd if=/dev/mmcblk0 of=/tmp/data bs=512 count={count} && '
+                          f'dd if=/tmp/data of=/dev/mmcblk0 bs=512 seek={start} && '
+                          'sync && echo sd-$?\r').encode())
+            expect(b'\nsd-0\r')
+            expect(b'# ')
+            expected[start * 512:(start + count) * 512] = sd_pattern(0, count)
+    require(card.read_bytes() == expected, 'SD write data or guard mismatch')
+    print('SDMC1 disposable card writes and full-card guard comparison passed')
+
+
 def root_digest(mode):
     if mode == 'falcon':
         return 'ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8'
@@ -412,6 +444,13 @@ def check_auto_boot(cmd, raw, before, mode):
         expect(sha256(FALCON_FIT).encode())
         expect(b'Kernel FIT readback OK')
         expect(b'# ')
+        if DMA:
+            serial.write(b'p=/sys/module/dmatest/parameters; echo 1 > $p/max_channels; '
+                         b'echo 64 > $p/iterations; echo 1 > $p/run; cat $p/wait\r')
+            expect(b'# ')
+            serial.write(b'dmesg | grep "summary .* tests,"\r')
+            expect(b'summary 64 tests, 0 failures')
+            expect(b'# ')
         if LVDS:
             serial.write(b'kms-check --stress 120\r')
             expect(b'KMS stress flips=120')
@@ -428,6 +467,11 @@ def check_auto_boot(cmd, raw, before, mode):
         if VE and GE and LVDS:
             from d21x_display import check_display
             check_display(raw.parent, serial, expect, jpeg=True)
+            serial.write(b'kms-check --jpeg-functional 30 "$ve" "$ge"\r')
+            expect(b'JPEG stress frames=30 pixel checks OK')
+            expect(b'KMS stress flips=30 ')
+            expect(b'KMS 1024x600 double buffer OK')
+            expect(b'# ')
         if VE:
             serial.write(b've-test --stress 100 "$ve"\r')
             for fmt in (b'NV12', b'GREY', b'NV12'):
@@ -455,6 +499,10 @@ def smoke(mode, qemu, rom=None):
     import runpy
     import socket
     validate()
+    require(not SD_WRITE or (mode == 'modern' and not DISPLAY and
+                             all(os.getenv(k) != '1' for k in ('D21X_NO_SD', 'D21X_TEST_AUTO',
+                                                               'D21X_TEST_RW', 'D21X_NAND_ECC'))),
+            'SD writes require the dedicated modern disposable-card fixture')
     storage = (mode == 'modern' and not DISPLAY) or (mode == 'falcon' and LVDS)
     bad_block = mode == 'modern' and not DMA
     ecc = os.getenv('D21X_NAND_ECC') == '1'
@@ -559,6 +607,10 @@ def smoke(mode, qemu, rom=None):
         if DISPLAY and mode == 'modern':
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(d)
+        if SD_WRITE:
+            check_sd_writes(cmd, card)
+            require(sha256(raw) == before, 'SD test modified NAND')
+            return
         if os.getenv('D21X_TEST_AUTO') == '1':
             require(mode in ('modern', 'falcon') and not ecc and not DISPLAY and
                     os.getenv('D21X_TEST_RW') != '1', 'Auto boot requires a read-only board fixture')

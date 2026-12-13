@@ -2,7 +2,7 @@
 
 Run the same static binary on the same D213ECV-DEMO-V4-0 with Luban and
 with the upstream-based BSP. No matched measurements are available yet.
-The existing P6 board log shows 600 KMS flips at 60.036 fps without extra
+The existing P5 board log shows 600 KMS flips at 60.036 fps without extra
 vblanks. It provides no concurrent read timings or Luban baseline.
 
 ## Build and capture

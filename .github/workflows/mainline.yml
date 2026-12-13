@@ -70,7 +70,7 @@ jobs:
           "$MAINLINE" test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git e827e0de3d4b701bf164c4ee24fc7c3047083c9d .cache/qemu
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git d21ed76b361b78e6144c1e9492d1c0a95dedb8e1 .cache/qemu
           patch --batch --fuzz=0 -d .cache/qemu -p1 < "board/artinchip/$TARGET/qemu-c906-id.patch"
           mkdir .cache/emulator
           cd .cache/emulator
@@ -88,9 +88,20 @@ jobs:
           "$MAINLINE" falcon-fit
           PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
           D21X_NAND_ECC=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Check watchdog expiry and a disposable SD card
+        if: matrix.mode == 'rx-dma'
+        run: |
+          "$MAINLINE" test-watchdog .cache/emulator/qemu-system-riscv64
+          export D21X_TEST_SD_WRITE=1
+          "$MAINLINE" build
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
       - name: Check the D213 kit LVDS link with NAND readback
         env:
           D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
+          D21X_BOARD_IO: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
           D21X_LVDS: '1'
           D21X_VE: '1'
           D21X_GE: '1'

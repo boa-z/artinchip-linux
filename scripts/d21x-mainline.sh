@@ -34,6 +34,11 @@ if [[ ${D21X_VE:-0} == 1 ]]; then profile+=-ve; fi
 if [[ ${D21X_GE:-0} == 1 ]]; then profile+=-ge; fi
 if [[ ${D21X_PM:-0} == 1 ]]; then profile+=-pm; fi
 if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile+=-dma; fi
+if [[ ${D21X_BOARD_IO:-0} == 1 ]]; then profile+=-io; fi
+if [[ ${D21X_TEST_SD_WRITE:-0} == 1 ]]; then
+    profile+=-sd-write
+    build+=-sd-write
+fi
 out=$BSP_OUT/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
 br=${BUILDROOT_OUT:-$PWD/output/d213ecv-demo128-nand}
@@ -73,12 +78,21 @@ prepare() {
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"
-    make -C "$src" O="$build" LOCALVERSION= KCONFIG_ALLCONFIG="$board/kernel.config" alldefconfig
+    local fragment=$board/kernel.config
+    if [[ ${D21X_TEST_SD_WRITE:-0} == 1 ]]; then
+        fragment=$build/sd-write.config
+        cat "$board/kernel.config" > "$fragment"
+        echo CONFIG_MMC_ARTINCHIP_D21X_WRITE=y >> "$fragment"
+    fi
+    make -C "$src" O="$build" LOCALVERSION= KCONFIG_ALLCONFIG="$fragment" alldefconfig
 }
 case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
     falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    test-watchdog)
+        .cache/firmware-venv/bin/python scripts/d21x_watchdog.py "${2:?specify the D21x QEMU binary}" \
+            "$BSP_OUT/d21x-$profile-falcon" "$out/Image" ;;
     test-pm)
         [[ ${D21X_PM:-0} == 1 ]]
         .cache/firmware-venv/bin/python scripts/d21x_pm.py "${2:?specify the D21x QEMU binary}" \

@@ -1,7 +1,7 @@
 # D213ECV-DEMO-V4-0 host and CAN wiring
 
 `board/artinchip/d213ecv-demo128-nand/mainline/board-io.dtsi` is a physical
-board option. Include it after `d213ecv.dts` in a test DTS or select it in
+board option. Set `D21X_BOARD_IO=1` for pack, verification and tests in
 the board build. Keep `D21X_DISPLAY_TEST` off. That option adds synthetic
 QEMU devices including another CAN pin configuration. The CAN and USB
 controllers stay disabled in the SoC description until a board selects them.

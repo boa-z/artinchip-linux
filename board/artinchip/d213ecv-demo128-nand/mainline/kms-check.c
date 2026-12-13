@@ -405,7 +405,8 @@ int main(int argc, char **argv)
 	struct primary primary = {0};
 	uint64_t last_us = 0;
 	int slow = 0;
-	int pipeline = argc == 5 && !strcmp(argv[1], "--jpeg-stress");
+	int functional = argc == 5 && !strcmp(argv[1], "--jpeg-functional");
+	int pipeline = functional || (argc == 5 && !strcmp(argv[1], "--jpeg-stress"));
 	int jpeg = argc == 4 && (!strcmp(argv[1], "--jpeg") || !strcmp(argv[1], "--jpeg-step"));
 	int step = (argc >= 2 && !strcmp(argv[1], "--step")) ||
 		   (jpeg && !strcmp(argv[1], "--jpeg-step"));
@@ -418,7 +419,7 @@ int main(int argc, char **argv)
 		stress = stress_count(argv[2], 2);
 	else if (!jpeg && argc != 1 && !(step && argc <= 3)) {
 		fputs("Usage: kms-check [--step [GE]|--stress N|--jpeg[-step] VE GE|"
-		      "--jpeg-stress N VE GE]\n", stderr);
+		      "--jpeg-{stress,functional} N VE GE]\n", stderr);
 		return 2;
 	}
 
@@ -538,7 +539,7 @@ int main(int argc, char **argv)
 			stress, fps / 1000, fps % 1000,
 			refresh / 1000, refresh % 1000,
 			(unsigned long long)(intervals - (stress - 1)), max_gap);
-		slow = refresh < 57000 || refresh > 63000;
+		slow = !functional && (refresh < 57000 || refresh > 63000);
 	} else {
 		puts("KMS repeated modeset OK");
 	}

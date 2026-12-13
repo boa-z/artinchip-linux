@@ -112,6 +112,10 @@
 #include "lvds.dtsi"
 #endif
 
+#ifdef D21X_BOARD_IO
+#include "board-io.dtsi"
+#endif
+
 #ifdef D21X_DISPLAY_TEST
 #include "display-test.dtsi"
 #endif
