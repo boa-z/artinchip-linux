@@ -43,8 +43,19 @@ Where this is impossible, label the run as a system observation only.
 python3 tools/benchmark/report.py luban-01 linux-01 > comparison-01.md
 ```
 
-Repeat at least five paired runs, alternating boot order. Report the median
-and range of each metric across pairs. Keep the first pass separate if cold
+Repeat at least five paired runs, alternating boot order. Keep the baseline
+first in the command regardless of boot order. The report gives the median
+and range across runs and computes relative changes within each pair before
+aggregation. An undefined change in any pair yields N/A for that row. Reused
+CSV paths, changed source paths within one system and mismatched workloads
+are rejected.
+
+```sh
+python3 tools/benchmark/report.py luban-01 linux-01 --pair luban-02 linux-02 \
+    --pair luban-03 linux-03 --pair luban-04 linux-04 --pair luban-05 linux-05 > paired.md
+```
+
+Keep the first pass separate if cold
 behavior matters. A regular file on immutable UBIFS is also a valid source
 with a different workload label and a verified matching digest and size.
 Repeated file reads can hit page cache. The sampler never drops caches.

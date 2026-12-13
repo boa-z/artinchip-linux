@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Compare two readbench runs and retain failed attempts in the denominator."""
+"""Compare paired readbench runs and retain failed attempts in the denominator."""
 import argparse
 import csv
 from pathlib import Path
+from statistics import median
 
 
 def read_run(path):
@@ -46,29 +47,55 @@ def read_run(path):
     return (board, workload, size, blocks, count // blocks), system, source, metrics
 
 
+def summary(values):
+    if None in values:
+        return 'N/A'
+    if len(values) == 1:
+        return f'{values[0]:.3f}'
+    return f'{median(values):.3f} [{min(values):.3f}, {max(values):.3f}]'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--pair', type=Path, nargs=2, action='append', default=[],
+                        metavar=('BASELINE', 'CANDIDATE'), help='add another matched pair')
     args = parser.parse_args()
+    pairs = [(args.baseline, args.candidate), *args.pair]
+    samples = []
+    seen = set()
     try:
-        spec, first, src1, a = read_run(args.baseline)
-        other, second, src2, b = read_run(args.candidate)
+        for left, right in pairs:
+            for path in (left, right):
+                identity = (path / 'read.csv').resolve()
+                if identity in seen:
+                    raise ValueError(f'{path}: repeated sample')
+                seen.add(identity)
+            a, b = read_run(left), read_run(right)
+            if not samples:
+                spec, first, src1, _ = a
+                _, second, src2, _ = b
+            if a[0] != spec or b[0] != spec:
+                raise ValueError(f'workloads differ in {left} and {right} from {spec}')
+            if a[1:3] != (first, src1) or b[1:3] != (second, src2):
+                raise ValueError(f'system or source changed in {left} or {right}')
+            samples.append((a[3], b[3]))
     except (OSError, ValueError, csv.Error) as exc:
         parser.error(str(exc))
-    if spec != other:
-        parser.error(f'workloads differ: {spec} vs {other}')
     board, workload, size, blocks, passes = spec
     print(f'## {board} / {workload}\n')
     print(f'{blocks} × {size} bytes, {passes} pass(es). Sources `{src1}` and `{src2}`.\n')
+    if len(samples) > 1:
+        print(f'{len(samples)} pairs. Median [minimum, maximum]. Changes computed per pair.\n')
     print(f'| Metric | {first} | {second} | Change (%) |')
     print('|---|---:|---:|---:|')
-    for name, base in a.items():
-        new = b[name]
-        delta = (new / base - 1) * 100 if base and new is not None else None
-        values = ['N/A' if v is None else f'{v:.3f}' for v in (base, new, delta)]
-        print(f'| {name} | ' + ' | '.join(values) + ' |')
-    if a['Failed or short reads'] or b['Failed or short reads']:
+    for name in samples[0][0]:
+        base = [a[name] for a, _ in samples]
+        new = [b[name] for _, b in samples]
+        changes = [(y / x - 1) * 100 if x and y is not None else None for x, y in zip(base, new)]
+        print(f'| {name} | {summary(base)} | {summary(new)} | {summary(changes)} |')
+    if any(run['Failed or short reads'] for pair in samples for run in pair):
         print('\nRead failures detected. Discard this performance comparison.')
         return 1
     return 0
