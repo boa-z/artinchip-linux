@@ -4,13 +4,51 @@
 .globl cold_entry
 cold_entry:
 	j cold
-/* P10 main at 0x4a54: s2 = loader result, s5 = boot argument, s1 = PDAT. */
+/* SPL arguments: s2 = loader result, s5 = boot argument, s1 = PDAT. */
 .globl handoff_entry
 handoff_entry:
 	mv a0, s2
 	mv a1, s5
 	sext.w a2, s1
 	j handoff
+
+/* P10 0x4a00 has already processed the upgrade request. The main
+ * frame saves s2/s4, so both remain available until the exit at 0x49a4. */
+.option rvc
+.globl boot_entry
+boot_entry:
+	li t0, 0x19050008
+	lw s4, 0(t0)
+	mv a0, s2
+	mv a1, s6
+	mv a2, s1
+	call media_entry
+	beqz a0, load_failed
+	mv s2, a0
+	li t0, 0x19050008
+	lw a1, 0(t0)
+	subw a1, a1, s4
+	srliw a1, a1, 2
+	lla a0, time_msg
+	call show
+	/* P10 0x2e5e -> 0x2f6e clears only bits 12, 13 and 8. */
+	li t0, 0x18020418
+	lw t1, 0(t0)
+	li t2, ~0x3100
+	and t1, t1, t2
+	sw t1, 0(t0)
+	fence iorw, iorw
+	lw a1, 0(t0)
+	lla a0, ce_msg
+	call show
+	lla a0, newline
+	call text
+	call handoff_entry
+	j main_exit
+load_failed:
+	lla a0, stop_msg
+	call text
+	j main_exit
 
 /* Replace P10 0x4048. a0 is the nested image offset. Reserve 96 bytes
  * for the 84-byte AIC header and keep the stack aligned across calls. */
@@ -123,14 +161,21 @@ nand_return:
 	ld ra, 136(sp)
 	addi sp, sp, 144
 	ret
+.section .dispatch.str,"a"
+time_msg:
+	.asciz "DDR-19 load_us=0x"
+ce_msg:
+	.asciz " CLK_CE="
+stop_msg:
+	.asciz "DDR-19 load stopped\r\n"
 spi_msg:
-	.asciz "DDR-18 SPI index="
+	.asciz "DDR-19 SPI index="
 fail_msg:
-	.asciz "DDR-18 NAND rejected\r\n"
+	.asciz "DDR-19 NAND rejected\r\n"
 old_date:
 	.ascii "2022-05-23"
 list_msg:
-	.asciz "DDR-18 ROM list="
+	.asciz "DDR-19 ROM list="
 newline:
 	.asciz "\r\n"
 

@@ -787,3 +787,31 @@ QEMU 测试桩复制实包外层头，覆盖介质 5、介质 7 参数转交、�
 默认及 T 整包模型仍止于首轮 PHY 超时。实板先默认冷启动，记录
 `DDR-18 SPI NAND outer AIC OK`、`DDR-18 AIC checksum OK`、SPL 跳转和登录。
 登录后运行 `nand-check --fit` 和 `kms-check --stress 600`，另测升级键进 BROM。
+
+[DDR-18 实板串口](evidence/d213-ddr18-01.txt) 对应 `5431ad0`。默认启动通过
+SPI NAND 外层 AIC 检查，SPI0 从块 0 取得页表，加载 107280 字节，内层校验和
+和 SPL CRC32 `e81216be` 均通过。串口记录到 U-Boot SPL，操作者确认进入系统。
+本次未附升级键、T 全检、FIT 或 KMS 结果。
+
+## DDR-19 介质装载计时与 CE 时钟交接
+
+沿用 DDR-8 节构建命令。完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `4845f9dc1126a5e2378bf3439fd85f169cd705b18f8164e415cf9ddfd59e9fc2`。
+与 DDR-18 比较，13 个组件中仅 `image.target.spl` 外层变化，内嵌 SPL 相同。
+
+P10 完成升级判断后从 `0x4a00` 转入 SRAM `0xe34`，按 s2、s6、s1 传参调用
+DDR-18 分派函数。返回 0 时输出 `load stopped` 并退出到 `0x49a4`。成功时
+保留入口，按 P10 计时器 `0x19050008` 两次读数的 32 位差值除以 4，输出
+十六进制 `load_us`。区间包含分派、串口输出、读页和镜像校验，不含后续
+SPL CRC 和跳转。DDR-18 三个原厂时间戳的后两项差值为 65657 微秒，包含
+前两项的打印时间，与新口径有差异。
+
+按 CMU 手册 `CLK_CE` 和 P10 `0x2e5e`、`0x2f6e` 清除 `0x18020418` 的
+`0x3100`，读回后进入已有的 SPL 校验及跳转。原厂早期平台、升级判断、
+ROM 服务及完整 AIC 验证仍保留。QEMU 从新入口测试成功和失败路径，预置
+`0x3105` 后读回 `0x0005`。另测调用约定、错误 CRC、错误入口和原有 NAND
+用例。整包默认及 T 模型仍止于首次 PHY 请求超时。
+
+实板默认冷启动，记录 `DDR-19 load_us=0x... CLK_CE=...` 至登录。检查
+`CLK_CE & 0x3100` 为零，其他位以实板为准。运行 `nand-check --fit` 和
+`kms-check --stress 600`，另测升级键能否进入 BROM。

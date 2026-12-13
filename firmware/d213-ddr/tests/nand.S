@@ -40,11 +40,11 @@ _start:
 	addi t1, t1, 4
 	addi t2, t2, -4
 	bnez t2, 1b
+#if TEST_ABI
 	li a0, TEST_MEDIA
 	li a1, 0x12
 	li a2, 0x34
-	j _start + 0x4a0e - 0x20
-returned:
+	jal _start + 0x4050 - 0x20
 	li t0, 0x117f00
 	bne sp, t0, bad
 	li t0, 0x37
@@ -54,7 +54,18 @@ returned:
 	mv s2, a0
 	li s1, 0
 	li s5, 0
-	j _start + 0x4a54 - 0x20
+	jal _start + 0xe24 - 0x20
+	j bad
+#else
+	li s2, TEST_MEDIA
+	li s6, 0x12
+	li s1, 0x34
+	li s5, 0
+	li t0, 0x18020418
+	li t1, 0x3105
+	sw t1, 0(t0)
+	j _start + 0x4a00 - 0x20
+#endif
 spi_index:
 	li a0, TEST_SPI
 	ret
@@ -151,5 +162,3 @@ fail:
 	bne a2, t0, fail
 	li a0, 5
 	j _start + 0x4050 - 0x20
-.org 0x4a12 - 0x20
-	j returned

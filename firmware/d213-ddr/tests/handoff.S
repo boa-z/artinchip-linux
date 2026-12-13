@@ -7,4 +7,5 @@ _start:
 	li s1, 0
 	li s5, 0
 	li s2, TEST_ENTRY
-	j _start + 0x4a54 - 0x20
+	jal _start + 0xe24 - 0x20
+	j .
