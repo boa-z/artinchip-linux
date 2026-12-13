@@ -1,6 +1,6 @@
 # artinchip-linux
 
-The [P9 validation image](docs/d213-p9.md) enables GT911 at 0x14, continuous NV12 scanout tests and JPEG IRQ statistics. The current test image always lives at `artifacts/d213ecv-full-brom.img`.
+The [P10 validation image](docs/d213-p10.md) adds persistent NV12 streaming and earlier JPEG interrupt acknowledgement. [P9 board results](docs/d213-p9.md) cover GT911 during 1800 flips and direct scanout without GE. The current test image always lives at `artifacts/d213ecv-full-brom.img`.
 Read `artifacts/d213ecv-full-brom.json` for the release and expected FIT digest.
 Run `(cd artifacts && sha256sum -c d213ecv-full-brom.sha256)` before use.
 Builds stay in the profile output directory until explicitly published.
