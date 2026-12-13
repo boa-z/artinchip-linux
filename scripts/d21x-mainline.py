@@ -21,11 +21,15 @@ from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
+GE = os.environ.get('D21X_GE') == '1'
 VE = os.environ.get('D21X_VE') == '1'
 PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
 require(not (LVDS and DISPLAY), 'LVDS cannot use QEMU fixtures')
-PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-ve' if VE else '') + ('-pm' if PM else '') + ('-dma' if DMA else '')
+PROFILE = 'd213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0'
+for enabled, suffix in ((VE, '-ve'), (GE, '-ge'), (PM, '-pm'), (DMA, '-dma')):
+    if enabled:
+        PROFILE += suffix
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
@@ -33,7 +37,7 @@ BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or VE or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
+DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or VE or GE or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
 IMG = Path(os.getenv('BROM_IMAGE', DEFAULT_IMG)).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
@@ -62,11 +66,14 @@ def check_board_options(tree):
         require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
                 set(CONFIG.read_text().splitlines()), 'Missing thermal calibration support')
     devices = output('fdtget', '-l', tree, '/soc').splitlines()
-    if VE:
-        require('CONFIG_VIDEO_ARTINCHIP_D213_VE=y' in CONFIG.read_text().splitlines(), 'Missing VE driver')
-    if VE or DISPLAY or 'video-codec@18c00000' in devices:
-        require(fdtget(tree, '/soc/video-codec@18c00000', 'status') == ('okay' if VE or DISPLAY else 'disabled'),
-                'Unexpected VE profile')
+    for enabled, engine, node in ((VE, 'VE', 'video-codec@18c00000'),
+                                  (GE, 'GE', 'video-processor@18b00000')):
+        if enabled or DISPLAY:
+            require(f'CONFIG_VIDEO_ARTINCHIP_D213_{engine}=y' in CONFIG.read_text().splitlines(),
+                    f'Missing {engine} driver')
+        if enabled or DISPLAY or node in devices:
+            expected = 'okay' if enabled or DISPLAY else 'disabled'
+            require(fdtget(tree, '/soc/' + node, 'status') == expected, f'Unexpected {engine} profile')
     for node in ('efuse@19010000', 'thermal-sensor@19253000'):
         if PM or node in devices:
             require(fdtget(tree, '/soc/' + node, 'status') == ('okay' if PM else 'disabled'),
@@ -137,6 +144,7 @@ def pack(rev):
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
                                    *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
+                                   *(['-DD21X_GE'] if GE else []),
                                    *(['-DD21X_VE'] if VE else []),
                                    *(['-DD21X_PM'] if PM else []),
                                    *(['-DD21X_LVDS'] if LVDS else []), '-x', 'assembler-with-cpp',
@@ -383,7 +391,8 @@ def check_auto_boot(cmd, raw, before, mode):
     with console(cmd, timeout=180, reject=(b'Kernel panic', b'm3-ram#', b'UBIFS error',
                                          b'RX DMA timeout', b'Login incorrect', b'seedrng:',
                                          b'mount: mounting', b'scanout underflow', b'nobody cared',
-                                         b'Disabling IRQ', b'JPEG failed:', b'D213 JPEG M2M FAIL')) as (expect, serial):
+                                         b'Disabling IRQ', b'JPEG failed:', b'D213 JPEG M2M FAIL',
+                                         b'GE job failed', b'check failed', b'D213 GE M2M FAIL')) as (expect, serial):
         expect(b'Starting Buildroot on read-only ubi0:rootfs')
         expect(b'artinchip-linux login: ')
         serial.write(b'root\r')
@@ -408,8 +417,19 @@ def check_auto_boot(cmd, raw, before, mode):
             expect(b'KMS stress flips=120')
             expect(b'KMS 1024x600 double buffer OK')
             expect(b'# ')
+        if GE or VE:
+            serial.write(b'for v in /sys/class/video4linux/video*; do case $(cat "$v/name") in '
+                         b'd213-ve) ve=/dev/${v##*/};; d213-ge) ge=/dev/${v##*/};; esac; done\r')
+            expect(b'\n# ')
+        if GE:
+            serial.write(b'ge-test "$ge"\r')
+            expect(b'D213 GE M2M PASS')
+            expect(b'# ')
+        if VE and GE and LVDS:
+            from d21x_display import check_display
+            check_display(raw.parent, serial, expect, jpeg=True)
         if VE:
-            serial.write(b've-test --stress 100 /dev/video0\r')
+            serial.write(b've-test --stress 100 "$ve"\r')
             for fmt in (b'NV12', b'GREY', b'NV12'):
                 expect(b'JPEG ' + fmt + b' 100 valid frames OK')
             expect(b'D213 JPEG M2M PASS')

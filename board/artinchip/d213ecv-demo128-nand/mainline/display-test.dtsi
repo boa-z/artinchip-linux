@@ -94,10 +94,6 @@
 	};
 };
 
-&ge {
-	status = "okay";
-};
-
 &dma {
 	status = "okay";
 };

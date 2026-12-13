@@ -93,6 +93,7 @@ jobs:
           D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
           D21X_LVDS: '1'
           D21X_VE: '1'
+          D21X_GE: '1'
           D21X_PRELOAD_ONLY: '1'
         run: |
           "$MAINLINE" pack

@@ -49,7 +49,21 @@ def check_lvds_sequence(trace):
     print('LVDS1 power, serializer, scanout and backlight sequence OK')
 
 
-def check_display(directory, serial, expect, *, peripherals=False):
+def check_jpeg_pixels(pixels):
+    # The source splits at (256, 144) in 512x304. Exclude the filter footprint.
+    require(len(pixels) == 1024 * 600 * 3, 'Truncated JPEG scanout')
+    for x, y, rgb in ((0, 0, (255, 0, 0)), (512, 0, (0, 255, 0)),
+                      (0, 284, (0, 0, 255)), (512, 284, (255, 255, 0))):
+        for row in range(y + 8, (600 if y else 284) - 8):
+            start = (row * 1024 + x + 8) * 3
+            line = pixels[start:start + 496 * 3]
+            for channel, target in enumerate(rgb):
+                values = line[channel::3]
+                require(min(values) >= target - 4 and max(values) <= target + 4,
+                        f'JPEG scanout differs at x={x} row={row} channel={channel}')
+
+
+def check_display(directory, serial, expect, *, peripherals=False, jpeg=False):
     image = directory / 'screen.ppm'
     with socket.socket(socket.AF_UNIX) as sock, sock.makefile('rb') as stream:
         sock.settimeout(8)
@@ -80,6 +94,9 @@ def check_display(directory, serial, expect, *, peripherals=False):
             serial.write(b'for v in /sys/class/video4linux/video*; do '
                          b'if grep -qx d213-ge $v/name; then kms-check --step /dev/${v##*/}; fi; done\r')
             expect(b'GE DMA-BUF alias rejection and rotation OK')
+        elif jpeg:
+            serial.write(b'kms-check --jpeg-step "$ve" "$ge"\r')
+            expect(b'VE NV12 to GE RGB DMA-BUF OK')
         else:
             serial.write(b'kms-check --step\r')
         expect(b'KMS PRIME shared mappings OK')
@@ -90,6 +107,10 @@ def check_display(directory, serial, expect, *, peripherals=False):
             execute('screendump', filename=str(image))
             magic, size, depth, pixels = image.read_bytes().split(b'\n', 3)
             require((magic, size, depth) == (b'P6', b'1024 600', b'255'), 'Wrong scanout geometry')
+            if jpeg and flip % 2:
+                check_jpeg_pixels(pixels)
+                serial.write(b'\r')
+                continue
             for half in range(2):
                 row = bytearray()
                 for bar in range(8):
@@ -101,6 +122,10 @@ def check_display(directory, serial, expect, *, peripherals=False):
             serial.write(b'\r')
         expect(b'KMS repeated modeset OK')
         expect(b'KMS 1024x600 double buffer OK')
+        if jpeg:
+            expect(b'# ')
+            print('JPEG quadrants and reference bars verified across four flips')
+            return
         expect(b'm3-ram# ')
         if not peripherals:
             # Wait for panel-simple's 1 s autosuspend before stopping QEMU.
@@ -135,6 +160,10 @@ def check_peripherals(directory, serial, expect):
     serial.write(b'can-test\r')
     expect(b'D213 CAN PASS: 500000 bit/s, 8 frames, SFF EFF RTR DLC0 bidirectional')
     expect(b'm3-ram# ')
+    # The malformed Huffman sample deliberately generates a kernel JPEG
+    # error. Keep printk from splitting the userspace result on the UART.
+    serial.write(b'read level rest </proc/sys/kernel/printk; echo 3 >/proc/sys/kernel/printk\r')
+    expect(b'm3-ram# ')
     for engine, label in (('ve', 'JPEG'), ('ge', 'GE')):
         serial.write((f'for v in /sys/class/video4linux/video*; do '
                       f'if grep -qx d213-{engine} $v/name; then '
@@ -150,6 +179,9 @@ def check_peripherals(directory, serial, expect):
                     expect(f'GE RGB565 {direction} 90 degrees step {step} OK'.encode())
         expect(f'D213 {label} M2M PASS'.encode())
         expect(b'm3-ram# ')
+        if engine == 've':
+            serial.write(b'echo "$level" >/proc/sys/kernel/printk\r')
+            expect(b'm3-ram# ')
     serial.write(b'pwm-test\r')
     expect(b'PWM3 A/B arbitration and PWM3_B duty updates OK')
     expect(b'm3-ram# ')

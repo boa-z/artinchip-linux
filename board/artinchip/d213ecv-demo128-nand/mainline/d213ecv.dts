@@ -122,6 +122,12 @@
 };
 #endif
 
+#if defined(D21X_GE) || defined(D21X_DISPLAY_TEST)
+&ge {
+	status = "okay";
+};
+#endif
+
 #ifdef D21X_PM
 &sid {
 	status = "okay";

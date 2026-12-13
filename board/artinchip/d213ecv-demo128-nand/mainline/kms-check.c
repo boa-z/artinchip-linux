@@ -26,6 +26,8 @@
 	} \
 } while (0)
 
+#include "jpeg-frame.h"
+
 static uint8_t *map_dumb(int fd, uint32_t handle, uint64_t size)
 {
 	struct drm_mode_map_dumb map = { .handle = handle };
@@ -50,8 +52,34 @@ static void sync_buffer(int fd, uint64_t flags)
 	}
 }
 
-/* Import a DRM buffer into GE, then export the rotated surface for scanout. */
-static uint32_t rotate(int drm, const char *path, int input)
+/* Inspect the converted surface without copying pixels into a DRM buffer. */
+static void check_quadrants(int fd)
+{
+	const uint32_t colors[] = { 0xff0000, 0x00ff00, 0x0000ff, 0xffff00 };
+	const size_t bytes = WIDTH * HEIGHT * 4;
+	uint32_t *pixels = mmap(NULL, bytes, PROT_READ, MAP_SHARED, fd, 0);
+
+	CHECK(pixels != MAP_FAILED);
+	sync_buffer(fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
+	for (int i = 0; i < 4; i++) {
+		int x = (1 + 2 * (i % 2)) * WIDTH / 4;
+		int y = (1 + 2 * (i / 2)) * HEIGHT / 4;
+		uint32_t rgb = pixels[y * WIDTH + x];
+
+		printf("GE sample (%d,%d) RGB=%06x\n", x, y, rgb & 0xffffff);
+		for (int bit = 0; bit < 24; bit += 8) {
+			int value = (rgb >> bit) & 255;
+			int expected = (colors[i] >> bit) & 255;
+
+			CHECK(abs(value - expected) <= 4);
+		}
+	}
+	sync_buffer(fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+	CHECK(!munmap(pixels, bytes));
+}
+
+/* Import either a DRM surface for rotation or a decoded JPEG for scaling. */
+static uint32_t transform(int drm, const char *path, int input, int jpeg)
 {
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	struct v4l2_format fmt = { .type = out, .fmt.pix = {
@@ -65,9 +93,28 @@ static uint32_t rotate(int drm, const char *path, int input)
 
 	CHECK(ge >= 0);
 	CHECK(!ioctl(ge, VIDIOC_QUERYCAP, &info) && !strcmp((char *)info.driver, "d213-ge"));
+	if (jpeg) {
+		fmt.fmt.pix = (struct v4l2_pix_format){
+			.width = JPEG_WIDTH, .height = JPEG_HEIGHT,
+			.pixelformat = V4L2_PIX_FMT_NV12,
+			.colorspace = V4L2_COLORSPACE_JPEG,
+			.priv = V4L2_PIX_FMT_PRIV_MAGIC,
+			.ycbcr_enc = V4L2_YCBCR_ENC_601,
+			.quantization = V4L2_QUANTIZATION_FULL_RANGE,
+		};
+	}
 	CHECK(!ioctl(ge, VIDIOC_S_FMT, &fmt));
-	CHECK(!ioctl(ge, VIDIOC_S_CTRL, &angle));
-	fmt.type = cap;
+	if (jpeg) {
+		CHECK(fmt.fmt.pix.pixelformat == V4L2_PIX_FMT_NV12);
+		CHECK(fmt.fmt.pix.bytesperline == JPEG_WIDTH);
+		CHECK(fmt.fmt.pix.sizeimage == JPEG_WIDTH * JPEG_HEIGHT * 3 / 2);
+	} else {
+		CHECK(!ioctl(ge, VIDIOC_S_CTRL, &angle));
+	}
+	unsigned int bytes = fmt.fmt.pix.sizeimage;
+
+	fmt = (struct v4l2_format){ .type = cap, .fmt.pix = {
+		.width = WIDTH, .height = HEIGHT, .pixelformat = V4L2_PIX_FMT_ABGR32 } };
 	CHECK(!ioctl(ge, VIDIOC_S_FMT, &fmt));
 	CHECK(fmt.fmt.pix.bytesperline == WIDTH * 4 && fmt.fmt.pix.sizeimage == WIDTH * HEIGHT * 4);
 	CHECK(!ioctl(ge, VIDIOC_REQBUFS, &req));
@@ -75,14 +122,14 @@ static uint32_t rotate(int drm, const char *path, int input)
 	req = (struct v4l2_requestbuffers){ .count = 1, .type = cap, .memory = V4L2_MEMORY_MMAP };
 	CHECK(!ioctl(ge, VIDIOC_REQBUFS, &req));
 	CHECK(!ioctl(ge, VIDIOC_EXPBUF, &exp));
-	for (int alias = 1; alias >= 0; alias--) {
+	for (int alias = !jpeg; alias >= 0; alias--) {
 		struct v4l2_buffer src = { .type = out, .memory = V4L2_MEMORY_DMABUF,
-			.m.fd = alias ? exp.fd : input, .bytesused = WIDTH * HEIGHT * 4 };
+			.m.fd = alias ? exp.fd : input, .bytesused = bytes };
 		struct v4l2_buffer dst = { .type = cap, .memory = V4L2_MEMORY_MMAP };
 
 		CHECK(!ioctl(ge, VIDIOC_QBUF, &src));
 		CHECK(!ioctl(ge, VIDIOC_QBUF, &dst));
-		if (alias) {
+		if (alias || jpeg) {
 			CHECK(!ioctl(ge, VIDIOC_STREAMON, &out));
 			CHECK(!ioctl(ge, VIDIOC_STREAMON, &cap));
 		}
@@ -95,11 +142,26 @@ static uint32_t rotate(int drm, const char *path, int input)
 	CHECK(!ioctl(ge, VIDIOC_STREAMOFF, &out));
 	CHECK(!ioctl(ge, VIDIOC_STREAMOFF, &cap));
 	CHECK(!close(ge));
+	if (jpeg)
+		check_quadrants(exp.fd);
 	result.fd = exp.fd;
 	CHECK(!ioctl(drm, DRM_IOCTL_PRIME_FD_TO_HANDLE, &result));
 	CHECK(!close(exp.fd));
-	puts("GE DMA-BUF alias rejection and rotation OK");
+	puts(jpeg ? "VE NV12 to GE RGB DMA-BUF OK" : "GE DMA-BUF alias rejection and rotation OK");
 	return result.handle;
+}
+
+static uint32_t framebuffer(int fd, uint32_t handle, uint32_t pitch)
+{
+	struct drm_gem_close release = { .handle = handle };
+	struct drm_mode_fb_cmd2 fb = { .width = WIDTH, .height = HEIGHT,
+		.pixel_format = DRM_FORMAT_XRGB8888 };
+
+	fb.handles[0] = handle;
+	fb.pitches[0] = pitch;
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ADDFB2, &fb));
+	CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
+	return fb.fb_id;
 }
 
 static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
@@ -108,8 +170,6 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 	struct drm_prime_handle export = { .flags = DRM_CLOEXEC | DRM_RDWR };
 	struct drm_prime_handle import = {0};
 	struct drm_gem_close release = {0};
-	struct drm_mode_fb_cmd2 fb = { .width = WIDTH, .height = HEIGHT,
-		.pixel_format = DRM_FORMAT_XRGB8888 };
 	uint8_t *producer, *consumer;
 	int peer;
 
@@ -153,18 +213,22 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 		CHECK(create.pitch == WIDTH * 4);
 		release.handle = import.handle;
 		CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
-		import.handle = rotate(fd, ge, export.fd);
+		import.handle = transform(fd, ge, export.fd, 0);
 	}
 	CHECK(!close(export.fd));
 	CHECK(!close(peer));
 
 	/* Scanout must survive the producer, dma-buf fd and imported handle. */
-	fb.handles[0] = import.handle;
-	fb.pitches[0] = create.pitch;
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ADDFB2, &fb));
-	release.handle = import.handle;
-	CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
-	return fb.fb_id;
+	return framebuffer(fd, import.handle, create.pitch);
+}
+
+static uint32_t jpeg_fb(int fd, const char *ve, const char *ge)
+{
+	int input = jpeg_frame(ve);
+	uint32_t handle = transform(fd, ge, input, 1);
+
+	CHECK(!close(input));
+	return framebuffer(fd, handle, WIDTH * 4);
 }
 
 static void modeset(int fd, struct drm_mode_crtc *request)
@@ -320,14 +384,16 @@ int main(int argc, char **argv)
 	struct primary primary = {0};
 	uint64_t last_us = 0;
 	int slow = 0;
-	int step = argc >= 2 && !strcmp(argv[1], "--step");
+	int jpeg = argc == 4 && (!strcmp(argv[1], "--jpeg") || !strcmp(argv[1], "--jpeg-step"));
+	int step = (argc >= 2 && !strcmp(argv[1], "--step")) ||
+		   (jpeg && !strcmp(argv[1], "--jpeg-step"));
 	unsigned int stress = 0, max_gap = 0;
 	uint64_t first_us = 0, intervals = 0;
 
 	if (argc == 3 && !strcmp(argv[1], "--stress"))
 		stress = stress_count(argv[2]);
-	else if (argc != 1 && !(step && argc <= 3)) {
-		fputs("Usage: kms-check [--step [GE_DEVICE] | --stress FLIPS]\n", stderr);
+	else if (!jpeg && argc != 1 && !(step && argc <= 3)) {
+		fputs("Usage: kms-check [--step [GE]|--stress N|--jpeg[-step] VE GE]\n", stderr);
 		return 2;
 	}
 
@@ -351,7 +417,8 @@ int main(int argc, char **argv)
 
 	fb[0] = bars(fd, 0, NULL, 0);
 	/* Rotation reverses the bars (xor 7) and swaps the halves (xor 3). */
-	fb[1] = bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
+	fb[1] = jpeg ? jpeg_fb(fd, argv[2], argv[3]) :
+		bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
 	puts("KMS PRIME shared mappings OK");
 	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
