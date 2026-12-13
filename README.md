@@ -1,6 +1,6 @@
 # artinchip-linux
 
-The [TPL-02 test image](docs/d213-tpl.md) uses a standalone U-Boot TPL for SPI NAND cold boot. The [first D213ECV board run](docs/evidence/d213-tpl02-01.txt) passed both memory sample patterns and the operator confirmed Linux startup. The [P10 validation image](docs/d213-p10.md) adds persistent NV12 streaming and earlier JPEG interrupt acknowledgement. [P9 board results](docs/d213-p9.md) cover GT911 during 1800 flips and direct scanout without GE. The current test image always lives at `artifacts/d213ecv-full-brom.img`.
+The [TPL-05 test image](docs/d213-tpl.md) uses a standalone U-Boot TPL for SPI NAND cold boot. The [TPL-02 D213ECV board run](docs/evidence/d213-tpl02-01.txt) passed both memory sample patterns and the operator confirmed Linux startup. The [P10 validation image](docs/d213-p10.md) adds persistent NV12 streaming and earlier JPEG interrupt acknowledgement. [P9 board results](docs/d213-p9.md) cover GT911 during 1800 flips and direct scanout without GE. The current test image always lives at `artifacts/d213ecv-full-brom.img`.
 Read `artifacts/d213ecv-full-brom.json` for the release and expected FIT digest.
 Run `(cd artifacts && sha256sum -c d213ecv-full-brom.sha256)` before use.
 Builds stay in the profile output directory until explicitly published.

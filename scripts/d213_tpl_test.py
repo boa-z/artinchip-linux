@@ -3,6 +3,7 @@
 """Exercise the independent D213 NAND TPL up to QEMU's first PHY timeout."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import struct
 import tempfile
@@ -13,6 +14,8 @@ from d213_ddrc_trace import DDRC, PHY, WRITE, check
 from d213_firmware import nand_config
 from d213_pdat import generate
 from d21x_console import console
+from d21x_pm import connect
+from d213_tpl import tpl_version
 
 
 def bad_pdat(data):
@@ -35,6 +38,8 @@ def bad_pdat(data):
 
 
 def run(qemu, data, case):
+    offset, size = struct.unpack_from('<II', data, 72)
+    tag = tpl_version(data[offset + 32:offset + size]).encode() + b' '
     with tempfile.TemporaryDirectory() as work:
         tmp = Path(work)
         spl = tmp / 'nand.aic'
@@ -63,31 +68,64 @@ def run(qemu, data, case):
             stub.write_bytes(struct.pack('<HH', 0x4501, 0x8082))
             for address in (0x5ea, 0x42c):
                 cmd += ['-device', f'loader,file={stub},addr={address:#x},force-raw=on']
-        reject = [b'TPL-02 jump SPL']
+        if case in ('watchdog', 'partial'):
+            cmd += ['-action', 'watchdog=reset', '-qtest', f'unix:{tmp}/qtest,server=on,wait=off',
+                    '-qtest-log', '/dev/null']
+        if case == 'partial':
+            cmd += ['-S', '-qmp', f'unix:{tmp}/qmp,server=on,wait=off']
+        reject = [tag + b'jump SPL']
         if case not in ('trap', 'download'):
-            reject.append(b'TPL-02 trap')
+            reject.append(tag + b'trap')
         with console(cmd, reject=reject, timeout=10) as (expect, serial):
             if case == 'download':
-                expect(b'TPL-02 ROM download')
-                expect(b'TPL-02 trap mcause=00000002 mepc=00005c08')
+                expect(tag + b'ROM download')
+                expect(tag + b'trap mcause=00000002 mepc=00005c08')
+            elif case == 'partial':
+                with connect(tmp / 'qtest') as sock, sock.makefile('rb') as replies:
+                    sock.sendall(b'writel 0x18020210 0x55501\n')
+                    require(replies.readline().strip() == b'OK', 'DDR fixture failed')
+                with connect(tmp / 'qmp') as sock, sock.makefile('rb') as replies:
+                    require('QMP' in json.loads(replies.readline()), 'Missing QMP greeting')
+                    for op in ('qmp_capabilities', 'cont'):
+                        sock.sendall(json.dumps({'execute': op}).encode() + b'\n')
+                        while 'event' in (reply := json.loads(replies.readline())):
+                            pass
+                        require('return' in reply, str(reply))
+                expect(tag + b'DDR state rejected')
+            elif case == 'watchdog':
+                expect(tag + b'WRI=00000001')
+                # Arm the model after machine reset, not the host or board.
+                with connect(tmp / 'qtest') as sock, sock.makefile('rb') as replies:
+                    for offset, value in ((0x40, 1), (0x44, 2), (0x48, 3200), (0, 0x10000001)):
+                        sock.sendall(f'writel {0x19000000 + offset:#x} {value:#x}\n'.encode())
+                        require(replies.readline().strip() == b'OK', 'WDT setup failed')
+                    expect(tag + b'WRI=00000401')
+                expect(tag + b'cold DDR3')
+                expect(tag + b'PDAT OK')
             elif case == 'trap':
-                expect(b'TPL-02 SRAM')
-                expect(b'TPL-02 trap mcause=00000002 mepc=000005ea')
+                expect(tag + b'SRAM')
+                expect(tag + b'trap mcause=00000002 mepc=000005ea')
             else:
-                expect(b'TPL-02 cold DDR3')
-                expect(b'TPL-02 SID DDR=0000000c')
+                expect(tag + b'SRAM')
+                if case == 'full':
+                    serial.write(b'T')
+                elif case == 'noise':
+                    serial.write(b'tX')
+                expect(tag + b'cold DDR3')
+                expect(tag + b'SID DDR=0000000c')
                 if case == 'bad-pdat':
-                    expect(b'TPL-02 profile/cache rejected')
+                    expect(tag + b'profile/cache rejected')
                 else:
-                    expect(b'TPL-02 PDAT OK 600 MHz 128 MiB')
-                    expect(b'TPL-02 2s:')
-                    if case == 'full':
-                        serial.write(b'T')
-                    expect(b'TPL-02 ' + case.encode() + b'\r\n')
-                    expect(b'TPL-02 PLL rc=00000000')
-                    expect(b'TPL-02 result=00000002 PGSR0=00000000')
-                expect(b'TPL-02 DDR failed')
-        if case in ('sample', 'full'):
+                    expect(tag + b'PDAT OK 600 MHz 128 MiB')
+                    expect(tag + (b'full' if case == 'full' else b'sample') + b'\r\n')
+                    expect(tag + b'PLL rc=00000000')
+                    expect(tag + b'result=00000002 PGSR0=00000000')
+                expect(tag + b'DDR failed')
+        if case == 'watchdog':
+            with trace.open() as stream:
+                require(not any(int(m[1], 16) == 0x1900f000 for line in stream
+                                if (m := WRITE.search(line))), 'TPL cleared WRI')
+        elif case in ('sample', 'full', 'noise'):
             check(trace, False)
         else:
             with trace.open() as stream:
@@ -108,8 +146,12 @@ if __name__ == '__main__':
     args = parser.parse_args()
     image = args.aic.read_bytes()
     invalid = bad_pdat(image)
+    if b'TPL-05 SRAM' in image:
+        run(args.qemu, image, 'watchdog')
+        run(args.qemu, image, 'partial')
     run(args.qemu, image, 'trap')
     run(args.qemu, image, 'download')
     run(args.qemu, image, 'sample')
+    run(args.qemu, image, 'noise')
     run(args.qemu, image, 'full')
     run(args.qemu, invalid, 'bad-pdat')

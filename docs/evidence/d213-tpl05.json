@@ -1,0 +1,16 @@
+{
+  "profile": "d213-lvds-ve-ge-pm-dma-io-touch",
+  "linux": "83f7b12f7315ceb013b49377cd7ca19bc08800a4",
+  "fit_bytes": 5525263,
+  "fit_sha256": "9732df760f169e6273520f5929fd8534deca4957112c6996851c3df2702b4079",
+  "version": "TPL-05",
+  "recovery_base_sha256": "3b01f53829e3736ea373c255e5363dd534d3132ad30c0748952306325a8cad60",
+  "tpl_revision": "c7ef99038a142d3022cab1ea0bbc231964785b5b",
+  "tpl_sha256": "ebcac20bd22888bf53c22bc19242f444683f74d99d3dd4785a3c7effcb59fd2f",
+  "spl_sha256": "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08",
+  "nand_sha256": "240fc241c37ffca50206d616b14feac48bce770f55ee2559abc33e50d66f2259",
+  "extension": 15872,
+  "watchdog": true,
+  "image_sha256": "49420329ecd56d673364a2a6e7d6b9ee4e17088f064847d0eaa4f49e544e2afb",
+  "brom_components": 13
+}

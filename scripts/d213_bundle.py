@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """Assemble and verify the full D213ECV mode-0 BROM bundle."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -51,7 +52,7 @@ def publish(stage, parts, base, info):
 def main():
     import argparse
     import struct
-    from d213_tpl import nand_image
+    from d213_tpl import nand_image, tpl_version
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path)
@@ -68,14 +69,20 @@ def main():
     parts['image.target.spl'] = cold
     meta = json.loads(fallback.with_suffix('.json').read_text())
     info = {k: meta[k] for k in ('profile', 'linux', 'fit_bytes', 'fit_sha256')}
-    info.update(version='TPL-02', recovery_base_sha256=P10, tpl_revision=args.revision,
+    info.update(version=tpl_version(tpl.read_bytes()), recovery_base_sha256=P10, tpl_revision=args.revision,
                 tpl_sha256=sha256(tpl), spl_sha256=sha256(spl),
                 nand_sha256=sha256(args.build / 'nand.aic'),
                 extension=struct.unpack_from('<I', cold, 80)[0])
+    if info['version'] == 'TPL-05':
+        from d213_tpl_wdt import watchdog_fit
+        fit = watchdog_fit(parts['image.target.kernel'])
+        parts['image.target.kernel'] = fit
+        info.update(fit_bytes=len(fit), fit_sha256=hashlib.sha256(fit).hexdigest(),
+                    watchdog=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent.resolve()) as folder:
         digest = publish(Path(folder), parts, args.output, info)
-    print('TPL-02', digest, args.output)
+    print(info['version'], digest, args.output)
 
 
 if __name__ == '__main__':

@@ -10,6 +10,12 @@ from aic_firmware import check_aic, require
 from d213_pdat import generate
 
 
+def tpl_version(binary):
+    matches = [v for v in ('TPL-02', 'TPL-03', 'TPL-05') if (v + ' SRAM\r\n').encode() in binary]
+    require(len(matches) == 1, 'Expected one supported TPL startup banner')
+    return matches[0]
+
+
 def checksum(data):
     total = sum(v for v, in struct.iter_unpack('<I', data))
     struct.pack_into('<I', data, 4, ~total & 0xffffffff)
