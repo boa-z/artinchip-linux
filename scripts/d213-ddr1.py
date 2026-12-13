@@ -35,7 +35,7 @@ def main():
     require(sha256(fallback) == P10, 'Missing P10 fallback')
     parts = components(fallback)
     program = args.spl.read_bytes()
-    version = next((v for v in ('DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
+    version = next((v for v in ('DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
     require(version.encode() in program, 'Missing DDR diagnostic')
     if version != 'DDR-1':
         payload = args.spl.with_name('retrain.bin').read_bytes()

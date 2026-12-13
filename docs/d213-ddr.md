@@ -289,9 +289,9 @@ DDR_VERSION=2 firmware/d213-ddr/build-snapshot.sh "$out" &&
 `PGSR0=90000f7f` 和 `STAT=1`，以及补偿前的两个通道 BDLR。用户另行确认
 默认路径正常启动系统。测试路径在 SRAM 中停止，未访问重训后的 DDR 数据。
 
-## DDR-3 实板全容量读写实验
+## DDR-3 实板全容量读写实验（历史版本 `2fe988a`）
 
-当前固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
+该版整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
 `d545f3a30fe8c167a5535c73730eb4ce9bddb265835b4e00ec5dd3557254e870`。
 保留 P10 原厂 PBP 和 PLL。完整刷入覆盖 rootfs。串口 UART0 115200 8N1。
 
@@ -320,4 +320,52 @@ make -C firmware/d213-ddr check
 
 主机验证了端口开启条件、全容量两种模式和注入错误定位。QEMU `e827e0de3d`
 两条独立 SRAM 路径均到达预期首轮超时，整包默认路径跳过时钟不匹配的实验，
-通过只读 UBIFS 登录、NAND FIT 回读及多媒体回归。实板全容量回读待确认。
+通过只读 UBIFS 登录、NAND FIT 回读及多媒体回归。实板结果见下文。
+
+[DDR-3 实板串口](evidence/d213-ddr3-01.txt)记录一次 `T` 实验。两轮请求后
+`result=0`、`PGSR0=90000f7f`、`STAT=1`，五个端口使能读回成功，CPU 完成
+地址模式与反码两次全容量写入回读，串口打印 `DDR-3 128 MiB x2 PASS`。
+测试沿用了原厂建立的 PLL，未从这次重训后的内存启动 Linux。
+
+## DDR-4 实板 DDR PLL 重启
+
+固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
+`8cf2e9397b89255530dcb84c2afb35370aa71e2b9b56b34f418c057b348c810e`。
+完整烧录覆盖 rootfs。UART0 115200 8N1，按键窗口为 `DDR-4 5s` 后五秒。
+
+1. 不按键确认默认 Linux 登录。原厂 PBP、下载组件与 P10 一致。
+2. 再上电按大写 `T`。SRAM 程序检查原厂交接配置和计数器，关闭 DDR 时钟，
+   进入振荡器旁路，关闭展频并重启 FRA0。整数配置 N=24、M=P=0，按 24 MHz
+   输入计算为 600 MHz。检查锁定、切换输出，按 P10 设置 ICP=0 和展频。
+3. 断电后再次上电按大写 `N`。保留锁定时的 ICP=8，展频关闭。这两个模式
+   同时改变 ICP 和展频，不能用差异单独归因于展频。
+4. 每次保存 `DDR-4 SRAM BEGIN` 至 `END` 或停止前最后一行，特别是 `PLL rc`、
+   `GEN`、`SDM`、`CLK`、`result`、`PGSR0` 和内存测试结果。两种模式都将
+   重置并覆写整个 DDR，成功标志是 `DDR-4 128 MiB x2 PASS`。测试后断电重启。
+
+`pll.c` 仅应用于本板 SRAM 重训。依据 D21x CMU `+0x020`、`+0x060`、
+`+0x080`、`+0x210` 及 DDR-1 实板读数。沿用公共 PLL 供电、CPU 和 GTC，
+不验证 BROM 冷启动。以 4 MHz GTC 计 4000 ticks 等待稳定并限制轮询次数。
+展频生效后记录锁定位，鉴于 DDR-1 三次读数，不以此时的低电平判为失败。
+
+| PLL rc | 阶段 |
+| --- | --- |
+| 0 | 配置完成，继续 DDRC、PHY、内存校验 |
+| 1 | 入口配置不匹配或计时器未运行 |
+| 2 | 停 PLL、关闭展频或等待失败 |
+| 3 | 重新使能后未锁定或等待失败 |
+| 4 | 输出切换后的读回或等待失败 |
+| 5 | 最终配置读回或等待失败 |
+| 6 | DDR 时钟和复位读回失败 |
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=4 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+make -C firmware/d213-ddr check
+```
+
+主机覆盖计数器停止、回绕、配置不匹配、锁定失败和两种运行配置。两条 QEMU
+SRAM 路径分别运行 T/N 对应参数，均通过 PLL 读回和原厂 117 次写入摘要，
+在模型未提供的首轮训练完成处按预期超时。整包 QEMU 默认路径通过只读 UBIFS
+登录、FIT 回读与多媒体回归。实板锁定、展频波形与重训后内存仍待验证。

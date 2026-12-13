@@ -40,7 +40,7 @@ static void hex(uint32_t value)
 
 void report_trap(uintptr_t cause, uintptr_t pc, uintptr_t value)
 {
-	text("DDR-3 TRAP ");
+	text("DDR-4 TRAP ");
 	hex(cause);
 	put(' ');
 	hex(pc);
@@ -52,7 +52,7 @@ void report_trap(uintptr_t cause, uintptr_t pc, uintptr_t value)
 void reg_write(uintptr_t addr, uint32_t value)
 {
 	if (addr == 0x18500004 && !(value & 1)) {
-		text("DDR-3 PIR ");
+		text("DDR-4 PIR ");
 		hex(value | 1);
 		text("\r\n");
 	}
@@ -71,24 +71,24 @@ static void memory_test(void)
 	volatile uint64_t *base = (volatile uint64_t *)0x40000000UL;
 	const size_t words = (128UL << 20) / sizeof(*base);
 
-	text("DDR-3 PORTS CHECK\r\n");
+	text("DDR-4 PORTS CHECK\r\n");
 	if (!open_ports(1000000)) {
-		text("DDR-3 PORTS FAILED\r\n");
+		text("DDR-4 PORTS FAILED\r\n");
 		return;
 	}
-	text("DDR-3 PORTS OK\r\n");
+	text("DDR-4 PORTS OK\r\n");
 	for (unsigned int pass = 0; pass < 2; pass++) {
 		uint64_t invert = pass ? UINT64_MAX : 0;
 		uint64_t observed;
 		size_t i;
 
-		text(pass ? "DDR-3 inverse write\r\n" : "DDR-3 address write\r\n");
+		text(pass ? "DDR-4 inverse write\r\n" : "DDR-4 address write\r\n");
 		fill(base, words, invert);
 		__asm__ volatile ("fence iorw, iorw" ::: "memory");
-		text("DDR-3 verify\r\n");
+		text("DDR-4 verify\r\n");
 		i = verify(base, words, invert, &observed);
 		if (i != words) {
-			text("DDR-3 FAIL addr=");
+			text("DDR-4 FAIL addr=");
 			hex((uintptr_t)&base[i]);
 			text(" expected=");
 			hex64(pattern(i, invert));
@@ -98,21 +98,33 @@ static void memory_test(void)
 			return;
 		}
 	}
-	text("DDR-3 128 MiB x2 PASS\r\n");
+	text("DDR-4 128 MiB x2 PASS\r\n");
 }
 
-void retrain(void)
+void retrain(unsigned long mode)
 {
 	enum training_result result;
+	int rc;
 
-	text("DDR-3 SRAM BEGIN\r\n");
-	if (!retrain_setup()) {
-		text("DDR-3 SETUP FAILED, power cycle\r\n");
+	text("DDR-4 SRAM BEGIN\r\n");
+	text(mode == 1 ? "DDR-4 PLL+SSC\r\n" : "DDR-4 PLL only\r\n");
+	rc = restart_pll(mode == 1);
+	text("DDR-4 PLL rc=");
+	hex(rc);
+	text(" GEN=");
+	hex(reg_read(0x18020020));
+	text(" SDM=");
+	hex(reg_read(0x18020080));
+	text(" CLK=");
+	hex(reg_read(0x18020210));
+	text("\r\n");
+	if (rc || !retrain_setup()) {
+		text("DDR-4 SETUP FAILED, power cycle\r\n");
 		return;
 	}
-	text("DDR-3 SETUP OK\r\n");
+	text("DDR-4 SETUP OK\r\n");
 	result = training_handshake(1000000);
-	text("DDR-3 result=");
+	text("DDR-4 result=");
 	hex(result);
 	text(" PGSR0=");
 	hex(reg_read(PGSR0));
@@ -129,5 +141,5 @@ void retrain(void)
 	}
 	if (result == TRAIN_COMPLETE)
 		memory_test();
-	text("DDR-3 END, power cycle\r\n");
+	text("DDR-4 END, power cycle\r\n");
 }

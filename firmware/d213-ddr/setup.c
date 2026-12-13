@@ -54,21 +54,6 @@ static int clocks(uint32_t hz)
 	return 1;
 }
 
-#else
-/* Already running from SRAM. Keep the PBP-trained clock source and SDM. */
-static int clocks(uint32_t hz)
-{
-	if (hz != 600000000 || reg_read(CLK_DDR) != 0xfff01 ||
-	    (reg_read(PLL_GEN) & ~PLL_LOCK) != 0x80151800 ||
-	    reg_read(PLL_SDM) != 0xc5a78000 || reg_read(0x18020060))
-		return 0;
-	/* Gate, assert reset, ungate and release as in PBP +0xc66/+0xc3a. */
-	update(CLK_DDR, 0x55500, 0);
-	update(CLK_DDR, 0xaaa00, 0);
-	update(CLK_DDR, 0, 0x55500);
-	update(CLK_DDR, 0, 0xaaa00);
-	return 1;
-}
 #endif
 
 static int ports(void)
@@ -213,8 +198,10 @@ int retrain_setup(void)
 	for (unsigned int i = 0; i < sizeof(p10); i++)
 		if (actual[i] != expected[i])
 			return 0;
+	if (!clocks(p->freq))
+		return 0;
 #endif
-	if (!clocks(p->freq) || !controller())
+	if (!controller())
 		return 0;
 	phy(p);
 	return 1;

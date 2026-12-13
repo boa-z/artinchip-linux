@@ -15,6 +15,14 @@ _start:
 	sw t1, 0x210(t0)
 	li t1, 0xfff01
 	sw t1, 0x210(t0)
+	li t1, 0x3100
+	li t0, 0x1802090c
+	sw t1, 0(t0)
+	li t0, 0x19050000
+	li t1, 0x600
+	sw t1, 0xc0(t0)
+	li t1, 1
+	sw t1, 0(t0)
 	la t0, blob
 	la t1, end
 	li t2, 0x110000
@@ -29,7 +37,7 @@ _start:
 	jalr t0
 	li t0, 0x213ec
 	bne a0, t0, 2f
-	li a0, 1
+	li a0, TEST_MODE
 	li t0, 0x110000
 	jr t0
 2:	j 2b

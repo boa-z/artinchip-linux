@@ -22,3 +22,6 @@ fi
 "${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
     "$src/test_memory.c" "$src/../handshake.c" -o "$tmp/test_memory"
 "$tmp/test_memory"
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$src/test_pll.c" "$src/../pll.c" -o "$tmp/test_pll"
+"$tmp/test_pll"
