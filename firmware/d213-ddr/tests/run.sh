@@ -8,3 +8,6 @@ trap 'rm -rf "$tmp"' EXIT
 "${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding \
     "$src/test_pdat.c" "$src/../pdat.c" -o "$tmp/test_pdat"
 "$tmp/test_pdat" "$@"
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$src/test_handshake.c" "$src/../handshake.c" -o "$tmp/test_handshake"
+"$tmp/test_handshake"

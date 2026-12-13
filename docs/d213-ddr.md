@@ -70,3 +70,57 @@ D213ECV 串口记录对应第二条。字节一致只证明参数可复现，未
 和 `scripts/artinchip-d21x-ddr.gdb` 记录采样方法。下一步先对照原厂 PBP
 写入序列核对 DDRC 时序计算，再于实板两轮完成时及软件补偿前后记录
 PGSR0、ZQ 和两路 BDLR、LCDLR、GTR。Linux 启动后的快照无法区分这些阶段。
+
+## 自主参数生成与 SRAM 入口实验
+
+`board/artinchip/d213ecv-demo128-nand/pdat.json` 保存两个内存配置及系统参数。
+`python3 scripts/d213_pdat.py output/pdat.bin` 可独立生成相同的 392 字节。
+正常 NAND 构建先比对原厂 PBP 与 USB SPL 两份参数，再将生成结果用于现代
+SPL。用 `output/d213-fw-p0` 的锁定 SPL 复核，包含原厂 PBP 的 NAND 启动段
+共 139536 字节，SHA256 为
+`83ccfe4fd35242194100384432b5afa05b507b473ea3222667539865cfc612c6`，
+与 P10 整包中的对应段逐字节相同。板级参数不匹配时打包失败。
+
+实验目录 `firmware/d213-ddr` 独立于正常镜像。需要 RV64 裸机 GCC、主机 C
+编译器、项目的固件 Python 环境及带 `boot-pbp` 的下游 QEMU。核对过的
+QEMU 版本为 `d21ed76b361b78e6144c1e9492d1c0a95dedb8e1`。在项目根目录执行：
+
+```sh
+make -C firmware/d213-ddr all
+make -C firmware/d213-ddr check QEMU_SRC=/path/to/qemu-artinchip
+```
+
+默认 `QEMU_SRC=output/p1/qemu`，可用 `QEMU` 指定模拟器程序、`PYTHON`
+指定安装了固件打包依赖的解释器。`all` 只生成 SRAM 诊断程序和 PDAT。
+`check` 在临时目录封装合成 NAND，使用主机 ROM 模型和可执行客体 ROM
+各运行以下三项。产物仅供模型使用，没有可执行的内层 SPL，不可烧录。
+
+1. 从 `0x103120` 进入 `probe.bin`，栈顶 `0x118000`，检查 `a0..a2`
+   和 SRAM 范围，选取唯一匹配记录，输出 `PDAT OK`。UART0 由模型提供。
+2. `pending.bin` 单独链接模型时钟和复位操作，验证发出 `0x7f3` 后
+   `PGSR0.IDONE` 保持清零，1024 次读取后报告 `timeout OK`。这个上限
+   只约束模型测试。程序没有配置 PLL、DDRC 时序或执行物理校准。
+3. 将 DDR3 频率改成 504 MHz 后重新计算容器校验值，验证程序输出
+   `PDAT rejected`，避免将 ROM 拒绝错误容器误记为参数选择测试通过。
+
+主机 `tests/run.sh` 还使用脚本化输入检查两轮 PIR、DFI 提交、六个等待点
+的超时、最终错误位 20–27 和刷新恢复。第二阶段完成只在主机模拟输入下
+覆盖。QEMU 未提供训练成功结果，真实 DDR3 冷启动仍依赖原厂 PBP。
+
+## 原厂 MR0 计算复核
+
+[两份原厂跟踪](d213-ddrc-trace.md)的 117 次写入一致。D213 Linux PDAT
+的 DDR3 `mr0` 为 `0x1c70`，实际写入 PHY `+0x54` 为 `0x1a70`。
+在上述 QEMU 版本上用 Python 3.11+ 和 `gdb-multiarch` 可复核执行路径：
+
+```sh
+python3 firmware/d213-ddr/tests/mr0.py /path/to/qemu-system-riscv64 /path/to/linux/nand.raw
+```
+
+脚本校验含 OOB 的原厂样本 SHA256，使用只读驱动和临时本地调试套接字。
+`0x103f6e` 分支时 `x15=0`，进入计算路径。`0x1043fe` 的参数为 15 和
+300，调用后返回 `ceil(15 × 300 / 1000) = 5`。`0x1045ce` 处 `x15=5`、
+`x23=0x1070`，索引 `2 × 5 − 8 = 2`，跳转至 `0x1046a0`，将 `0xa00`
+与基值按位或得到 `0x1a70`。第一次训练请求后在 `0x10551c` 读回确认。
+这些值限定于匹配的 PBP 和板型。后续需要独立验证其他时序字段、PLL、
+扩频和训练完成后的补偿。不能把 PDAT 记录直接复制为 PHY 寄存器表。

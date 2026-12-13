@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef D213_HANDSHAKE_H
+#define D213_HANDSHAKE_H
+
+#include <stdint.h>
+
+enum training_result {
+	TRAIN_COMPLETE,
+	AUTO_TIMEOUT,
+	FIRST_TIMEOUT,
+	DFI_ENABLE_TIMEOUT,
+	NORMAL_TIMEOUT,
+	DFI_DISABLE_TIMEOUT,
+	SECOND_TIMEOUT,
+	PHY_ERROR,
+};
+
+/* Model diagnostics only. The caller supplies ordered register access. */
+uint32_t reg_read(uintptr_t addr);
+void reg_write(uintptr_t addr, uint32_t word);
+enum training_result training_handshake(unsigned int polls);
+
+#endif

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Exercise the SRAM probe through both D21x QEMU NAND ROM paths."""
+from pathlib import Path
+import struct
+import sys
+import tempfile
+
+from brom import spl_table
+from d21x_console import console
+from firmware import nand_config
+
+
+def checksum(blob):
+    value = ~sum(word for word, in struct.iter_unpack('<I', blob))
+    struct.pack_into('<I', blob, 4, value & 0xffffffff)
+    return blob
+
+
+def package(code, pdat):
+    program = bytearray(32) + code + bytes(-len(code) % 4)
+    struct.pack_into('<4sII', program, 0, b'PBP ', 0, 0x10001)
+    image = bytearray(256) + checksum(program) + pdat
+    ext = (len(image) + 511) & ~511
+    if ext > 0x10000:
+        raise ValueError('model PBP staging budget exceeded')
+    struct.pack_into('<4sIII', image, 0, b'AIC ', 0, 0x10001, len(image))
+    struct.pack_into('<5I', image, 64, 256 + len(program), len(pdat), 256, len(program), ext)
+    # The model checks the nested header. There is no executable SPL here.
+    inner = bytearray(256)
+    struct.pack_into('<4sIII', inner, 0, b'AIC ', 0, 0x10001, len(inner))
+    return checksum(image).ljust(ext, b'\0') + checksum(inner)
+
+
+def run(qemu, out, pdat, expected, program='probe.bin'):
+    with tempfile.TemporaryDirectory() as work:
+        tmp = Path(work)
+        spl = tmp / 'probe.aic'
+        spl.write_bytes(package((out / program).read_bytes(), pdat))
+        table = spl_table(tmp, nand_config({'spl': {}}, 'probe'), spl)
+        raw = tmp / 'probe.raw'
+        payload = table + spl.read_bytes()
+        with raw.open('wb') as image:
+            for i in range(0, len(payload), 2048):
+                image.write(payload[i:i + 2048].ljust(2112, b'\xff'))
+            image.truncate(65536 * 2112)
+        for extra in (['-machine', 'boot-pbp=on'],
+                      ['-bios', str(out / 'artinchip-d21x-nand-pbp-rom.bin')]):
+            cmd = [qemu, '-M', 'artinchip-d21x-d213ecv-demo,boot-nand=on', *extra,
+                   '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
+                   '-drive', f'if=none,id=nand,format=raw,snapshot=on,file={raw}',
+                   '-device', 'w25n01gv,bus=qspi0,drive=nand']
+            with console(cmd, timeout=5) as (expect, _):
+                expect(expected + b'\r\n')
+
+
+if __name__ == '__main__':
+    qemu, out = sys.argv[1], Path(sys.argv[2])
+    data = bytearray((out / 'pdat.bin').read_bytes())
+    run(qemu, out, data, b'D213 SRAM DDR3 size=08000000 Hz=23c34600 ZQ=80005d5d MR0=00001c70 PDAT OK')
+    run(qemu, out, data, b'QEMU PIR 0x7f3 pending, timeout OK', 'pending.bin')
+    # Change only DDR3 frequency, then regenerate all container checksums.
+    struct.pack_into('<I', data, 0x98, 504000000)
+    run(qemu, out, data, b'D213 SRAM PDAT rejected')

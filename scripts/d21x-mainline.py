@@ -14,6 +14,7 @@ from pathlib import Path
 
 from build import D213, D213_BOARD
 from components import revision
+from d213_pdat import generate as generate_pdat
 from boot_contract import check_dtb
 from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_command
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
@@ -219,7 +220,7 @@ def import_inputs(image):
 
 
 def nand_spl():
-    # The USB downloader has its own SPL. Reuse only its PBP and DDR parameters.
+    # Preserve the vendor PBP and require both headers to agree with the board.
     sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
     import mk_image
     usb = (INPUTS / 'image.updater.spl').read_bytes()
@@ -227,8 +228,11 @@ def nand_spl():
     require(offset == (check_aic(usb) + 511) // 512 * 512, 'Invalid PBP extension')
     old = usb[offset:]
     require(check_aic(old) == len(old), 'Bad USB SPL')
-    private, length = struct.unpack_from('<II', old, 64)
-    ddr = old[private:private + length]
+    ddr = generate_pdat()
+    for name, image in (('PBP', usb[:offset]), ('USB SPL', old)):
+        private, length = struct.unpack_from('<II', image, 64)
+        require(length == len(ddr) and image[private:private + length] == ddr,
+                f'{name} PDAT differs from D213ECV board configuration')
     binary = (FW / 'u-boot-spl.bin').read_bytes()
     require(len(binary) <= 128 * 1024, 'NAND SPL exceeds 128 KiB build budget')
     with tempfile.TemporaryDirectory() as tmp:
