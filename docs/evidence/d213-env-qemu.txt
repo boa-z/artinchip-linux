@@ -1,0 +1,454 @@
+D213ECV opt-in redundant environment regression, 10/10 PASS
+QEMU only. Entry stub starts at SPL, bypassing ROM/TPL. Timings are model data.
+U-Boot 094138c1, d213ecv_defconfig + d213ecv_tpl.config + d213ecv_env.config
+QEMU 8329c9411b, private w25n01gv image with factory env and env_r
+python3 scripts/d213_env_test.py "$QEMU" "$ENV_BUILD" output/d213-ddr/p10/d213ecv-full-brom.img
+
+SHA256
+795a431faa8f79588e9a5a1ddfafae06739fb7d8fd868681a28ef9f83ac5d71d  qemu-system-riscv64
+21079709e9147e82e12e20bbe5d17450b245b19c390fdac07274345901fe3066  u-boot.bin
+1d149105cd4510790ab02c17569bb581f48f3b86b8b4433dfc4ad2e602d6b30a  u-boot.dtb
+d504447c3d8823041ef6e956d81e64e9165948c730592b98ba5c92bdff88b6b9  spl/u-boot-spl.bin
+3b01f53829e3736ea373c255e5363dd534d3132ad30c0748952306325a8cad60  d213ecv-full-brom.img
+
+Serial and harness output (line endings normalized and terminal erase sequences removed)
+Image: d211 demo128_nand_page_2k_block_128k v7.4.0-rc6 (13 components, 13271552 bytes total)
+Temporary outer FIT SHA256 517e0edb67a4d980aa1d2f7cc9d8ce7eb3d6b19e575c4d7b95753e8e8a306047
+Case primary
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=11645 read_us=3287270 fit_bytes=5675367
+SPL: sha_us=132647 sha_bytes=5678250 copy_us=33666 copy_bytes=5678250
+SPL: fit_us=176802 handoff_us=127 total_us=3475846
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+*** Warning - bad CRC, using default environment
+
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> setenv env_test one
+=> saveenv
+Saving Environment to MTD... OK
+=>
+primary PASS, changed blocks [20]
+Case redundant
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=16708 read_us=3325420 fit_bytes=5675367
+SPL: sha_us=133638 sha_bytes=5678250 copy_us=5941 copy_bytes=5678250
+SPL: fit_us=149483 handoff_us=124 total_us=3491736
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=one
+=> setenv env_test two
+=> saveenv
+Saving Environment to MTD... OK
+=>
+redundant PASS, changed blocks [22]
+Case reload
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=18608 read_us=3306233 fit_bytes=5675367
+SPL: sha_us=136632 sha_bytes=5678250 copy_us=5633 copy_bytes=5678250
+SPL: fit_us=152261 handoff_us=120 total_us=3477223
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=two
+=>
+reload PASS, changed blocks []
+Case corrected ECC
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=19238 read_us=3266470 fit_bytes=5675367
+SPL: sha_us=139000 sha_bytes=5678250 copy_us=14065 copy_bytes=5678250
+SPL: fit_us=162996 handoff_us=130 total_us=3448835
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=two
+=>
+corrected ECC PASS, changed blocks []
+Case uncorrectable ECC
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=21698 read_us=3300257 fit_bytes=5675367
+SPL: sha_us=138632 sha_bytes=5678250 copy_us=5723 copy_bytes=5678250
+SPL: fit_us=155340 handoff_us=125 total_us=3477422
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+*** Warning - some problems detected reading environment; recovered successfully
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=one
+=>
+uncorrectable ECC PASS, changed blocks []
+Case CRC fallback
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=17456 read_us=3341325 fit_bytes=5675367
+SPL: sha_us=136346 sha_bytes=5678250 copy_us=5599 copy_bytes=5678250
+SPL: fit_us=152183 handoff_us=141 total_us=3511107
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=one
+=>
+CRC fallback PASS, changed blocks []
+Case skip bad redundant
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=17980 read_us=3353233 fit_bytes=5675367
+SPL: sha_us=134877 sha_bytes=5678250 copy_us=7034 copy_bytes=5678250
+SPL: fit_us=152437 handoff_us=121 total_us=3523772
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=one
+=> setenv env_test three
+=> saveenv
+Saving Environment to MTD... OK
+=>
+skip bad redundant PASS, changed blocks [23]
+Case skip bad primary
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=19335 read_us=3375450 fit_bytes=5675367
+SPL: sha_us=134893 sha_bytes=5678250 copy_us=6653 copy_bytes=5678250
+SPL: fit_us=151448 handoff_us=129 total_us=3546364
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=three
+=> setenv env_test four
+=> saveenv
+Saving Environment to MTD... OK
+=>
+skip bad primary PASS, changed blocks [21]
+Case exhausted inactive region
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=18528 read_us=3301285 fit_bytes=5675367
+SPL: sha_us=143735 sha_bytes=5678250 copy_us=6248 copy_bytes=5678250
+SPL: fit_us=160136 handoff_us=147 total_us=3480096
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+*** Warning - some problems detected reading environment; recovered successfully
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=four
+=> setenv env_test five
+=> saveenv
+Saving Environment to MTD... *** Warning - some problems detected reading environment; recovered successfully
+Failed (-28)
+=>
+exhausted inactive region PASS, changed blocks []
+Case active copy intact
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5675367
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=19392 read_us=3263577 fit_bytes=5675367
+SPL: sha_us=134348 sha_bytes=5678250 copy_us=5953 copy_bytes=5678250
+SPL: fit_us=150931 handoff_us=128 total_us=3434029
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  25 devices, 20 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+Loading Environment from MTD...
+*** Warning - some problems detected reading environment; recovered successfully
+Loading Environment from MTD... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> printenv bootcmd
+bootcmd=bootm 41200000#conf-2
+=> printenv env_test
+env_test=four
+=>
+active copy intact PASS, changed blocks []
