@@ -21,10 +21,11 @@ from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
+VE = os.environ.get('D21X_VE') == '1'
 PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
 require(not (LVDS and DISPLAY), 'LVDS cannot use QEMU fixtures')
-PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-pm' if PM else '') + ('-dma' if DMA else '')
+PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-ve' if VE else '') + ('-pm' if PM else '') + ('-dma' if DMA else '')
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
@@ -32,7 +33,7 @@ BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
+DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or VE or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
 IMG = Path(os.getenv('BROM_IMAGE', DEFAULT_IMG)).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
@@ -61,6 +62,11 @@ def check_board_options(tree):
         require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
                 set(CONFIG.read_text().splitlines()), 'Missing thermal calibration support')
     devices = output('fdtget', '-l', tree, '/soc').splitlines()
+    if VE:
+        require('CONFIG_VIDEO_ARTINCHIP_D213_VE=y' in CONFIG.read_text().splitlines(), 'Missing VE driver')
+    if VE or DISPLAY or 'video-codec@18c00000' in devices:
+        require(fdtget(tree, '/soc/video-codec@18c00000', 'status') == ('okay' if VE or DISPLAY else 'disabled'),
+                'Unexpected VE profile')
     for node in ('efuse@19010000', 'thermal-sensor@19253000'):
         if PM or node in devices:
             require(fdtget(tree, '/soc/' + node, 'status') == ('okay' if PM else 'disabled'),
@@ -131,6 +137,7 @@ def pack(rev):
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
                                    *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
+                                   *(['-DD21X_VE'] if VE else []),
                                    *(['-DD21X_PM'] if PM else []),
                                    *(['-DD21X_LVDS'] if LVDS else []), '-x', 'assembler-with-cpp',
                                    '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
@@ -363,6 +370,63 @@ def sd_pattern(start, count):
                     for sector in range(start, start + count))
 
 
+def root_digest(mode):
+    if mode == 'falcon':
+        return 'ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8'
+    if 'ROOTFS_UBIFS' in os.environ:
+        return os.environ['ROOTFS_BUSYBOX_SHA256']
+    return bundle()['busybox']
+
+
+def check_auto_boot(cmd, raw, before, mode):
+    from d21x_console import console
+    with console(cmd, timeout=180, reject=(b'Kernel panic', b'm3-ram#', b'UBIFS error',
+                                         b'RX DMA timeout', b'Login incorrect', b'seedrng:',
+                                         b'mount: mounting', b'scanout underflow')) as (expect, serial):
+        expect(b'Starting Buildroot on read-only ubi0:rootfs')
+        expect(b'artinchip-linux login: ')
+        serial.write(b'root\r')
+        expect(b'# ')
+        serial.write(b'cat /proc/mounts\r')
+        expect(b'ubi0:rootfs / ubifs ro,')
+        expect(b'# ')
+        serial.write(b'sha256sum /bin/busybox\r')
+        expect(root_digest(mode).encode() + b'  /bin/busybox')
+        expect(b'# ')
+        serial.write(b'cat /proc/1/comm; command -v kms-check; command -v nand-check\r')
+        expect(b'\ninit\r')
+        expect(b'/run/board/kms-check')
+        expect(b'/run/board/nand-check')
+        expect(b'# ')
+        serial.write(b'nand-check --fit\r')
+        expect(sha256(FALCON_FIT).encode())
+        expect(b'Kernel FIT readback OK')
+        expect(b'# ')
+        if LVDS:
+            serial.write(b'kms-check --stress 120\r')
+            expect(b'KMS stress flips=120')
+            expect(b'KMS 1024x600 double buffer OK')
+            expect(b'# ')
+        if VE:
+            serial.write(b've-test --stress 10 /dev/video0\r')
+            expect(b'D213 JPEG M2M PASS')
+    require(sha256(raw) == before, 'NAND changed during automatic read-only boot')
+    print('Read-only UBIFS Buildroot login passed, raw NAND including OOB unchanged')
+    if mode == 'modern':
+        # Invalidate just the checksum in the disposable raw NAND fixture.
+        with raw.open('r+b') as stream:
+            stream.seek(partitions()['bbt']['offset'] // 2048 * 2112 + 4)
+            checksum = stream.read(1)[0]
+            stream.seek(-1, os.SEEK_CUR)
+            stream.write(bytes([checksum ^ 1]))
+        before = sha256(raw)
+        with console(cmd, reject=(b'Kernel panic', b'ubi0: attaching', b'login: ')) as (expect, _):
+            expect(b'Invalid or absent vendor BBT, skipping UBI attach')
+            expect(b'm3-ram# ')
+        require(sha256(raw) == before, 'NAND changed during BBT recovery')
+        print('Invalid BBT entered RAM diagnostics without attaching UBI')
+
+
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
     import runpy
@@ -472,6 +536,11 @@ def smoke(mode, qemu, rom=None):
         if DISPLAY and mode == 'modern':
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(d)
+        if os.getenv('D21X_TEST_AUTO') == '1':
+            require(mode in ('modern', 'falcon') and not ecc and not DISPLAY and
+                    os.getenv('D21X_TEST_RW') != '1', 'Auto boot requires a read-only board fixture')
+            check_auto_boot(cmd, raw, before, mode)
+            return
         if mode == 'falcon' and os.getenv('D21X_TEST_RW') == '1':
             check_persistence(cmd, raw)
             return
@@ -538,11 +607,10 @@ def smoke(mode, qemu, rom=None):
                 expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
                 expect(b'MTD device 10 is write-protected, attach in read-only mode')
                 expect(b'ubi0:rootfs /mnt ubifs ro,')
-                busybox = ('ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8'
-                           if mode == 'falcon' else bundle()['busybox'])
-                if 'ROOTFS_UBIFS' in os.environ:
-                    busybox = os.environ['ROOTFS_BUSYBOX_SHA256']
+                busybox = root_digest(mode)
                 expect(busybox.encode() + b'  /mnt/bin/busybox')
+                expect(b'Press r then Enter')
+                serial.write(b'r\r')
                 expect(b'Use exit 33')
                 expect(b'ecc_strength=1')
                 expect(b'ecc_step_size=512')

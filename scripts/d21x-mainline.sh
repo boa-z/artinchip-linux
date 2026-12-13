@@ -30,6 +30,7 @@ if [[ ${D21X_DISPLAY_TEST:-0} == 1 ]]; then
         exit 2
     fi
 fi
+if [[ ${D21X_VE:-0} == 1 ]]; then profile+=-ve; fi
 if [[ ${D21X_PM:-0} == 1 ]]; then profile+=-pm; fi
 if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile+=-dma; fi
 out=$BSP_OUT/d21x-$profile-initramfs

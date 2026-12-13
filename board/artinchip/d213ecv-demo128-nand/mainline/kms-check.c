@@ -423,10 +423,11 @@ int main(int argc, char **argv)
 		unsigned int refresh = intervals * 1000000000ULL / elapsed;
 		unsigned int fps = (stress - 1) * 1000000000ULL / elapsed;
 
-		printf("KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz "
-		       "extra_vblanks=%llu max_gap=%u\n", stress, fps / 1000, fps % 1000,
-		       refresh / 1000, refresh % 1000,
-		       (unsigned long long)(intervals - (stress - 1)), max_gap);
+		printf(
+			"KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz extra_vblanks=%llu max_gap=%u\n",
+			stress, fps / 1000, fps % 1000,
+			refresh / 1000, refresh % 1000,
+			(unsigned long long)(intervals - (stress - 1)), max_gap);
 		slow = refresh < 57000 || refresh > 63000;
 	} else {
 		puts("KMS repeated modeset OK");

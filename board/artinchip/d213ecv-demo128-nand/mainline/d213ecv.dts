@@ -116,6 +116,12 @@
 #include "display-test.dtsi"
 #endif
 
+#if defined(D21X_VE) || defined(D21X_DISPLAY_TEST)
+&ve {
+	status = "okay";
+};
+#endif
+
 #ifdef D21X_PM
 &sid {
 	status = "okay";

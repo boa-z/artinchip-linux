@@ -178,7 +178,7 @@ stats:
 	}
 	puts("Kernel FIT SHA256");
 	fflush(stdout);
-	FILE *sum = popen("/bin/sha256sum", "w");
+	FILE *sum = popen("sha256sum", "w");
 
 	if (!sum) {
 		perror("sha256sum");
