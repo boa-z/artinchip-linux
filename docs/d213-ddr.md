@@ -603,3 +603,28 @@ SHA256 `9b91218ab7803894eacd872bb574c762127a5111afc49f0bb6713ebbb8a75d16`。
 PHY 请求超时。未覆盖未知型号、训练成功后读回及真实硬件恢复。实板请记录
 `DDR-11 SID DDR=`、`DDR-11 RTC info=`、登录和 `nand-check --fit`，
 再按 T 检查全容量路径，最后验证升级键。DDR-9 保留为已确认恢复的基线。
+
+[DDR-11 默认模式实板记录](evidence/d213-ddr11-01.txt) 对应 `fd69d4a`。
+SID 字段 `0xc`，容量读回 `0xc4`。Linux 登录、FIT 双读和 KMS 600 帧均通过。
+43 块无跳过，ECC 增量 0，60.036 fps，额外 vblank 0。本轮没有 T 或升级键记录。
+
+## DDR-12 接管加载后的 SPL 校验与跳转
+
+沿用 DDR-8 节构建命令，完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `e12ba41538a3157a0abd400cf3abdbd44966df9fe1a660ec80d2b8c2489a24df`。
+P10 主流程完成 NAND 读取及 `0x2e5e` 时钟操作后，`0x4a54` 调用 SRAM
+入口 `0xe24`。按原有约定传递 s2 中的入口、s5 中的启动参数和 s1 中的
+PDAT。仅接受 `0x42000100`，校验固定 P10 SPL 和 DTB 共 106456 字节，
+CRC32 `e81216be`。错误时返回原 PBP 的失败出口。成功后等待 UART 发送，
+恢复 PA0、PA1 与时钟状态，执行 `fence.i` 后跳转。CRC32 用于发现加载错误。
+早期初始化、下载入口、NAND 读取仍由原厂代码提供。
+
+`scripts/d213_cold_test.py` 分两段运行。原包在 QEMU 的默认和 T 路径
+均通过 117 次写入比对，停在模型未实现的首轮训练。独立交接测试用临时
+SRAM 入口设置寄存器并预载包内 SPL，执行实际 `0x4a54` 调用，看到 SPL
+开始读取内核。修改末字节和入口加 4 分别出现 `mismatch` 和
+`unexpected entry`。测试桩仅用于临时 QEMU 文件，未打入整包。
+
+实板默认启动应在原 `PBP done` 位置显示 `DDR-12 SPL entry=42000100 CRC32=e81216be OK`
+和 `DDR-12 jump SPL`。保留输出到登录或停止行。执行 `nand-check --fit` 和
+`kms-check --stress 600`。另测 T 全检和升级键，连续启动仍待实板确认。

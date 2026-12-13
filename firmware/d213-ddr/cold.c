@@ -64,7 +64,7 @@ static int full_requested(void)
 {
 	uint32_t start;
 
-	text("DDR-11 2s: T=full test, default sample\r\n");
+	text("DDR-12 2s: T=full test, default sample\r\n");
 	start = reg_read(0x19050008);
 	for (unsigned int i = 0; i < 50000000; i++) {
 		if (reg_read(0x19050008) - start >= 8000000)
@@ -84,7 +84,7 @@ static __attribute__((noinline)) long check_ram(int full)
 		uint64_t invert = pass ? UINT64_MAX : 0;
 		size_t i;
 
-		text(pass ? "DDR-11 inverse write" : "DDR-11 address write");
+		text(pass ? "DDR-12 inverse write" : "DDR-12 address write");
 		cold_sweep(base, words, invert, full, 0, progress);
 		__asm__ volatile ("fence iorw, iorw" ::: "memory");
 		text(" verify");
@@ -96,7 +96,7 @@ static __attribute__((noinline)) long check_ram(int full)
 		}
 		text(" OK\r\n");
 	}
-	text(full ? "DDR-11 128 MiB x2 PASS\r\n" : "DDR-11 sample x2 PASS\r\n");
+	text(full ? "DDR-12 128 MiB x2 PASS\r\n" : "DDR-12 sample x2 PASS\r\n");
 	return 128;
 }
 
@@ -105,17 +105,17 @@ static __attribute__((noinline)) long train(void)
 	int full, rc;
 
 	full = full_requested();
-	text(full ? "DDR-11 full\r\n" : "DDR-11 sample\r\n");
+	text(full ? "DDR-12 full\r\n" : "DDR-12 sample\r\n");
 	rc = restart_pll(1);
-	show("DDR-11 PLL rc=", rc);
+	show("DDR-12 PLL rc=", rc);
 	text("\r\n");
 	if (rc || !retrain_setup()) {
-		text("DDR-11 setup failed\r\n");
+		text("DDR-12 setup failed\r\n");
 		return 0;
 	}
-	text("DDR-11 train\r\n");
+	text("DDR-12 train\r\n");
 	rc = training_handshake(1000000);
-	show("DDR-11 result=", rc);
+	show("DDR-12 result=", rc);
 	show(" PGSR0=", reg_read(0x18500010));
 	show(" STAT=", reg_read(0x18400004));
 	text("\r\n");
@@ -126,14 +126,14 @@ static __attribute__((noinline)) long train(void)
 
 /* P10 main supplies the pinned 392-byte PDAT after enabling SID.
  * Return zero only after the trained memory passes both patterns. */
-__attribute__((section(".text.entry"), used))
+__attribute__((used))
 long cold(const void *data)
 {
 	struct ddr_param profile;
 	uint32_t sid, expected, observed;
 	uintptr_t cache;
 
-	text("DDR-11 cold DDR3\r\n");
+	text("DDR-12 cold DDR3\r\n");
 	__asm__ volatile ("csrr %0, 0x7c1" : "=r"(cache));
 	show("MHCR=", cache);
 	show(" CLK_DDR=", reg_read(0x18020210));
@@ -141,18 +141,18 @@ long cold(const void *data)
 	text("\r\n");
 	/* P10 0x48f8: th.extu a5,a5,23,20. Read only the DDR field. */
 	sid = (reg_read(0x19010224) >> 20) & 0xf;
-	show("DDR-11 SID DDR=", sid);
+	show("DDR-12 SID DDR=", sid);
 	text("\r\n");
 	if (sid != 0xc) {
-		text("DDR-11 unsupported DDR variant\r\n");
+		text("DDR-12 unsupported DDR variant\r\n");
 		return -1;
 	}
 	if ((cache & 2) || pdat_select(data, 392, &profile) ||
 	    !p10_matches(&profile)) {
-		text("DDR-11 profile/cache rejected\r\n");
+		text("DDR-12 profile/cache rejected\r\n");
 		return -1;
 	}
-	text("DDR-11 PDAT OK 600 MHz 128 MiB\r\n");
+	text("DDR-12 PDAT OK 600 MHz 128 MiB\r\n");
 	/* P10 DDR3 wrapper at 0x46ca, default for zero TPR6 low byte. */
 	reg_write(0x18000028, 0x4b);
 	if (train() != 128)
@@ -163,10 +163,43 @@ long cold(const void *data)
 	reg_write(0x19030104, expected);
 	reg_write(0x190300fc, 0);
 	observed = reg_read(0x19030104);
-	show("DDR-11 RTC info=", observed);
+	show("DDR-12 RTC info=", observed);
 	text("\r\n");
 	if ((observed & 0xff) != expected)
-		text("DDR-11 RTC readback mismatch\r\n");
-	text("DDR-11 handoff\r\n");
+		text("DDR-12 RTC readback mismatch\r\n");
+	text("DDR-12 handoff\r\n");
 	return 0;
+}
+
+extern uint32_t spl_crc(const volatile uint8_t *p, size_t size);
+
+/* The packer pins the entire nested P10 SPL including its appended DTB. */
+__attribute__((used))
+void handoff(uintptr_t entry, unsigned long boot, unsigned long pdat)
+{
+	uint32_t crc;
+
+	show("DDR-12 SPL entry=", entry);
+	if (entry != 0x42000100UL) {
+		text(" unexpected entry\r\n");
+		return;
+	}
+	__asm__ volatile ("fence iorw, iorw" ::: "memory");
+	crc = spl_crc((const volatile uint8_t *)entry, 106456);
+	show(" CRC32=", crc);
+	if (crc != 0xe81216beU) {
+		text(" mismatch\r\n");
+		return;
+	}
+	text(" OK\r\nDDR-12 jump SPL\r\n");
+	for (unsigned int i = 0; i < 100000; i++)
+		if (reg_read(UART + 0x14) & 0x40)
+			break;
+	/* Restore the P10 PA0/PA1 and CMU handoff state. */
+	reg_write(0x18700080, 0);
+	reg_write(0x18700084, 0);
+	reg_write(0x18020840, reg_read(0x18020840) & ~0x3100U);
+	reg_write(0x18020904, reg_read(0x18020904) & ~0x3100U);
+	__asm__ volatile ("fence.i" ::: "memory");
+	((void (*)(unsigned long, unsigned long))entry)(boot, pdat);
 }

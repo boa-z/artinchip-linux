@@ -1,0 +1,60 @@
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR-11 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+DDR-11 SID DDR=0000000c
+DDR-11 PDAT OK 600 MHz 128 MiB
+DDR-11 2s: T=full test, default sample
+DDR-11 sample
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+DDR-11 PLL rc=00000000
+DDR-11 train
+DDR-11 result=00000000 PGSR0=90000f7f STAT=00000001
+DDR-11 address write verify OK
+DDR-11 inverse write verify OK
+DDR-11 sample x2 PASS
+DDR-11 RTC info=000000c4
+DDR-11 handoff
+44575 2255610 2293449
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263
+SPL: read 1 MiB
+SPL: read 2 MiB
+SPL: read 3 MiB
+SPL: read 4 MiB
+SPL: read 5 MiB
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+ 可以正常进系统
+D213ECV-DEMO-V4-0 development rootfs
+artinchip-linux login: root
+# free -m
+              total        used        free      shared  buff/cache   available
+Mem:            110           9          98           0           3          98
+Swap:             0           0           0
+# nand-check --fit
+Reading kernel FIT twice, 5525263 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+e8c9d699e47ea59865933c367210fe99ad3737382959f2b3f5125282baab54c7  -
+Kernel FIT readback OK bytes=5525263 blocks=43 skipped=0
+# kms-check --stress 600
+LVDS 52000 kHz 1024/1184/1204/1364 600/612/615/635 -H -V
+KMS PRIME shared mappings OK
+KMS atomic TEST_ONLY and modeset OK
+KMS stress flips=600 rate=60.036 fps refresh=60.036 Hz extra_vblanks=0 max_gap=1
+KMS 1024x600 double buffer OK
+#
