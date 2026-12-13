@@ -1,6 +1,6 @@
 # D213ECV-DEMO-V4-0 的 J18 LVDS 验证
 
-`d21x/lvds-p3` 使用 Linux `ee20355f7`。板级显示配置 `D21X_LVDS=1` 默认使用 SPI NAND PIO，可在 [P3 联测](d213-p3.md)中启用 RX DMA，独立于 `D21X_DISPLAY_TEST=1` 的模拟接收端和外设。默认配置继续关闭显示。此版本尚未在实板点屏。
+`d21x/lvds-p3` 使用 Linux `ee20355f7`。板级显示配置 `D21X_LVDS=1` 默认使用 SPI NAND PIO，可在 [P3 联测](d213-p3.md)中启用 RX DMA，独立于 `D21X_DISPLAY_TEST=1` 的模拟接收端和外设。默认配置继续关闭显示。后续 [P4 实板记录](d213-p4.md)已确认彩条显示。
 
 ## 参数来源
 
@@ -11,7 +11,7 @@ Luban `42fe3bc9e26f` 的 `target/configs/d211_demo128_nand_defconfig` 选择 Lin
 |水平|1024|160|20|160|1364|
 |垂直|600|12|3|20|635|
 
-像素时钟 52 MHz，约 60.04 Hz，串行时钟目标 364 MHz。SDK 未显式给出 H/V 同步极性，当前沿用负极性。参考[原理图与开发板资料](d213-media-tests.md)确定 PA3 控制 3.3 V VCC_LCD、PC7 控制背光，PD8–17 为 LVDS1。采用无上下拉，保留 PAD 驱动强度，厂商编码 3 的电流值待核对。PWM 背光关闭。
+像素时钟 52 MHz，约 60.04 Hz，串行时钟目标 364 MHz。SDK 未显式给出 H/V 同步极性，当前沿用负极性。参考[原理图与开发板资料](d213-media-tests.md)确定 PA3 控制 3.3 V VCC_LCD、PC7 控制背光，PD8–17 为 LVDS1。采用无上下拉，P4 起使用 3.3 V 下编码 3 对应的 45 Ω。PWM 背光关闭。
 
 Linux `f555d02ca` 和 `e51bb08a4` 以套件标识匹配 `panel-simple`，物理尺寸留空。实际模组料号仍需核实后再提交上游。`ee20355f7` 按 SDK `drivers/video/artinchip/disp/panel/panel_com.c` 调整顺序，供电、串行器、扫描依次开启，等待 40 ms 后打开背光。关屏先熄背光。`panel-simple` 的运行时电源管理允许连续设模期间保持供电。
 
