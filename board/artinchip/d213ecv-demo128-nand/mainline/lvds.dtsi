@@ -35,6 +35,7 @@
 		pins = "PD8", "PD9", "PD10", "PD11", "PD12",
 		       "PD13", "PD14", "PD15", "PD16", "PD17";
 		bias-disable;
+		output-impedance-ohms = <45>;
 	};
 
 	lvds1_pins: lvds1-pins {
@@ -46,6 +47,7 @@
 &{/soc} {
 	lvds@18810000 {
 		compatible = "artinchip,d213-lvds";
+		artinchip,syscfg = <&syscfg>;
 		reg = <0 0x18810000 0 0x1000>;
 		clocks = <&cmu D213_LVDS>;
 		resets = <&cmu D213_LVDS>;

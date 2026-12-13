@@ -270,6 +270,28 @@ static void atomic_flip(int fd, struct primary *primary, uint64_t fb, uint64_t c
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
 }
 
+static void display_state(void)
+{
+	const char *paths[] = { "/sys/kernel/debug/clk/clk_summary", "/sys/kernel/debug/gpio" };
+	char line[512], name[64];
+
+	for (unsigned int i = 0; i < 2; i++) {
+		FILE *f = fopen(paths[i], "r");
+
+		if (!f)
+			continue;
+		while (fgets(line, sizeof(line), f)) {
+			if (!i && sscanf(line, "%63s", name) == 1 &&
+			    (!strcmp(name, "sclk") || !strcmp(name, "pix") ||
+			     !strcmp(name, "lvds") || !strcmp(name, "de")))
+				fputs(line, stdout);
+			if (i && (strstr(line, "regulator-lcd") || strstr(line, "backlight")))
+				fputs(line, stdout);
+		}
+		fclose(f);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	int fd;
@@ -282,6 +304,8 @@ int main(int argc, char **argv)
 	struct drm_mode_get_connector get = {0};
 	struct drm_mode_crtc disable = {0};
 	struct primary primary = {0};
+	uint64_t last_us = 0;
+	int slow = 0;
 	int step = argc >= 2 && !strcmp(argv[1], "--step");
 
 	CHECK((fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
@@ -323,6 +347,20 @@ int main(int argc, char **argv)
 		CHECK(event.base.type == DRM_EVENT_FLIP_COMPLETE && event.user_data == i);
 		CHECK(event.crtc_id == crtc);
 		CHECK(i == 1 || (int32_t)(event.sequence - previous) > 0);
+		uint64_t us = (uint64_t)event.tv_sec * 1000000 + event.tv_usec;
+
+		if (i == 1)
+			display_state();
+		/* Never measure across the modeset between frames 2 and 3. */
+		if (!(i % 2) && us > last_us && us - last_us >= 500000) {
+			uint64_t frames = event.sequence - previous;
+			unsigned int mhz = frames * 1000000000ULL / (us - last_us);
+
+			printf("KMS measured %u.%03u Hz (target 60.04 Hz)\n", mhz / 1000, mhz % 1000);
+			if (mhz < 57000 || mhz > 63000)
+				slow = 1;
+		}
+		last_us = us;
 		previous = event.sequence;
 		printf("flip %u sequence %u\n", i, previous);
 		fflush(stdout);
@@ -340,6 +378,10 @@ int main(int argc, char **argv)
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
 	CHECK(!close(fd));
 	puts("KMS repeated modeset OK");
+	if (slow) {
+		fputs("KMS refresh outside 57-63 Hz\n", stderr);
+		return 1;
+	}
 	puts("KMS 1024x600 double buffer OK");
 	return 0;
 }
