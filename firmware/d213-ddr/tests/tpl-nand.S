@@ -61,6 +61,10 @@ _start:
 rejected:
 	bnez a0, failed
 guard:
+	li t0, 0x45000000
+	lw t1, 0(t0)
+	lw t2, 4(t0)
+	bne t1, t2, failed	/* All scripted ROM calls must be consumed. */
 	lbu t0, 0(s2)
 	li t1, 0x55
 	bne t0, t1, failed
@@ -97,38 +101,36 @@ verify:
 	lw a0, 0(a0)
 	sub a0, a0, a1
 	ret
+/* Event stream: byte cursor, byte limit, then (operation, source address).
+ * Operations are -2 prepare, -3 restore, or the requested page row.
+ * A null source address for a read models a ROM media error.
+ */
 prepare:
-	li t0, 0x45000000
-	li t1, 1
-	sw t1, 0(t0)
-	ret
+	li a0, -2
+	j event
 restore:
 	bnez a0, failed
-	li t0, 0x45000000
-	lw t1, 0(t0)
-	li t2, 1
-	bne t1, t2, failed
-	addi t1, t1, 1
-	sw t1, 0(t0)
-	ret
+	li a0, -3
+	j event
 read_page:
 	li t0, 2048
 	bne a2, t0, failed
-	li t0, 128
-	bltu t0, a0, failed
-#ifndef OLD_ROM
-	li t1, 1
-	beqz a0, 1f
-	beq a0, t0, 1f
-	li t1, 2
-1:
+	li t0, 65536
+	bgeu a0, t0, failed
+event:
 	li t0, 0x45000000
-	lw t0, 0(t0)
-	bne t1, t0, failed
-#endif
-	li t0, 0x43000000
-	slli a0, a0, 11
-	add t0, t0, a0
+	lw t1, 0(t0)
+	lw t2, 4(t0)
+	bgeu t1, t2, failed
+	add t2, t0, t1
+	addi t1, t1, 8
+	sw t1, 0(t0)
+	lw t0, 0(t2)
+	bne a0, t0, failed
+	bltz a0, done
+	lw t0, 4(t2)
+	li a0, 1
+	beqz t0, done
 1:
 	ld t1, 0(t0)
 	sd t1, 0(a1)
@@ -137,11 +139,5 @@ read_page:
 	addi a2, a2, -8
 	bnez a2, 1b
 	li a0, 0
+done:
 	ret
-#ifdef OLD_ROM
-.org 0x72b0
-#else
-.org 0x73b8
-#endif
-	.word 0, 2
-	.zero 64

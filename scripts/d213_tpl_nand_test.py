@@ -29,8 +29,6 @@ def make_rom(tmp, elf, old):
                     '-o', tmp / 'rom.elf', ROOT / 'firmware/d213-ddr/tests/tpl-nand.S'], check=True)
     subprocess.run(['riscv64-unknown-elf-objcopy', '-O', 'binary', tmp / 'rom.elf', tmp / 'rom.bin'],
                    check=True)
-    # Leave QEMU's default reset vector alone, and start the model at 0x2000.
-    (tmp / 'services').write_bytes((tmp / 'rom.bin').read_bytes()[0x60:])
 
 
 def shortened(image):
@@ -49,43 +47,123 @@ def shortened(image):
     return result
 
 
-def fixture(tmp, aic, case):
+# The ROM table may repeat blocks. An invalid block terminates the search,
+# even if it is followed by a usable one. The last case uses all 18 slots.
+CASES = {
+    'normal': ('ok',),
+    'short': ('ok',),
+    'offset': (),
+    'length': ('length',),
+    'checksum': ('checksum',),
+    'md5': ('md5',),
+    'missing': ('table-sum', 'table-sum'),
+    'backup': ('table-sum', 'ok'),
+    'table-read': ('table-error', 'ok'),
+    'data-read': ('data-error', 'ok'),
+    'checksum-backup': ('checksum', 'ok'),
+    'md5-backup': ('md5', 'ok'),
+    'bad-row': ('row-overflow', 'ok'),
+    'bad-count': ('too-few', 'too-many', 'max-count'),
+    'all-failed': ('table-error', 'data-error', 'checksum', 'table-sum'),
+    'stop-at-1024': ('table-error',),
+    'last-block-row': ('table-error',) * 17 + ('ok',),
+}
+
+
+def fixture(tmp, aic, case, old):
     offset, = struct.unpack_from('<I', aic, 80)
     header = bytearray(aic[:256])
     image = bytearray(aic[offset:])
-    if case == 'short':
+    if case in ('short', 'last-block-row'):
         image = shortened(image)
-    accept = case in ('normal', 'short', 'backup')
-    (tmp / 'reference').write_bytes(struct.pack('<II', len(image), accept) + image)
-    if case == 'md5':
-        image[290] ^= 1
-        checksum(image, 4)
-    if case == 'checksum':
-        image[291] ^= 1
-    if case == 'length':
-        struct.pack_into('<I', image, 12, 0xfffffff0)
-        struct.pack_into('<I', image, 40, 0xffffffe0)
     if case == 'offset':
         struct.pack_into('<I', header, 80, offset + 1)
     (tmp / 'header').write_bytes(header)
-    payload = aic[:offset] + image
-    count = (len(payload) + PAGE - 1) // PAGE
+    attempts = CASES[case]
+    accept = 'ok' in attempts or 'max-count' in attempts
+    (tmp / 'reference').write_bytes(struct.pack('<II', len(image), accept) + image)
+    blocks = list(range(0, 2 * len(attempts), 2))
+    if case == 'last-block-row':
+        blocks[-1] = 1023
+        candidates = blocks
+    elif case == 'bad-count':
+        candidates = [0, 2, 0, 4]
+    else:
+        candidates = [block for block in blocks for _ in range(2)] + [1024, 4]
+    services = bytearray((tmp / 'rom.bin').read_bytes())
+    services.extend(bytes(0x7400 - len(services)))
+    struct.pack_into('<18I', services, 0x72b0 if old else 0x73b8,
+                     *candidates, *([0] * (18 - len(candidates))))
+    (tmp / 'services').write_bytes(services[0x60:])
+
+    # Script every ROM transaction, including failed reads. Separate pages
+    # for each copy ensure the loader really switches to the new row map.
+    events = bytearray(8)
+    pages = bytearray()
+
+    def event(op, data=None):
+        source = 0
+        if data is not None:
+            source = 0x43000000 + len(pages)
+            pages.extend(data.ljust(PAGE, b'\xff'))
+        events.extend(struct.pack('<iI', op, source))
+
+    count = (offset + len(image) + PAGE - 1) // PAGE
     if not 1 <= count <= 100:
         raise ValueError('fixture exceeds the primary AICP table')
-    table = bytearray(PAGE)
-    struct.pack_into('<4sII', table, 0, b'AICP', count + 1, PAGE)
-    pages = bytearray(129 * PAGE)
-    for i in range(count):
-        row = 110 if i == offset // PAGE else i + 1
-        struct.pack_into('<I', table, (i + 2) * 20, row)
-        pages[row * PAGE:(row + 1) * PAGE] = payload[i * PAGE:(i + 1) * PAGE].ljust(PAGE, b'\xff')
-    checksum(table, 36)
-    if case == 'backup':
-        pages[128 * PAGE:] = table
-    if case in ('backup', 'missing'):
-        table[36] ^= 1
-    pages[:PAGE] = table
-    (tmp / 'pages').write_bytes(pages)
+    scanning = False
+    for block, fault in zip(blocks, attempts):
+        if not scanning and not old:
+            event(-2)  # prepare
+        scanning = True
+        if fault == 'table-error':
+            event(block * 64)
+            continue
+        copy = image.copy()
+        if fault == 'md5':
+            copy[290] ^= 1
+            checksum(copy, 4)
+        elif fault == 'checksum':
+            copy[291] ^= 1
+        elif fault == 'length':
+            struct.pack_into('<I', copy, 12, 0xfffffff0)
+            struct.pack_into('<I', copy, 40, 0xffffffe0)
+        payload = aic[:offset] + copy
+        rows = [block * 64 + i + 1 for i in range(count)]
+        if case == 'last-block-row':
+            rows[-1] = 65535
+        else:
+            rows[offset // PAGE] = block * 64 + 110
+        if fault == 'row-overflow':
+            rows[-1] = 65536
+        table = bytearray(PAGE)
+        entries = {'too-few': 1, 'too-many': 102, 'max-count': 101}.get(fault, count + 1)
+        struct.pack_into('<4sII', table, 0, b'AICP', entries, PAGE)
+        for i, row in enumerate(rows):
+            struct.pack_into('<I', table, (i + 2) * 20, row)
+        checksum(table, 36)
+        if fault == 'table-sum':
+            table[36] ^= 1
+        event(block * 64, table)
+        if fault in ('table-sum', 'too-few', 'too-many'):
+            continue
+        if not old:
+            event(-3)  # restore before reading data
+        scanning = False
+        for i in range(offset // PAGE, count):
+            if rows[i] >= 65536:
+                break
+            if fault == 'data-error' and i == count - 1:
+                event(rows[i])
+                break
+            event(rows[i], payload[i * PAGE:(i + 1) * PAGE])
+            if fault == 'length':
+                break
+    if scanning and not old:
+        event(-3)  # restore even after exhausting the list
+    struct.pack_into('<II', events, 0, 8, len(events))
+    (tmp / 'events').write_bytes(events)
+    (tmp / 'pages').write_bytes(pages or bytes(PAGE))
 
 
 def main():
@@ -103,14 +181,14 @@ def main():
                '-display', 'none', '-nic', 'none', '-monitor', 'none', '-serial', 'stdio']
         for addr, path in [(0x60, tmp / 'services'), (0x103000, tmp / 'header'),
                            (0x103120, args.binary), (0x43000000, tmp / 'pages'),
-                           (0x44000000, tmp / 'reference')]:
+                           (0x44000000, tmp / 'reference'), (0x45000000, tmp / 'events')]:
             cmd += ['-device', f'loader,file={path},addr={addr:#x},force-raw=on']
         cmd += ['-device', 'loader,addr=0x2000,cpu-num=0']
         for old in (False, True):
             make_rom(tmp, args.elf, old)
-            for case in ('normal', 'short', 'backup', 'missing', 'offset', 'length', 'checksum', 'md5'):
+            for case in CASES:
                 print(f'ROM {2022 if old else 2023}, {case}', flush=True)
-                fixture(tmp, aic, case)
+                fixture(tmp, aic, case, old)
                 with console(cmd, timeout=4, reject=(b'TPL NAND MODEL FAIL',)) as (expect, _):
                     expect(b'TPL NAND MODEL PASS')
 
