@@ -99,6 +99,10 @@ case ${1:-build} in
     test-watchdog)
         .cache/firmware-venv/bin/python scripts/d21x_watchdog.py "${2:?specify the D21x QEMU binary}" \
             "$BSP_OUT/d21x-$profile-falcon" "$out/Image" ;;
+    test-sid)
+        [[ ${D21X_PM:-0} == 1 ]]
+        .cache/firmware-venv/bin/python scripts/d21x_sid.py "${2:?specify the D21x QEMU binary}" \
+            "$BSP_OUT/d21x-$profile-falcon/fw_dynamic.bin" "$out/Image" "$BSP_OUT/d21x-$profile-falcon/d213ecv.dtb" ;;
     test-pm)
         [[ ${D21X_PM:-0} == 1 ]]
         .cache/firmware-venv/bin/python scripts/d21x_pm.py "${2:?specify the D21x QEMU binary}" \

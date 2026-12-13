@@ -78,7 +78,7 @@ def check_direct_pixels(pixels, frame):
                     f'NV12 frame {frame} pixel {x},{y} got {rgb.hex()}, expected {colors[index]}')
 
 
-def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, touch=False):
+def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, touch=False, adc_only=False):
     image = directory / 'screen.ppm'
     with socket.socket(socket.AF_UNIX) as sock, sock.makefile('rb') as stream:
         sock.settimeout(8)
@@ -107,7 +107,7 @@ def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, t
             execute('input-send-event', events=[dict(type='btn', data=dict(button='left', down=False))])
             expect(b'GT911 drag and release OK')
             expect(b'# ')
-        if peripherals:
+        if peripherals or adc_only:
             # The boot-time PLIC write is already logged. Avoid tracing every
             # audio FIFO write during playback. DMA task tracing is independent.
             execute('trace-event-set-state', name='memory_region_ops_write', enable=False)
@@ -119,6 +119,8 @@ def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, t
             serial.write(b'cat /sys/bus/iio/devices/iio:device0/in_voltage_scale\r')
             expect(b'0.732421875')
             expect(b'm3-ram# ')
+            if adc_only:
+                return
             serial.write(b'for v in /sys/class/video4linux/video*; do '
                          b'if grep -qx d213-ge $v/name; then kms-check --step /dev/${v##*/}; fi; done\r')
             expect(b'GE DMA-BUF alias rejection and rotation OK')
