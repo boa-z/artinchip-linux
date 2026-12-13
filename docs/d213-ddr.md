@@ -197,3 +197,43 @@ python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt
 前一个命令校验首轮训练触发为止的 DDRC/PHY 写序列摘要。后一个命令只需串口记录，
 每个文件保留一次完整采样。完全断电上电后，比较 `PLL_LOCK` 和两路延迟值，
 并分别记录能否到达登录提示或最后一行输出。
+
+## DDR-1 第三次启动
+
+[第三份串口记录](evidence/d213-ddr1-03.txt)截至 `SPL: enabling C906 I-cache`，
+未单独确认断电条件或 Linux 登录。三次各 85 项，78 项始终相同。
+除上表六项，`DX1BDLR0` (`1850020c`) 从前两次的 `030c3082` 变到
+`02082001`。第三次 `DX0LCDLR1` 回到首次的 `00001d21`。
+全部 4 项 CMU、45 项 DDRC 和其余 29 项 PHY 一致，`PLL_LOCK` 均读为 0。
+这些观察限定在原厂 PBP 向 SPL 交接后。无需再靠同一采样点推断补偿前的值。
+
+```sh
+python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt docs/evidence/d213-ddr1-03.txt
+```
+
+## D213ECV 升级入口复核
+
+对照本地 `ddr-qwen/10-upgrade-mode-d21x.md`、`ddr/linux.dis`、
+`ddr/linux-main.c.txt`、`ddrc-verify/linux.log` 和 P10 板级 PDAT。
+以下为原厂 `linux-nand-pbp.bin` 的文件偏移，样本 SHA256 为
+`50c656598e612c7145fb791ef59857a701dfb1f948686fe6b23d219038fa4fd9`。
+该样本为裸 RV64 程序，未使用 ELF 符号推断地址。
+
+| 文件偏移 | 核对结果 |
+| --- | --- |
+| `322c–325c` | RTC BOOTINFO1 原因字段为 4 时进入软件升级分支。`3250` 的 `andi -241` 对应清除整个 `0xf0`，仅清 `0x10` 会留下原因 4。 |
+| `3284–3322` | 空参数走默认 PA0 配置。非空路径检查配置地址及输入地址。实测模型写序列为 `325 → 10321 → 325`。等待参数限制在 500 至 100000 微秒，随后四次采样均须匹配。 |
+| `4466–44c6` | 两次 64 位指针读取后从 `+0xe8` 读取回调指针。上下文保存区及切换后的栈顶为 `0x102f00`，共保存 16 个 64 位字。`0x103000` 是 PBP 装载基址。不能把原厂全局变量地址当作自主程序的 ROM 接口。 |
+
+原厂主流程在 DDR 初始化之前检查升级条件，受版本检查和启动来源约束。
+`brom-boot-flow-d21x.txt` 描述了长按升级键进入下载的用户行为，未证明
+在 NAND 镜像有效但 PBP 执行失败时，ROM 会独立采样 PA0 或重新接管。
+原厂 PBP 的按键路径应保留，直到自主交接和重新下载得到验证。
+
+`firmware/d213-ddr/upgrade.c` 只实现本板固定接线的请求检测。调用方负责
+版本和启动来源检查、时钟及 4 MHz GTC。为避免 DDR 参数异常影响按键，
+检测先于 DRAM 解析，使用板级 PA0 常量。未消费 RTC 请求，未调用 ROM。
+主机覆盖原因 4 和 5、16 种输入组合、计数回绕、超时和复用恢复。
+`make -C firmware/d213-ddr check QEMU_SRC=/tmp/qemu-wdt-p7` 在两条模型路径
+验证未按键时恢复 UART0 并继续进入 PHY 等待测试。仅 `pending.bin` 包含此检测，
+不可将其作为实板固件。DDR-1 整包仍使用原厂 PBP。

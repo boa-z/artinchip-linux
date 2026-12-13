@@ -11,3 +11,6 @@ trap 'rm -rf "$tmp"' EXIT
 "${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
     "$src/test_handshake.c" "$src/../handshake.c" -o "$tmp/test_handshake"
 "$tmp/test_handshake"
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$src/test_upgrade.c" "$src/../upgrade.c" -o "$tmp/test_upgrade"
+"$tmp/test_upgrade"

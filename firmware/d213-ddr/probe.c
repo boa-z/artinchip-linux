@@ -21,6 +21,16 @@ void probe(unsigned long source, const void *data, size_t size)
 	struct ddr_param profile;
 	uintptr_t addr = (uintptr_t)data;
 
+#ifdef QEMU_PENDING_TEST
+	extern int model_upgrade(void);
+
+	if (!model_upgrade()) {
+		print("QEMU upgrade detection failed\r\n");
+		return;
+	}
+	print("QEMU PA0 released, UART restored\r\n");
+#endif
+
 	/* Keep the input below the reserved 8 KiB stack. */
 	if (source != 0x45 || addr < 0x103120 || addr >= 0x116000 ||
 	    size > 0x116000 - addr || pdat_select(data, size, &profile)) {
