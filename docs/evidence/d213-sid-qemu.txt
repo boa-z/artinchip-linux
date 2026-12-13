@@ -1,0 +1,110 @@
+795a431faa8f79588e9a5a1ddfafae06739fb7d8fd868681a28ef9f83ac5d71d  proper-sid-build/qemu-system-riscv64
+a8841e175f4431e3550469c8898d071593abf6ad5f0a473356703620a696e101  proper-linux-sid-build/arch/riscv/boot/Image
+46dbd588ef5e1fc6247dd33259c96accc028b6f5f3a04fe8d747f2f334bbfed2  properfit-regression/fw_dynamic.bin
+2d006c7a178a41c71840e027e3590fccf3714b83e5cf0f93be4cabd2ff4d62d7  properfit-regression/original/d213ecv.dtb
+01161c2cd8d6d165fdc391a2acb077f3fe3023409e776313ed172642613ddc8c  properfit-regression/adc/d213ecv.dtb
+1b6f4ae211cee5670fc55556183cd310a12febe16d68dc21cb703bee7d32b45b  properfit-regression/d213ecv.dtb
+
+3814ce3b8fe9514b0fd1caa0f9d0ab1831791328ac07237eae586d8c119349e5  properfit-regression/sid.log
+WARNING count: 26
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+marchid		: 0x2a
+mimpid		: 0x0
+D213 SID 48 bytes, CHIPID 16 bytes, CP=58 DDR=12, calibration cells OK
+m3-ram# D213 synthetic SID OK
+
+c7ebfb16e697017da345c7907fad02823fd6a8ef250c6506ec6c3b45d5f5c676  properfit-regression/pm-original.log
+WARNING count: 78
+Diagnostic run: review all serial warnings separately
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+marchid		: 0x2a
+mimpid		: 0x0
+rate=300000000
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+m3-ram# D213 PM CPU selector 0x103, CP 10, 2 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+cpu-thermal=29415
+zones=1
+cpu-thermal=29415
+zones=1
+m3-ram# D213 PM CPU selector 0x3, CP 9, 1 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+zones=0
+zones=0
+m3-ram# D213 PM CPU selector 0x3, CP 0, 0 zones OK
+
+e1e13a6297fe762507da2126642116232424da4c54e7f341ed32ebc311d24d68  properfit-regression/pm-adc.log
+WARNING count: 88
+Diagnostic run: review all serial warnings separately
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+marchid		: 0x2a
+mimpid		: 0x0
+rate=300000000
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+m3-ram# cat /sys/bus/iio/devices/iio:device0/in_voltage6_raw
+0
+m3-ram# cat /sys/bus/iio/devices/iio:device0/in_voltage7_raw
+1335
+m3-ram# cat /sys/bus/iio/devices/iio:device0/in_voltage6_raw
+4095
+m3-ram# cat /sys/bus/iio/devices/iio:device0/in_voltage7_raw
+2048
+m3-ram# cat /sys/bus/iio/devices/iio:device0/in_voltage_scale
+0.732421875
+m3-ram# D213 GPAI channels 6/7 and scale OK
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+m3-ram# D213 PM CPU selector 0x103, CP 10, 2 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+cpu-thermal=29415
+zones=1
+cpu-thermal=29415
+zones=1
+m3-ram# D213 PM CPU selector 0x3, CP 9, 1 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+zones=0
+zones=0
+m3-ram# D213 PM CPU selector 0x3, CP 0, 0 zones OK
+
+cf411c3880ea6f6fc93ca778138d7adde845eb5d4a7bfb48191b974a0a9f0176  properfit-regression/pm-strict.log
+WARNING count: 0
+marchid		: 0x2a
+mimpid		: 0x0
+rate=300000000
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+cpu-thermal=27264
+gpai-thermal=26159
+zones=2
+m3-ram# D213 PM CPU selector 0x103, CP 10, 2 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+cpu-thermal=29415
+zones=1
+cpu-thermal=29415
+zones=1
+m3-ram# D213 PM CPU selector 0x3, CP 9, 1 zones OK
+marchid		: 0x2a
+mimpid		: 0x0
+rate=24000000
+zones=0
+zones=0
+m3-ram# D213 PM CPU selector 0x3, CP 0, 0 zones OK
