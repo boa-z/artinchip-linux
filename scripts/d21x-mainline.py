@@ -479,6 +479,26 @@ def root_digest(mode):
     return bundle()['busybox']
 
 
+def check_jpeg_ack(trace):
+    # The model asserts the level only after JPG_DONE. Verify that the
+    # handler clears this cause before completing PLIC source 61.
+    active = acknowledged = False
+    jobs = 0
+    with trace.open() as log:
+        for line in log:
+            if 'addr 0x18c02000 value 0x1 size 4 ' in line:
+                require(not active, 'JPEG restarted before PLIC completion')
+                active, acknowledged = True, False
+            elif active and 'addr 0x18c02004 value 0x1 size 4 ' in line:
+                acknowledged = True
+            elif active and 'addr 0x20201004 value 0x3d size 4 ' in line:
+                require(acknowledged, f'JPEG job {jobs + 1} completed PLIC before status clear')
+                active = False
+                jobs += 1
+    require(not active and jobs >= 300, f'Incomplete JPEG IRQ trace ({jobs} jobs)')
+    print(f'JPEG W1C before PLIC completion verified for {jobs} jobs')
+
+
 def check_auto_boot(cmd, raw, before, mode):
     from d21x_console import console
     with console(cmd, timeout=180, reject=(b'Kernel panic', b'WARNING:', b'm3-ram#', b'UBIFS error',
@@ -537,6 +557,11 @@ def check_auto_boot(cmd, raw, before, mode):
             expect(b'KMS stress flips=30 ')
             expect(b'VE NV12 direct KMS scanout OK')
             expect(b'# ')
+            serial.write(b'kms-check --nv12-stream-functional 31 "$ve"\r')
+            expect(b'NV12 stream frames=31 buffers=2 VE IRQs=31 ')
+            expect(b'KMS stress flips=31 ')
+            expect(b'VE NV12 direct KMS scanout OK')
+            expect(b'# ')
             serial.write(b'kms-check --jpeg-functional 30 "$ve" "$ge"\r')
             expect(b'JPEG stress frames=30 pixel checks OK')
             expect(b'KMS stress flips=30 ')
@@ -552,6 +577,8 @@ def check_auto_boot(cmd, raw, before, mode):
             expect(b'JPEG jobs=')
             expect(b'early_irqs=0 poll_timeouts=0')
             expect(b'JPEG poll_total_us=0 poll_max_us=0')
+    if VE and mode == 'modern':
+        check_jpeg_ack(raw.parent / 'mmio.log')
     require(sha256(raw) == before, 'NAND changed during automatic read-only boot')
     print('Read-only UBIFS Buildroot login passed, raw NAND including OOB unchanged')
     if mode == 'modern':
