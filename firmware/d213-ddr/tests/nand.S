@@ -8,7 +8,6 @@ _start:
 	li s4, 0x37
 	li t0, 0x55
 	sw t0, 2040(s2)
-	li s7, 32256
 	li s0, 0x115000
 	lla t0, _start + 0x6088 - 0x20
 	sd s0, 0(t0)
@@ -30,8 +29,22 @@ _start:
 	li t0, 0x4201a310
 	li t1, 0x55
 	sb t1, 0(t0)
-	mv a0, s7
-	jal _start + 0x4048 - 0x20
+	/* Restore the actual outer header after the model booted its fixture. */
+	li t0, 0x43000800
+	li t1, 0x103000
+	li t2, 84
+1:
+	lw t3, 0(t0)
+	sw t3, 0(t1)
+	addi t0, t0, 4
+	addi t1, t1, 4
+	addi t2, t2, -4
+	bnez t2, 1b
+	li a0, TEST_MEDIA
+	li a1, 0x12
+	li a2, 0x34
+	j _start + 0x4a0e - 0x20
+returned:
 	li t0, 0x117f00
 	bne sp, t0, bad
 	li t0, 0x37
@@ -126,3 +139,17 @@ error:
 	ret
 fail:
 	j fail
+
+/* Non-NAND should reach P10 with all three arguments. After checking,
+ * reuse the NAND case to exercise return through the same link register. */
+.org 0x4370 - 0x20
+	li t0, 7
+	bne a0, t0, fail
+	li t0, 0x12
+	bne a1, t0, fail
+	li t0, 0x34
+	bne a2, t0, fail
+	li a0, 5
+	j _start + 0x4050 - 0x20
+.org 0x4a12 - 0x20
+	j returned

@@ -103,6 +103,9 @@ load_entry:
 	call load_nand
 	bnez a0, nand_fail
 	lwu a0, 24(sp)
+	call check_nested
+	bnez a0, nand_fail
+	lwu a0, 24(sp)
 	call nand_verify
 	bnez a0, nand_fail
 	lwu a0, 28(sp)
@@ -121,12 +124,35 @@ nand_return:
 	addi sp, sp, 144
 	ret
 spi_msg:
-	.asciz "DDR-17 SPI index="
+	.asciz "DDR-18 SPI index="
 fail_msg:
-	.asciz "DDR-17 NAND rejected\r\n"
+	.asciz "DDR-18 NAND rejected\r\n"
 old_date:
 	.ascii "2022-05-23"
 list_msg:
-	.asciz "DDR-17 ROM list="
+	.asciz "DDR-18 ROM list="
 newline:
 	.asciz "\r\n"
+
+/* P10 0x4a0e passes the medium in a0. Forward all three original
+ * arguments intact for non-NAND media, including the RAM path. */
+.section .dispatch.entry,"ax"
+.globl media_entry
+media_entry:
+	li t0, 5
+	beq a0, t0, 1f
+	j vendor_media
+1:
+	lla t0, rom_dispatch
+	ld t0, 0(t0)
+	ld t0, 0(t0)
+	ld a0, 8(t0)
+	addi sp, sp, -16
+	sd ra, 8(sp)
+	call outer_offset
+	ld ra, 8(sp)
+	addi sp, sp, 16
+	beqz a0, 2f
+	j nand_entry
+2:
+	ret

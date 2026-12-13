@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-17 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-18 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import struct
@@ -54,6 +54,10 @@ def handoff_fixture(tmp, data, case):
             pages[128 * 2048:] = pages[:2048]
         if case in ('nand-backup', 'nand-missing'):
             pages[36] ^= 1
+        if case == 'nand-outer':
+            struct.pack_into('<I', pages, 2048 + 80, 0)
+        if case == 'nand-checksum':
+            pages[18 * 2048 + 12] ^= 1
         (tmp / 'pages.bin').write_bytes(pages)
         old = case == 'nand-old'
         (tmp / 'date.bin').write_bytes(b'2022-05-23' if old else b'2023-02-27')
@@ -63,6 +67,7 @@ def handoff_fixture(tmp, data, case):
         (tmp / 'stock.bin').write_bytes(program)
     subprocess.run(['riscv64-unknown-elf-gcc', '-march=rv64imac', '-mabi=lp64', '-nostdlib',
                     '-Wl,--no-relax,--build-id=none,-Ttext=0x0',
+                    f'-DTEST_MEDIA={7 if case == "nand-forward" else 5}',
                     f'-DTEST_SPI={4 if case == "nand-index" else 0}',
                     f'-DTEST_VERIFY={int(case == "nand-verify")}',
                     f'-DTEST_SWITCH={int(case != "nand-old")}', f'-DTEST_ENTRY={entry}', '-o', tmp / 'stub.elf',
@@ -71,7 +76,8 @@ def handoff_fixture(tmp, data, case):
     stub = (tmp / 'stub.bin').read_bytes()
     if nand:
         code[:512] = stub[:512]
-        code[0x542-32:len(stub)] = stub[0x542-32:]
+        for start, end in ((0x542, 0x600), (0x4370, 0x43a0), (0x4a12, 0x4a16)):
+            code[start-32:end-32] = stub[start-32:end-32]
     else:
         code[:len(stub)] = stub
     # No caller stack exists for the original return routine in this fixture.
@@ -110,57 +116,66 @@ def run(qemu, image, full=False, case=None):
                 cmd.extend(['-device', f'loader,file={tmp}/stock.bin,addr=0x42000100,force-raw=on'])
             with console(cmd, timeout=5) as (expect, _):
                 if case.startswith('nand'):
-                    if case == 'nand-index':
-                        expect(b'DDR-17 SPI index=00000004')
-                        expect(b'DDR-17 NAND rejected')
+                    if case == 'nand-outer':
+                        expect(b'DDR-18 outer AIC rejected')
                         return
-                    expect(b'DDR-17 SPI index=00000000')
-                    expect(b'DDR-17 ROM list=' + (b'000072b0' if case == 'nand-old' else b'000073b8'))
+                    expect(b'DDR-18 SPI NAND outer AIC OK')
+                    if case == 'nand-index':
+                        expect(b'DDR-18 SPI index=00000004')
+                        expect(b'DDR-18 NAND rejected')
+                        return
+                    expect(b'DDR-18 SPI index=00000000')
+                    expect(b'DDR-18 ROM list=' + (b'000072b0' if case == 'nand-old' else b'000073b8'))
                 if case == 'nand-missing':
-                    expect(b'DDR-17 AICP not found')
+                    expect(b'DDR-18 AICP not found')
                     return
                 if case.startswith('nand'):
                     block = b'00000002' if case == 'nand-backup' else b'00000000'
-                    expect(b'DDR-17 AICP block=' + block)
+                    expect(b'DDR-18 AICP block=' + block)
                 if case == 'nand-first':
-                    expect(b'DDR-17 first read failed')
+                    expect(b'DDR-18 first read failed')
                     return
                 if case == 'nand-header':
-                    expect(b'DDR-17 header rejected')
+                    expect(b'DDR-18 header rejected')
                     return
                 if case == 'nand-layout':
-                    expect(b'DDR-17 NAND layout rejected')
+                    expect(b'DDR-18 NAND layout rejected')
                     return
                 if case == 'nand-error':
-                    expect(b'DDR-17 NAND failed row=00000051')
+                    expect(b'DDR-18 NAND failed row=00000051')
                     return
                 if case in ('nand', 'nand-old', 'nand-backup'):
-                    expect(b'DDR-17 first row=0000004e')
-                    expect(b'DDR-17 NAND 107280 bytes loaded')
-                if case == 'nand-verify':
-                    expect(b'DDR-17 NAND 107280 bytes loaded')
-                    expect(b'DDR-17 NAND rejected')
+                    expect(b'DDR-18 first row=0000004e')
+                    expect(b'DDR-18 NAND 107280 bytes loaded')
+                if case == 'nand-checksum':
+                    expect(b'DDR-18 AIC checksum failed')
+                    expect(b'DDR-18 NAND rejected')
                     return
-                expect(b'DDR-17 SPL entry=')
+                if case.startswith('nand'):
+                    expect(b'DDR-18 AIC checksum OK')
+                if case == 'nand-verify':
+                    expect(b'DDR-18 NAND rejected')
+                    return
+                expect(b'DDR-18 SPL entry=')
                 if case == 'entry':
                     expect(b'42000104 unexpected entry')
                 elif case == 'crc':
                     expect(b'mismatch')
                 else:
                     expect(b'42000100 CRC32=e81216be OK')
-                    expect(b'DDR-17 jump SPL')
+                    expect(b'DDR-18 jump SPL')
                     expect(b'SPL: NAND ready, reading kernel slot')
             return
         with console(cmd, timeout=8) as (expect, serial):
-            expect(b'DDR-17 cold DDR3')
-            expect(b'DDR-17 SID DDR=0000000c')
-            expect(b'DDR-17 PDAT OK 600 MHz 128 MiB')
-            expect(b'DDR-17 2s:')
+            expect(b'DDR-18 cold DDR3')
+            expect(b'DDR-18 SID DDR=0000000c')
+            expect(b'DDR-18 PDAT OK 600 MHz 128 MiB')
+            expect(b'DDR-18 2s:')
             if full:
                 serial.write(b'T')
-            expect(b'DDR-17 full' if full else b'DDR-17 sample')
-            expect(b'DDR-17 PLL rc=00000000')
-            expect(b'DDR-17 result=00000002 PGSR0=00000000')
+            expect(b'DDR-18 full' if full else b'DDR-18 sample')
+            expect(b'DDR-18 PLL rc=00000000')
+            expect(b'DDR-18 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 
@@ -168,5 +183,6 @@ def run(qemu, image, full=False, case=None):
 if __name__ == '__main__':
     for full in (False, True):
         run(sys.argv[1], Path(sys.argv[2]), full)
-    for case in ('ok', 'crc', 'entry', 'nand', 'nand-old', 'nand-backup', 'nand-missing', 'nand-index', 'nand-verify', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
+    for case in ('ok', 'crc', 'entry', 'nand', 'nand-old', 'nand-backup', 'nand-missing',
+                 'nand-outer', 'nand-checksum', 'nand-forward', 'nand-index', 'nand-verify', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
         run(sys.argv[1], Path(sys.argv[2]), case=case)

@@ -760,3 +760,30 @@ QEMU 用测试桩模拟 ROM 和 AIC 校验，检查返回入口、栈指针和�
 仍止于首次 PHY 请求超时。实板默认启动保留 `DDR-17 SPI index=` 至
 `DDR-17 jump SPL`，确认 Linux 登录，运行 `nand-check --fit` 和
 `kms-check --stress 600`，另测升级键进入 BROM。若失败请保留全部串口。
+
+[DDR-17 实板串口](evidence/d213-ddr17-01.txt) 对应 `451bd0b`。默认启动选择
+SPI0 和 `0x73b8`，块 0 命中，首行 `0x10`，加载 107280 字节后返回入口
+`42000100`。CRC32 `e81216be` 正确，串口记录到 SPL 探测 SPI NAND。操作者
+另行确认正常进入系统。本版未附升级键、T 全检、FIT 或 KMS 结果。
+
+## DDR-18 SPI NAND 介质分派和 AIC 校验和
+
+沿用 DDR-8 节构建命令。完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `c04892a66e254bd85dfb02cedd30a70a0001765a0d7487cb30abc650bc65977e`。
+与 DDR-17 比较，13 个组件中仅 `image.target.spl` 外层变化，内嵌 SPL 相同。
+
+P10 `0x440c` 按介质号减一查 `0x56d0` 的相对跳转表，第五项指向 `0x4448`
+的 NAND 路径。打包时核对该映射。`0x4a0e` 现在调用 `0x4050`，复用 DDR-17
+已替换的旧 NAND 函数空间，链接边界为 `0x428a`。非 5 介质将原参数传给
+`0x4370`。保留升级路径、平台初始化、介质号来源、ROM 表和底层回调。
+
+SPI NAND 路径复制 `0x103000` 的 84 字节驻留头，调用 ROM `+8`，核对 P10
+外层长度、PDAT 和 PBP 位置及长度、扩展偏移 32256，随后进入 DDR-17 装载函数。
+内层 107280 字节按小端 32 位字累加，要求模 2³² 为 `0xffffffff`，通过后
+仍调用 P10 `0x542` 完整验证。`AIC checksum OK` 只代表累加校验通过。
+
+QEMU 测试桩复制实包外层头，覆盖介质 5、介质 7 参数转交、错误扩展偏移、
+载荷单字节损坏、原厂验证返回失败和既有 NAND 用例。介质 7 只测转交参数。
+默认及 T 整包模型仍止于首轮 PHY 超时。实板先默认冷启动，记录
+`DDR-18 SPI NAND outer AIC OK`、`DDR-18 AIC checksum OK`、SPL 跳转和登录。
+登录后运行 `nand-check --fit` 和 `kms-check --stress 600`，另测升级键进 BROM。
