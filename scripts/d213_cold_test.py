@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-15 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-16 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import struct
@@ -55,19 +55,21 @@ def handoff_fixture(tmp, data, case):
         if case in ('nand-backup', 'nand-missing'):
             pages[36] ^= 1
         (tmp / 'pages.bin').write_bytes(pages)
+        old = case == 'nand-old'
+        (tmp / 'date.bin').write_bytes(b'2022-05-23' if old else b'2023-02-27')
+        (tmp / 'blocks.bin').write_bytes(struct.pack('<18I', 0, 2, *([0] * 16)))
         (tmp / 'reference.bin').write_bytes(data[ext:])
     else:
         (tmp / 'stock.bin').write_bytes(program)
     subprocess.run(['riscv64-unknown-elf-gcc', '-march=rv64imac', '-mabi=lp64', '-nostdlib',
                     '-Wl,--no-relax,--build-id=none,-Ttext=0x0',
-                    f'-DTEST_ENTRY={entry}', '-o', tmp / 'stub.elf',
+                    f'-DTEST_SWITCH={int(case != "nand-old")}', f'-DTEST_ENTRY={entry}', '-o', tmp / 'stub.elf',
                     ROOT / 'firmware/d213-ddr/tests' / ('nand.S' if nand else 'handoff.S')], check=True)
     subprocess.run(['riscv64-unknown-elf-objcopy', '-O', 'binary', tmp / 'stub.elf', tmp / 'stub.bin'], check=True)
     stub = (tmp / 'stub.bin').read_bytes()
     if nand:
-        code[:256] = stub[:256]
+        code[:512] = stub[:512]
         code[0x40de-32:0x40e2-32] = stub[0x40de-32:0x40e2-32]
-        code[0x4106-32:0x4118-32] = stub[0x4106-32:0x4118-32]
         code[0x419a-32:0x419e-32] = stub[0x419a-32:0x419e-32]
         code[0x4240-32:len(stub)] = stub[0x4240-32:]
     else:
@@ -99,52 +101,57 @@ def run(qemu, image, full=False, case=None):
                '-trace', 'enable=memory_region_ops_write', '-D', str(trace)]
         if case:
             if case.startswith('nand'):
-                cmd.extend(['-device', f'loader,file={tmp}/pages.bin,addr=0x43000000,force-raw=on',
+                address = '0x72b0' if case == 'nand-old' else '0x73b8'
+                cmd.extend(['-device', f'loader,file={tmp}/date.bin,addr=0x60,force-raw=on',
+                            '-device', f'loader,file={tmp}/blocks.bin,addr={address},force-raw=on',
+                            '-device', f'loader,file={tmp}/pages.bin,addr=0x43000000,force-raw=on',
                             '-device', f'loader,file={tmp}/reference.bin,addr=0x44000000,force-raw=on'])
             else:
                 cmd.extend(['-device', f'loader,file={tmp}/stock.bin,addr=0x42000100,force-raw=on'])
             with console(cmd, timeout=5) as (expect, _):
+                if case.startswith('nand'):
+                    expect(b'DDR-16 ROM list=' + (b'000072b0' if case == 'nand-old' else b'000073b8'))
                 if case == 'nand-missing':
-                    expect(b'DDR-15 AICP not found')
+                    expect(b'DDR-16 AICP not found')
                     return
                 if case.startswith('nand'):
                     block = b'00000002' if case == 'nand-backup' else b'00000000'
-                    expect(b'DDR-15 AICP block=' + block)
+                    expect(b'DDR-16 AICP block=' + block)
                 if case == 'nand-first':
-                    expect(b'DDR-15 first read failed')
+                    expect(b'DDR-16 first read failed')
                     return
                 if case == 'nand-header':
-                    expect(b'DDR-15 header rejected')
+                    expect(b'DDR-16 header rejected')
                     return
                 if case == 'nand-layout':
-                    expect(b'DDR-15 NAND layout rejected')
+                    expect(b'DDR-16 NAND layout rejected')
                     return
                 if case == 'nand-error':
-                    expect(b'DDR-15 NAND failed row=00000051')
+                    expect(b'DDR-16 NAND failed row=00000051')
                     return
-                if case in ('nand', 'nand-backup'):
-                    expect(b'DDR-15 first row=0000004e')
-                    expect(b'DDR-15 NAND 107280 bytes loaded')
-                expect(b'DDR-15 SPL entry=')
+                if case in ('nand', 'nand-old', 'nand-backup'):
+                    expect(b'DDR-16 first row=0000004e')
+                    expect(b'DDR-16 NAND 107280 bytes loaded')
+                expect(b'DDR-16 SPL entry=')
                 if case == 'entry':
                     expect(b'42000104 unexpected entry')
                 elif case == 'crc':
                     expect(b'mismatch')
                 else:
                     expect(b'42000100 CRC32=e81216be OK')
-                    expect(b'DDR-15 jump SPL')
+                    expect(b'DDR-16 jump SPL')
                     expect(b'SPL: NAND ready, reading kernel slot')
             return
         with console(cmd, timeout=8) as (expect, serial):
-            expect(b'DDR-15 cold DDR3')
-            expect(b'DDR-15 SID DDR=0000000c')
-            expect(b'DDR-15 PDAT OK 600 MHz 128 MiB')
-            expect(b'DDR-15 2s:')
+            expect(b'DDR-16 cold DDR3')
+            expect(b'DDR-16 SID DDR=0000000c')
+            expect(b'DDR-16 PDAT OK 600 MHz 128 MiB')
+            expect(b'DDR-16 2s:')
             if full:
                 serial.write(b'T')
-            expect(b'DDR-15 full' if full else b'DDR-15 sample')
-            expect(b'DDR-15 PLL rc=00000000')
-            expect(b'DDR-15 result=00000002 PGSR0=00000000')
+            expect(b'DDR-16 full' if full else b'DDR-16 sample')
+            expect(b'DDR-16 PLL rc=00000000')
+            expect(b'DDR-16 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 
@@ -152,5 +159,5 @@ def run(qemu, image, full=False, case=None):
 if __name__ == '__main__':
     for full in (False, True):
         run(sys.argv[1], Path(sys.argv[2]), full)
-    for case in ('ok', 'crc', 'entry', 'nand', 'nand-backup', 'nand-missing', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
+    for case in ('ok', 'crc', 'entry', 'nand', 'nand-old', 'nand-backup', 'nand-missing', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
         run(sys.argv[1], Path(sys.argv[2]), case=case)

@@ -4,16 +4,21 @@
 .globl _start
 _start:
 	li sp, 0x117f00
-	li s2, 0x114000
-	li s5, 0x113000
-	li t0, 2
-	sw t0, 4(s5)
+	lla s2, _start + 0x69a0 - 0x20
+	li s4, 0x37
 	li t0, 0x55
 	sw t0, 2040(s2)
 	li s7, 32256
 	li s0, 0x115000
+	sw zero, 256(s0)
 	addi t0, s0, 8
 	sd t0, 0(s0)
+	lla t1, query
+	sd t1, 56(t0)
+	lla t1, prepare
+	sd t1, 176(t0)
+	lla t1, restore
+	sd t1, 168(t0)
 	lla t1, read_page
 	sd t1, 184(t0)
 	lla t1, verify
@@ -21,12 +26,42 @@ _start:
 	li t0, 0x4201a310
 	li t1, 0x55
 	sb t1, 0(t0)
-	j _start + 0x40b0 - 0x20
+	j _start + 0x407e - 0x20
+query:
+	li a0, TEST_SWITCH
+	ret
+prepare:
+	lw t0, 256(s0)
+	bnez t0, bad
+	li t0, 1
+	sw t0, 256(s0)
+	ret
+restore:
+	li t0, 0x37
+	bne a0, t0, bad
+	li t0, 1
+	lw t1, 256(s0)
+	bne t1, t0, bad
+	li t0, 2
+	sw t0, 256(s0)
+	ret
+bad:
+	j bad
 verify:
 	lw t1, 0(a0)
 	sub a0, t1, a1
 	ret
 read_page:
+	/* Only rows 0 and 128 carry candidate tables in this fixture. */
+	li t0, 128
+	li t1, TEST_SWITCH
+	beqz a0, 4f
+	beq a0, t0, 4f
+	slli t1, t1, 1
+4:
+	li t0, 0x115000
+	lw t0, 256(t0)
+	bne t1, t0, bad
 	li t0, 2048
 	bne a2, t0, error
 	li t0, 128
@@ -51,14 +86,12 @@ error:
 	ret
 .org 0x40de - 0x20
 	j .
-.org 0x4106 - 0x20
-	lw t0, 2040(s2)
-	li t1, 0x55
-	bne t0, t1, fail
-	j _start + 0x4118 - 0x20
 .org 0x419a - 0x20
 	j .
 .org 0x4240 - 0x20
+	lw t0, 2040(s2)
+	li t1, 0x55
+	bne t0, t1, fail
 	lwu t0, 32(sp)
 	li t1, 0x42000000
 	bne t0, t1, fail

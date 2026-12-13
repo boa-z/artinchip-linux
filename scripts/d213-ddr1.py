@@ -39,7 +39,7 @@ def main():
     program = args.spl.read_bytes()
     version = next((v for v in ('DDR-7', 'DDR-6', 'DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
     if os.getenv('D213_COLD_DIR'):
-        version = 'DDR-15'
+        version = 'DDR-16'
     else:
         require(version.encode() in program, 'Missing DDR diagnostic')
     if version in ('DDR-6', 'DDR-7'):
@@ -52,7 +52,7 @@ def main():
         raw = ctypes.create_string_buffer(len(stock))
         size = ctypes.CDLL('liblz4.so.1').LZ4_decompress_safe(payload, raw, len(payload), len(stock))
         require(size == len(stock) and raw.raw == stock, 'SPL differs from original P10')
-    elif version not in ('DDR-1', 'DDR-15'):
+    elif version not in ('DDR-1', 'DDR-16'):
         payload = args.spl.with_name('retrain.bin').read_bytes()
         require(0 < len(payload) <= 16384 and program.count(payload) == 1,
                 'Expected one matching SRAM payload')
@@ -61,9 +61,9 @@ def main():
         (stage / 'u-boot-spl.bin').write_bytes(program)
         os.environ['FIRMWARE_OUT'] = folder
         spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'))
-        if version == 'DDR-15':
+        if version == 'DDR-16':
             require(spl[32256:] == parts['image.target.spl'][32256:] and
-                    b'DDR-15 cold DDR3' in spl[:32256], 'Expected DDR-15 PBP and stock SPL')
+                    b'DDR-16 cold DDR3' in spl[:32256], 'Expected DDR-16 PBP and stock SPL')
         else:
             require(spl[:32256] == parts['image.target.spl'][:32256], 'P10 PBP changed')
         parts['image.target.spl'] = spl
@@ -92,9 +92,9 @@ def main():
         info = json.loads(fallback.with_suffix('.json').read_text())
         if version in ('DDR-6', 'DDR-7'):
             info['stock_spl_sha256'] = hashlib.sha256(stock).hexdigest()
-        elif version not in ('DDR-1', 'DDR-15'):
+        elif version not in ('DDR-1', 'DDR-16'):
             info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
-        if version == 'DDR-15':
+        if version == 'DDR-16':
             info['pbp_sha256'] = hashlib.sha256(spl[256:0x7aa0]).hexdigest()
         info.update(version=version, base='P10', image_sha256=digest,
                     spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))

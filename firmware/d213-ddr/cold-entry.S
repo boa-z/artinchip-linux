@@ -12,24 +12,56 @@ handoff_entry:
 	sext.w a2, s1
 	j handoff
 
-/* P10 NAND loader after AICP discovery. Keep the original frame
- * for the final AIC verification and error exits. */
+/* P10 0x407e: s0 points to the ROM dispatch pointer, s4 holds the
+ * saved controller argument and s7 the nested image offset. */
 .section .nand.entry,"ax"
 .globl nand_entry
 nand_entry:
-	j load_entry
-/* At 0x40b0 s5 is the ROM-version-specific list, s2 the P10 table buffer.
- * Preserve s4 for the controller transition at 0x4106. */
-.globl search_entry
-search_entry:
+	ld t0, 0(s0)
+	ld t0, 56(t0)
+	jalr t0
+	sext.w a0, a0
+	beqz a0, 1f
+	ld t0, 0(s0)
+	ld t0, 176(t0)
+	jalr t0
+1:
+	/* P10 0xb56 selects the older list only for an exact date match. */
+	li t0, 0x60
+	lla t1, old_date
+	li t2, 10
+	li s5, 0x73b8
+2:
+	lbu t3, 0(t0)
+	lbu t4, 0(t1)
+	bne t3, t4, 3f
+	addi t0, t0, 1
+	addi t1, t1, 1
+	addi t2, t2, -1
+	bnez t2, 2b
+	li s5, 0x72b0
+3:
+	lla a0, list_msg
+	mv a1, s5
+	call show
+	lla a0, newline
+	call text
+	lla s2, nand_table
 	mv a0, s5
 	mv a1, s2
 	ld t0, 0(s0)
 	ld a2, 184(t0)
 	call search_aicp
-	bnez a0, 1f
-	j nand_found
-1:	j nand_missing
+	bnez a0, nand_fail
+	ld t0, 0(s0)
+	ld t0, 56(t0)
+	jalr t0
+	sext.w a0, a0
+	beqz a0, load_entry
+	ld t0, 0(s0)
+	ld t0, 168(t0)
+	mv a0, s4
+	jalr t0
 load_entry:
 	mv a0, s2
 	addi a1, sp, 8
@@ -41,3 +73,11 @@ load_entry:
 	bnez a0, 1f
 	j nand_verify
 1:	j nand_error
+nand_fail:
+	j nand_missing
+old_date:
+	.ascii "2022-05-23"
+list_msg:
+	.asciz "DDR-16 ROM list="
+newline:
+	.asciz "\r\n"
