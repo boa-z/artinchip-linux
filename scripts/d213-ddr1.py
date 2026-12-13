@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Build a diagnostic SPL variant of the local P10 package."""
 import argparse
+import ctypes
 import hashlib
+import struct
 import json
 import os
 from pathlib import Path
@@ -35,9 +37,19 @@ def main():
     require(sha256(fallback) == P10, 'Missing P10 fallback')
     parts = components(fallback)
     program = args.spl.read_bytes()
-    version = next((v for v in ('DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
+    version = next((v for v in ('DDR-6', 'DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
     require(version.encode() in program, 'Missing DDR diagnostic')
-    if version != 'DDR-1':
+    if version == 'DDR-6':
+        payload = args.spl.with_name('spl.lz4').read_bytes()
+        require(program.endswith(payload) and len(program) <= 0x116000 - 0x103140,
+                'Invalid SRAM payload')
+        inner = parts['image.target.spl'][32256:]
+        length, = struct.unpack_from('<I', inner, 20)
+        stock = inner[256:256 + length]
+        raw = ctypes.create_string_buffer(len(stock))
+        size = ctypes.CDLL('liblz4.so.1').LZ4_decompress_safe(payload, raw, len(payload), len(stock))
+        require(size == len(stock) and raw.raw == stock, 'SPL differs from original P10')
+    elif version != 'DDR-1':
         payload = args.spl.with_name('retrain.bin').read_bytes()
         require(0 < len(payload) <= 16384 and program.count(payload) == 1,
                 'Expected one matching SRAM payload')
@@ -71,7 +83,9 @@ def main():
                 {c['name'] for c in plan['components']} == set(parts), 'Expected complete BROM plan')
         digest = sha256(image)
         info = json.loads(fallback.with_suffix('.json').read_text())
-        if version != 'DDR-1':
+        if version == 'DDR-6':
+            info['stock_spl_sha256'] = hashlib.sha256(stock).hexdigest()
+        elif version != 'DDR-1':
             info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
         info.update(version=version, base='P10', image_sha256=digest,
                     spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))

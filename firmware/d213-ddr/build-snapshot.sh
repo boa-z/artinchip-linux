@@ -3,8 +3,8 @@
 # Build only the D213ECV diagnostic SPL from an isolated copy of P10 U-Boot.
 set -euo pipefail
 case ${DDR_VERSION:-1} in
-    1|5) ;;
-    *) echo "Use DDR_VERSION=1 or 5. DDR-4 is archived at 157f464." >&2; exit 2 ;;
+    1|6) ;;
+    *) echo "Use DDR_VERSION=1 or 6. DDR-5 is archived at 8bfeafb." >&2; exit 2 ;;
 esac
 if [[ $# != 1 ]]; then
     echo "Usage: $0 OUTPUT_DIRECTORY" >&2
@@ -31,31 +31,16 @@ compile=(make -C "$work/src" O="$work/build" -j"${JOBS:-4}")
 "${compile[@]}" spl/u-boot-spl.bin
 spl=$work/build/spl/u-boot-spl.bin
 echo "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08  $spl" | sha256sum -c -
-if [[ ${DDR_VERSION:-1} == 5 ]]; then
-    make -C "$dir" OUT="$out" CROSS_COMPILE=riscv64-unknown-elf- retrain
-    board=$work/src/board/artinchip/d213ecv
-    cp "$dir/spl-retrain.h" "$board/"
-    python3 - "$out/retrain.bin" "$board" <<'PY'
-from pathlib import Path
-import sys
-blob = Path(sys.argv[1]).read_bytes()
-board = Path(sys.argv[2])
-(board / 'retrain-bytes.h').write_text('static const unsigned char retrain_bytes[] = {' +
-                                      ','.join(map(str, blob)) + '};\n')
-p = board / 'spl.c'
-s = p.read_text().replace('static int spl_nandfit(', '#include <linux/delay.h>\n#include <hang.h>\n#include "spl-retrain.h"\n\nstatic int spl_nandfit(')
-p.write_text(s.replace('/* Enable the C906', 'ddr_retrain();\n\t/* Enable the C906'))
-PY
+if [[ ${DDR_VERSION:-1} == 6 ]]; then
+    make -C "$dir" OUT="$out" P10_SPL="$spl" CROSS_COMPILE=riscv64-unknown-elf- launch
+    spl=$out/u-boot-spl.bin
+    grep -aq 'DDR-6 SRAM launcher' "$spl"
 else
     patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
-fi
-"${compile[@]}" spl/u-boot-spl.bin
-if [[ ${DDR_VERSION:-1} == 5 ]]; then
-    grep -aq 'DDR-5 SRAM BEGIN' "$spl"
-else
+    "${compile[@]}" spl/u-boot-spl.bin
     grep -aq 'DDR-1 BEGIN' "$spl"
     grep -aq 'DDR-1 END' "$spl"
+    cp "$spl" "$out/u-boot-spl.bin"
 fi
 test "$(stat -c %s "$spl")" -le 131072
-cp "$spl" "$out/u-boot-spl.bin"
 sha256sum "$out/u-boot-spl.bin"

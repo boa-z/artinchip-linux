@@ -375,7 +375,7 @@ SRAM 路径分别运行 T/N 对应参数，均通过 PLL 读回和原厂 117 次
 锁定位在打印时为 0。旧版将计时超时和一次锁定采样为零合并为 3，无法确定
 触发分支。两次都没有运行到训练，也无法据此判断展频的影响。
 
-## DDR-5 PLL 定时及锁定采样
+## DDR-5 PLL 定时及锁定采样（历史版本 `8bfeafb`）
 
 固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
 `e15e093225ef4084575faa34aa19f28da0e74245f4627b799b6d484ca4f63502`。
@@ -407,3 +407,43 @@ make -C firmware/d213-ddr check
 主机覆盖持续低锁定位、计时停止、回绕、配置错误及 T/N。两条 QEMU 路径均
 运行 T/N，校验三段采样、原厂 117 次写入摘要和预期首轮训练超时。实际训练
 和内存回读待实板验证。
+
+[DDR-5 实板串口](evidence/d213-ddr5-01.txt)显示 T、N 各一次，六个窗口共
+25648 次读取，`PLL_LOCK` 为高的次数为 0。两种配置均完成两轮训练，
+`PGSR0=90000f7f`、`STAT=1`，端口读回和 128 MiB 双遍校验通过。T 最终
+`GEN=80151800 SDM=c5a78000`，N 最终 `GEN=88151800 SDM=0`。这表明
+本板该位不适合作为唯一放行条件。未测量实际时钟、频偏或锁定波形。
+
+## DDR-6 从重训后的 DDR 启动 P10 SPL
+
+`artifacts/d213ecv-full-brom.img` 完整烧录覆盖 rootfs。SHA256 为
+`d918b8f4d8975407d7164c76070b39603394e0d0fb88849d20a9172703794b50`。
+原厂 PBP 仍负责初始 DDR 和下载入口。它将启动程序加载到 DDR 的
+`0x42000100`。程序先搬到 SRAM `0x103140`，包含 LZ4 压缩的 P10 SPL
+和 DTB，栈顶 `0x118000`，预留 8 KiB 栈。此时 PBP 已交接，不再返回。
+所有路径都解压 SPL 至 `0x42000100`，校验 CRC32，执行 `fence.i` 后跳转。
+打包时另用 liblz4 解压与 P10 完整包中的原始 SPL 逐字节比较。
+
+1. UART0 115200 8N1。按键窗口现在在 `PBP done` 后、U-Boot SPL 横幅前。
+   首次不按键，确认 `DDR-6 default boot`、`DDR-6 SPL CRC OK` 和登录提示。
+2. 再上电，在 `DDR-6 5s` 后立即按大写 `T`，无需回车。保留输出到登录或
+   停止前最后一行。另一次断电再上电按 `N`。时钟参数与 DDR-5 相同。
+3. 实验会覆写全部易失 DDR。通过后不要断电，等待 `DDR-6 128 MiB x2 PASS`、
+   `DDR-6 reload after training`、`DDR-6 SPL CRC OK, jump 42000100`、
+   SPL 校验 FIT 和 `artinchip-linux login:`。出现 `default boot` 表示未进入
+   重训分支。训练、内存、解压或 CRC 校验失败会停止。断电后可重新选择。
+4. 登录后执行 `nand-check --fit` 和 `kms-check --stress 600` 验证存储和显示。
+
+构建另需主机 `liblz4.so.1`。沿用 P10 固件环境。
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=6 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+make -C firmware/d213-ddr check
+```
+
+两次独立打包的 SHA256 一致。QEMU 整包在默认分支完成 SRAM 搬移、SPL
+解压校验、Linux 登录、FIT 回读及多媒体回归。单独 SRAM 模型测试检查
+T/N 的训练前写序列和首轮超时，无法验证真实训练后到 Linux 的连续执行。
+新入口比 DDR-5 更早，板上的串口输入、计时器及重训后交接仍待实测。

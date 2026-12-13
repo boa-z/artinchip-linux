@@ -25,3 +25,6 @@ fi
 "${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
     "$src/test_pll.c" "$src/../pll.c" -o "$tmp/test_pll"
 "$tmp/test_pll"
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$src/test_unpack.c" "$src/../unpack.c" -o "$tmp/test_unpack"
+"$tmp/test_unpack"

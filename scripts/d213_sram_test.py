@@ -58,12 +58,12 @@ def run(qemu, out, pdat, expected, program='probe.bin'):
                 if program.startswith('retrain-'):
                     sdm = b'00000000' if program == 'retrain-fixed.bin' else b'c5a78000'
                     for phase in (3, 4, 5):
-                        expect(f'DDR-5 PLL stage={phase} ticks='.encode())
-                    expect(b'DDR-5 PLL rc=00000000 GEN=')
+                        expect(f'DDR-6 PLL stage={phase} ticks='.encode())
+                    expect(b'DDR-6 PLL rc=00000000 GEN=')
                     expect(b'SDM=' + sdm + b' CLK=000fff01\r\n')
-                    expect(b'DDR-5 SETUP OK\r\n')
-                    expect(b'DDR-5 PIR 000007f3\r\n')
-                    expect(b'DDR-5 result=00000002 PGSR0=00000000')
+                    expect(b'DDR-6 SETUP OK\r\n')
+                    expect(b'DDR-6 PIR 000007f3\r\n')
+                    expect(b'DDR-6 result=00000002 PGSR0=00000000')
                 expect(expected + b'\r\n')
             if program != 'probe.bin':
                 check_trace(trace, False)
@@ -74,8 +74,8 @@ if __name__ == '__main__':
     data = bytearray((out / 'pdat.bin').read_bytes())
     run(qemu, out, data, b'D213 SRAM DDR3 size=08000000 Hz=23c34600 ZQ=80005d5d MR0=00001c70 PDAT OK')
     run(qemu, out, data, b'QEMU PIR 0x7f3 pending, timeout OK', 'pending.bin')
-    run(qemu, out, data, b'DDR-5 END, power cycle', 'retrain-test.bin')
-    run(qemu, out, data, b'DDR-5 END, power cycle', 'retrain-fixed.bin')
+    run(qemu, out, data, b'DDR-6 END, power cycle', 'retrain-test.bin')
+    run(qemu, out, data, b'DDR-6 END, power cycle', 'retrain-fixed.bin')
     # Change only DDR3 frequency, then regenerate all container checksums.
     struct.pack_into('<I', data, 0x98, 504000000)
     run(qemu, out, data, b'D213 SRAM PDAT rejected')

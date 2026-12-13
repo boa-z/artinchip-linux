@@ -50,3 +50,13 @@ $(OUT)/retrain-fixed.bin: TEST_MODE = 2
 $(OUT)/retrain-test.bin $(OUT)/retrain-fixed.bin: tests/retrain.S $(OUT)/retrain.bin
 	cd $(OUT) && $(CROSS_COMPILE)gcc -DTEST_MODE=$(TEST_MODE) -march=rv64imac_zifencei -mabi=lp64 -nostdlib -fno-pic -Wl,--no-relax,--build-id=none,-Ttext=0x103120 -o $(@:.bin=.elf) $(abspath $<)
 	$(CROSS_COMPILE)objcopy -O binary $(@:.bin=.elf) $@
+
+P10_SPL ?= $(ROOT)/output/d213-fw-p0/u-boot-spl.bin
+.PHONY: launch
+launch: $(OUT)/u-boot-spl.bin
+
+$(OUT)/u-boot-spl.bin: launch.S launch.ld unpack.c pack-spl.py $(P10_SPL) retrain.c pll.c memcheck.h setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
+	python3 pack-spl.py $(P10_SPL) $(OUT)
+	$(CROSS_COMPILE)gcc $(subst sram.ld,launch.ld,$(subst rv64imac,rv64imac_zicsr_zifencei,$(FLAGS))) -DDDR_RETRAIN -DDDR_LAUNCH -I$(OUT) -Wa,-I$(OUT) -o $(OUT)/launch.elf launch.S retrain.c pll.c setup.c handshake.c unpack.c
+	$(CROSS_COMPILE)size $(OUT)/launch.elf
+	$(CROSS_COMPILE)objcopy -O binary $(OUT)/launch.elf $@
