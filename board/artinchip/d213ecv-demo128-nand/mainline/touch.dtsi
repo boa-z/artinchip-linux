@@ -8,9 +8,9 @@
 #include <dt-bindings/gpio/gpio.h>
 
 &i2c3 {
-	touchscreen@5d {
+	touchscreen@14 {
 		compatible = "goodix,gt911";
-		reg = <0x5d>;
+		reg = <0x14>;
 		interrupt-parent = <&pinctrl>;
 		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
 		irq-gpios = <&pinctrl 9 GPIO_ACTIVE_HIGH>;

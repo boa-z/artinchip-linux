@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Run from the P7 or P8 read-only login. All persistent media access is read-only.
+# Run from the P7, P8 or P9 read-only login. All persistent media access is read-only.
 set -eu
 [ "$(cat /proc/1/comm)" = init ]
 grep '^ubi0:rootfs / ubifs ro,' /proc/mounts
@@ -30,8 +30,9 @@ versions
 before=$(irq_count dma-controller)
 fit=$(nand-check --fit)
 echo "$fit"
-case "${1:-p8}" in
+case "${1:-p9}" in
     p7) digest=bb9549430b196938bb2b577b6f1e2af7e106fa0e6645860c68062d39c599af18 ;;
+    p9) digest=b39e57e3a839d5f9102f987e23e6d15d8a92cf864c058bf5cec9788888333a8d ;;
     p8) digest=5fa85d6e5fb63f604bb4f873c5ee9f6ea324785317a3691af1151edc93707c3d ;;
     *) exit 2 ;;
 esac
@@ -42,9 +43,19 @@ ve-test --stress 100 "$ve"
 kms-check --stress 600
 v0=$(irq_count 18c00000)
 g0=$(irq_count 18b00000)
-if [ "${1:-p8}" = p8 ]; then
-    kms-check --nv12 "$ve"
-    [ "$(( $(irq_count 18c00000) - v0 ))" -eq 4 ]
+if [ "${1:-p9}" != p7 ]; then
+    if [ "${1:-p9}" = p9 ]; then
+        grep -q Goodix /sys/class/input/event*/device/name
+        ve-test --status "$ve"
+        frames=30
+        kms-check --nv12-stress "$frames" "$ve"
+        ve-test --status "$ve"
+        dmesg | grep 'JPEG [jp]'
+    else
+        frames=4
+        kms-check --nv12 "$ve"
+    fi
+    [ "$(( $(irq_count 18c00000) - v0 ))" -eq "$frames" ]
     [ "$(irq_count 18b00000)" -eq "$g0" ]
     v0=$(irq_count 18c00000)
 fi
@@ -56,4 +67,4 @@ dmesg | grep "cannot reserve enough PEBs" || true
 if dmesg | grep -v "ubi0 warning: .*cannot reserve enough PEBs for bad PEB handling, reserved 10, need 20$" | grep -Ei 'underflow|nobody cared|disabling irq|timed out|timeout transferring|ge job failed|JPEG failed|I/O error|Oops:|WARNING:'; then
     exit 1
 fi
-echo "${1:-p8} NAND DMA and JPEG display checks passed"
+echo "${1:-p9} NAND DMA and JPEG display checks passed"

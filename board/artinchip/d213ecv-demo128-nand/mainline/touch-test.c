@@ -2,6 +2,7 @@
 /* Identify an unbound J4 controller, or check a bound GT911 via evdev. */
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <linux/i2c-dev.h>
 #include <linux/i2c.h>
 #include <linux/input.h>
@@ -131,22 +132,51 @@ static int check_touch(int fd)
 	}
 }
 
+static int open_goodix(void)
+{
+	glob_t matches;
+	int fd = -1;
+
+	if (glob("/dev/input/event*", 0, NULL, &matches)) {
+		errno = ENODEV;
+		return -1;
+	}
+	for (size_t i = 0; i < matches.gl_pathc; i++) {
+		struct input_id id;
+
+		fd = open(matches.gl_pathv[i], O_RDONLY | O_CLOEXEC);
+		if (fd < 0)
+			continue;
+		if (!ioctl(fd, EVIOCGID, &id) && id.bustype == BUS_I2C &&
+		    id.vendor == 0x0416 && id.product == 911) {
+			printf("GT911 input %s\n", matches.gl_pathv[i]);
+			break;
+		}
+		close(fd);
+		fd = -1;
+	}
+	globfree(&matches);
+	if (fd < 0)
+		errno = ENODEV;
+	return fd;
+}
+
 int main(int argc, char **argv)
 {
 	int fd, ret;
 
-	if (argc != 2 && !(argc == 3 && !strcmp(argv[1], "--identify")) &&
+	if (argc > 2 && !(argc == 3 && !strcmp(argv[1], "--identify")) &&
 	    !(argc == 4 && !strcmp(argv[1], "--identify") && !strcmp(argv[3], "0x14"))) {
-		fprintf(stderr, "Usage: %s --identify /dev/i2c-3 [0x14] | /dev/input/eventN\n",
+		fprintf(stderr, "Usage: %s --identify /dev/i2c-3 [0x14] | [/dev/input/eventN]\n",
 			argv[0]);
 		return 2;
 	}
-	fd = open(argv[argc == 2 ? 1 : 2], O_RDONLY | O_CLOEXEC);
+	fd = argc == 1 ? open_goodix() : open(argv[argc == 2 ? 1 : 2], O_RDONLY | O_CLOEXEC);
 	if (fd < 0) {
 		perror("open");
 		return 1;
 	}
-	ret = argc == 2 ? check_touch(fd) : identify(fd, argc == 4 ? 0x14 : 0x5d);
+	ret = argc <= 2 ? check_touch(fd) : identify(fd, argc == 4 ? 0x14 : 0x5d);
 	close(fd);
 	return ret;
 }

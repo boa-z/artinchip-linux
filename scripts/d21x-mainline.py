@@ -69,10 +69,11 @@ def check_board_options(tree):
         require(fdtget(tree, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
                 'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
     i2c = '/soc/i2c@19223000'
-    require(('touchscreen@5d' in output('fdtget', '-l', tree, i2c).splitlines()) == TOUCH,
+    children = output('fdtget', '-l', tree, i2c).splitlines()
+    require([n for n in children if n.startswith('touchscreen@')] == (['touchscreen@14'] if TOUCH else []),
             'Unexpected J4 touch module')
     if TOUCH:
-        require(fdtget(tree, i2c + '/touchscreen@5d', 'compatible') == 'goodix,gt911' and
+        require(fdtget(tree, i2c + '/touchscreen@14', 'compatible') == 'goodix,gt911' and
                 'CONFIG_TOUCHSCREEN_GOODIX=y' in CONFIG.read_text().splitlines(), 'Missing GT911 support')
     if PM:
         require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
@@ -527,6 +528,15 @@ def check_auto_boot(cmd, raw, before, mode):
         if VE and GE and LVDS:
             from d21x_display import check_display
             check_display(raw.parent, serial, expect, jpeg=True, touch=TOUCH)
+            if not TOUCH:
+                serial.write(b'kms-check --touch-id\r')
+                expect(b'J4 identification with active LVDS')
+                expect(b'GT911 ID OK')
+                expect(b'# ')
+            serial.write(b'kms-check --nv12-functional 30 "$ve"\r')
+            expect(b'KMS stress flips=30 ')
+            expect(b'VE NV12 direct KMS scanout OK')
+            expect(b'# ')
             serial.write(b'kms-check --jpeg-functional 30 "$ve" "$ge"\r')
             expect(b'JPEG stress frames=30 pixel checks OK')
             expect(b'KMS stress flips=30 ')
@@ -537,6 +547,11 @@ def check_auto_boot(cmd, raw, before, mode):
             for fmt in (b'NV12', b'GREY', b'NV12'):
                 expect(b'JPEG ' + fmt + b' 100 valid frames OK')
             expect(b'D213 JPEG M2M PASS')
+            expect(b'# ')
+            serial.write(b've-test --status "$ve" && dmesg | grep "JPEG [jp]"\r')
+            expect(b'JPEG jobs=')
+            expect(b'early_irqs=0 poll_timeouts=0')
+            expect(b'JPEG poll_total_us=0 poll_max_us=0')
     require(sha256(raw) == before, 'NAND changed during automatic read-only boot')
     print('Read-only UBIFS Buildroot login passed, raw NAND including OOB unchanged')
     if mode == 'modern':

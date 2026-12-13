@@ -193,6 +193,16 @@ int main(int argc, char **argv)
 	setbuf(stdout, NULL);
 	if (getpid() == 1)
 		mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+	if (!strcmp(dev, "--status") && argc == 3) {
+		int video = open(argv[2], O_RDWR | O_CLOEXEC);
+
+		if (video < 0 || ioctl(video, VIDIOC_LOG_STATUS) < 0) {
+			perror("JPEG status");
+			return 1;
+		}
+		close(video);
+		return 0;
+	}
 	if (!strcmp(dev, "--stress")) {
 		char *end;
 		long count = argc >= 3 ? strtol(argv[2], &end, 10) : 0;

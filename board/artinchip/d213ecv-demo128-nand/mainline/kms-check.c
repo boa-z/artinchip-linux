@@ -13,6 +13,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #define CARD "/dev/dri/card0"
@@ -407,8 +408,65 @@ static uint32_t direct_fb(int fd, const char *ve, unsigned int frame)
 	return fb.fb_id;
 }
 
-static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const char *ve, int step)
+struct flip_stats {
+	uint64_t first, last, intervals;
+	uint32_t previous, max_gap;
+};
+
+static void record_flip(struct flip_stats *stats, const struct drm_event_vblank *event, unsigned int i)
 {
+	uint64_t us = (uint64_t)event->tv_sec * 1000000 + event->tv_usec;
+
+	if (i == 1) {
+		stats->first = us;
+	} else {
+		uint32_t gap = event->sequence - stats->previous;
+
+		CHECK((int32_t)gap > 0 && us > stats->last);
+		stats->intervals += gap;
+		if (gap > stats->max_gap)
+			stats->max_gap = gap;
+	}
+	stats->last = us;
+	stats->previous = event->sequence;
+}
+
+static int report_flips(const struct flip_stats *stats, unsigned int count, int functional)
+{
+	uint64_t elapsed = stats->last - stats->first;
+	unsigned int refresh = stats->intervals * 1000000000ULL / elapsed;
+	unsigned int fps = (count - 1) * 1000000000ULL / elapsed;
+
+	printf("KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz extra_vblanks=%llu max_gap=%u\n",
+	       count, fps / 1000, fps % 1000, refresh / 1000, refresh % 1000,
+	       (unsigned long long)(stats->intervals - (count - 1)), stats->max_gap);
+	return !functional && (refresh < 57000 || refresh > 63000);
+}
+
+/* Keep the KMS master open throughout the I2C transaction. */
+static int identify_touch(const char *address)
+{
+	int status;
+	pid_t pid;
+
+	puts("J4 identification with active LVDS");
+	fflush(stdout);
+	sleep(1);
+	pid = fork();
+	CHECK(pid >= 0);
+	if (!pid) {
+		execlp("touch-test", "touch-test", "--identify", "/dev/i2c-3", address, (char *)NULL);
+		perror("touch-test");
+		_exit(127);
+	}
+	CHECK(waitpid(pid, &status, 0) == pid);
+	return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+}
+
+static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const char *ve, int step,
+			   unsigned int stress, int functional)
+{
+	struct flip_stats stats = {0};
 	static const char *const names[] = {
 		"FB_ID", "CRTC_ID", "SRC_X", "SRC_Y", "SRC_W", "SRC_H",
 		"CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H", "COLOR_RANGE",
@@ -425,7 +483,7 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 
 	for (unsigned int i = 0; i < 13; i++)
 		props[i] = property(fd, ids[i >= 2], DRM_MODE_OBJECT_PLANE, names[i < 2 ? i : i - 2]);
-	for (unsigned int i = 1; i <= 4; i++) {
+	for (unsigned int i = 1; i <= (stress ? stress : 4); i++) {
 		struct drm_event_vblank event;
 		struct drm_mode_get_plane plane = { .plane_id = ids[1] };
 
@@ -451,6 +509,10 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &last));
 		last = vals[2];
 		sequence = event.sequence;
+		if (stress) {
+			record_flip(&stats, &event, i);
+			continue;
+		}
 		printf("Direct NV12 frame %u sequence %u\n", i, sequence);
 		fflush(stdout);
 		if (step)
@@ -466,6 +528,8 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &video) && !video.fb_id && !video.crtc_id);
 	modeset(fd, &disable);
+	if (stress)
+		CHECK(!report_flips(&stats, stress, functional));
 	puts("VE NV12 direct KMS scanout OK");
 }
 
@@ -516,21 +580,24 @@ int main(int argc, char **argv)
 	struct primary primary = {0};
 	uint64_t last_us = 0;
 	int slow = 0;
-	int direct = argc == 3 && (!strcmp(argv[1], "--nv12") || !strcmp(argv[1], "--nv12-step"));
+	int touch = (argc == 2 || (argc == 3 && !strcmp(argv[2], "0x14"))) && !strcmp(argv[1], "--touch-id");
+	int direct_test = argc == 4 && !strcmp(argv[1], "--nv12-functional");
+	int direct_stress = direct_test || (argc == 4 && !strcmp(argv[1], "--nv12-stress"));
+	int direct = direct_stress || (argc == 3 && (!strcmp(argv[1], "--nv12") || !strcmp(argv[1], "--nv12-step")));
 	int functional = argc == 5 && !strcmp(argv[1], "--jpeg-functional");
 	int pipeline = functional || (argc == 5 && !strcmp(argv[1], "--jpeg-stress"));
 	int jpeg = argc == 4 && (!strcmp(argv[1], "--jpeg") || !strcmp(argv[1], "--jpeg-step"));
 	int step = (argc >= 2 && !strcmp(argv[1], "--step")) ||
 		   (jpeg && !strcmp(argv[1], "--jpeg-step"));
-	unsigned int stress = 0, max_gap = 0;
-	uint64_t first_us = 0, intervals = 0;
+	unsigned int stress = 0;
+	struct flip_stats stats = {0};
 
 	if (argc == 3 && !strcmp(argv[1], "--stress"))
 		stress = stress_count(argv[2], 60);
-	else if (pipeline)
+	else if (pipeline || direct_stress)
 		stress = stress_count(argv[2], 2);
-	else if (!direct && !jpeg && argc != 1 && !(step && argc <= 3)) {
-		fputs("Usage: kms-check [--nv12[-step] VE|--step [GE]|--stress N|--jpeg[-step] VE GE|"
+	else if (!touch && !direct && !jpeg && argc != 1 && !(step && argc <= 3)) {
+		fputs("Usage: kms-check [--touch-id [0x14]|--nv12[-step] VE|--nv12-{stress,functional} N VE|--step [GE]|--stress N|--jpeg[-step] VE GE|"
 		      "--jpeg-{stress,functional} N VE GE]\n", stderr);
 		return 2;
 	}
@@ -563,7 +630,8 @@ int main(int argc, char **argv)
 	set.fb_id = fb[0];
 	if (direct) {
 		primary = atomic_modeset(fd, connector, &set);
-		direct_scanout(fd, primary, crtc, argv[2], !strcmp(argv[1], "--nv12-step"));
+		direct_scanout(fd, primary, crtc, argv[argc - 1], !strcmp(argv[1], "--nv12-step"),
+			       stress, direct_test);
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[0]));
 		CHECK(!close(fd));
 		return 0;
@@ -603,22 +671,15 @@ int main(int argc, char **argv)
 			*retired = 0;
 		}
 		if (stress) {
-			if (i == 1) {
-				first_us = us;
-			} else {
-				uint32_t gap = event.sequence - previous;
-
-				CHECK(us > last_us);
-				intervals += gap;
-				if (gap > max_gap)
-					max_gap = gap;
-			}
-			last_us = us;
-			previous = event.sequence;
+			record_flip(&stats, &event, i);
 			continue;
 		}
 		if (i == 1)
 			display_state();
+		if (touch) {
+			slow = identify_touch(argv[2]);
+			break;
+		}
 		/* Never measure across the modeset between frames 2 and 3. */
 		if (!(i % 2) && us > last_us && us - last_us >= 500000) {
 			uint64_t frames = event.sequence - previous;
@@ -646,19 +707,12 @@ int main(int argc, char **argv)
 		if (fb[i])
 			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
 	CHECK(!close(fd));
+	if (touch)
+		return slow;
 	if (stress) {
-		uint64_t elapsed = last_us - first_us;
-		unsigned int refresh = intervals * 1000000000ULL / elapsed;
-		unsigned int fps = (stress - 1) * 1000000000ULL / elapsed;
-
 		if (pipeline)
 			printf("JPEG stress frames=%u pixel checks OK\n", stress);
-		printf(
-			"KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz extra_vblanks=%llu max_gap=%u\n",
-			stress, fps / 1000, fps % 1000,
-			refresh / 1000, refresh % 1000,
-			(unsigned long long)(intervals - (stress - 1)), max_gap);
-		slow = !functional && (refresh < 57000 || refresh > 63000);
+		slow = report_flips(&stats, stress, functional);
 	} else {
 		puts("KMS repeated modeset OK");
 	}

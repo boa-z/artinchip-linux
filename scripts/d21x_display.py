@@ -95,8 +95,8 @@ def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, t
 
         execute('qmp_capabilities')
         if touch:
-            serial.write(b'for e in /sys/class/input/event*; do if grep -q Goodix "$e/device/name"; '
-                         b'then touch-test /dev/input/${e##*/}; fi; done\r')
+            serial.write(b'touch-test\r')
+            expect(b'GT911 input /dev/input/event')
             expect(b'Drag one finger')
             for pos, x in ((8192, 256), (24576, 768)):
                 execute('input-send-event', events=[
