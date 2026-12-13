@@ -867,6 +867,10 @@ make -C "$UBOOT_SRC" O="$TPL_OUT" ARCH=riscv CROSS_COMPILE=riscv64-linux- tpl/u-
 完整 BROM 整包 SHA256 `cfe41f0fd20f6eb4223619b8faae09d2af129775dec7bdf6bc686493e5e719f2`。
 镜像清单记录 TPL 提交和二进制摘要。默认 SPL 使用相同的 `UBOOTRELEASE=2026.10-d213ecv`
 和时间戳后与 P10 字节一致。模型两种模式到第一次 PHY 请求共各 117 次写入；
-装载和交接用例使用独立桩。实板待验证。先不按 T，检查 `TPL-01 + P10 PBP`、
+装载和交接用例使用独立桩。[实板日志](evidence/d213-tpl01-01.txt)确认交接，操作者确认进入 Linux。先不按 T，检查 `TPL-01 + P10 PBP`、
 `DDR-19 cold DDR3`、`load_us`、`CLK_CE`、CRC、登录和升级键。DDR-19 本身也尚未
 收到实板结果。如失败先用 DDR-19 整包区分入口差异，再用 DDR-18 恢复。
+
+## TPL-02 独立冷启动
+
+从此版本开始直接构建 U-Boot TPL。见[构建与上板手册](d213-tpl.md)。

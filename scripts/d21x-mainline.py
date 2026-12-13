@@ -220,6 +220,11 @@ def import_inputs(image):
 
 
 def nand_spl(cold_dir=None, tpl=None):
+    if os.getenv('D213_TPL_BIN'):
+        from d213_tpl import nand_image
+        require(not cold_dir and tpl is None, 'Conflicting cold boot profiles')
+        return nand_image(Path(os.environ['D213_TPL_BIN']).read_bytes(),
+                          (FW / 'u-boot-spl.bin').read_bytes())
     # Preserve the vendor PBP and require both headers to agree with the board.
     sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
     import mk_image
