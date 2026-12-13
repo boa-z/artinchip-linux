@@ -12,11 +12,42 @@ handoff_entry:
 	sext.w a2, s1
 	j handoff
 
-/* P10 0x407e: s0 points to the ROM dispatch pointer, s4 holds the
- * saved controller argument and s7 the nested image offset. */
+/* Replace P10 0x4048. a0 is the nested image offset. Reserve 96 bytes
+ * for the 84-byte AIC header and keep the stack aligned across calls. */
 .section .nand.entry,"ax"
+.option rvc
 .globl nand_entry
 nand_entry:
+	addi sp, sp, -144
+	sd ra, 136(sp)
+	sd s0, 128(sp)
+	sd s2, 120(sp)
+	sd s4, 112(sp)
+	sd s5, 104(sp)
+	sd s7, 96(sp)
+	mv s7, a0
+	lla t0, rom_dispatch
+	ld s0, 0(t0)
+	ld t0, 0(s0)
+	ld t0, 64(t0)
+	jalr t0
+	sext.w s4, a0
+	lla a0, spi_msg
+	mv a1, s4
+	call show
+	lla a0, newline
+	call text
+	/* P10 0x2d80. Bound the ROM index to the four D213 SPI windows. */
+	li t0, 4
+	bgeu s4, t0, nand_fail
+	slli t0, s4, 16
+	li t1, 0x10400024
+	add t0, t0, t1
+	lw t1, 0(t0)
+	li t2, -3841
+	and t1, t1, t2
+	sw t1, 0(t0)
+	fence iorw, iorw
 	ld t0, 0(s0)
 	ld t0, 56(t0)
 	jalr t0
@@ -64,20 +95,38 @@ nand_entry:
 	jalr t0
 load_entry:
 	mv a0, s2
-	addi a1, sp, 8
+	mv a1, sp
 	ld t0, 0(s0)
 	ld a2, 184(t0)
 	ld a3, 8(t0)
 	mv a4, s7
 	call load_nand
-	bnez a0, 1f
-	j nand_verify
-1:	j nand_error
+	bnez a0, nand_fail
+	lwu a0, 24(sp)
+	call nand_verify
+	bnez a0, nand_fail
+	lwu a0, 28(sp)
+	j nand_return
 nand_fail:
-	j nand_missing
+	lla a0, fail_msg
+	call text
+	li a0, 0
+nand_return:
+	ld s7, 96(sp)
+	ld s5, 104(sp)
+	ld s4, 112(sp)
+	ld s2, 120(sp)
+	ld s0, 128(sp)
+	ld ra, 136(sp)
+	addi sp, sp, 144
+	ret
+spi_msg:
+	.asciz "DDR-17 SPI index="
+fail_msg:
+	.asciz "DDR-17 NAND rejected\r\n"
 old_date:
 	.ascii "2022-05-23"
 list_msg:
-	.asciz "DDR-16 ROM list="
+	.asciz "DDR-17 ROM list="
 newline:
 	.asciz "\r\n"

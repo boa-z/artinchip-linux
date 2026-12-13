@@ -735,3 +735,28 @@ QEMU 注入两组日期和候选块，覆盖有切换与无切换路径、参数
 无有效表、读页及校验错误。默认和 T 整包测试只到首次 PHY 请求超时。
 实板默认启动保存 `DDR-16 ROM list=` 至 `DDR-16 jump SPL`，确认登录后运行
 `nand-check --fit` 和 `kms-check --stress 600`，另测升级键回到 BROM。
+
+[DDR-16 实板串口](evidence/d213-ddr16-01.txt) 对应 `deecedc`。默认模式选中
+`0x73b8`，块 0 命中，表项数 `0x46`，首行 `0x10`。加载 107280 字节后
+CRC32 `e81216be` 正确，跳转 `42000100`。记录到 `UDPF`，操作者确认正常进入系统。
+选表结果不能唯一确定 ROM 日期。本次未附升级键、T 全检、FIT 或 KMS 结果。
+
+## DDR-17 接管 NAND 装载函数及 SPI 前置设置
+
+沿用 DDR-8 节构建命令。完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `148ae221186bf679617828629b7e83d86f4343bb06344fe182c9610a8785de1f`。
+13 个组件中仅 `image.target.spl` 外层变化，内嵌 SPL 与 DDR-16 相同。
+
+P10 `0x444a` 调用 `0x4048` 时转入 SRAM `0x2400`。新函数自行保存调用者
+寄存器并分配 144 字节栈帧，从 PBP `+0x6088` 获得 ROM 接口指针，通过
+回调 `+64` 获取 SPI 编号。只接受 0..3。复现原厂 `0x2d80` 的读改写，
+将 `0x10400024 + (index << 16)` 的 32 位值与 `0xfffff0ff` 相与后写回。
+不推断字段用途。沿用 DDR-16 的选表和读页流程，调用原厂 `0x542` 验证
+完整 AIC，成功返回头部入口，失败输出 `NAND rejected` 并返回 0。早期平台、
+升级判断、介质分派、ROM 回调和 AIC 验证仍有原厂依赖。
+
+QEMU 用测试桩模拟 ROM 和 AIC 校验，检查返回入口、栈指针和保存的 s4，
+覆盖 SPI 编号 4 被拒、AIC 验证失败及原有 NAND 异常。默认和 T 整包模型
+仍止于首次 PHY 请求超时。实板默认启动保留 `DDR-17 SPI index=` 至
+`DDR-17 jump SPL`，确认 Linux 登录，运行 `nand-check --fit` 和
+`kms-check --stress 600`，另测升级键进入 BROM。若失败请保留全部串口。

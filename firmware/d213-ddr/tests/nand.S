@@ -10,9 +10,13 @@ _start:
 	sw t0, 2040(s2)
 	li s7, 32256
 	li s0, 0x115000
+	lla t0, _start + 0x6088 - 0x20
+	sd s0, 0(t0)
 	sw zero, 256(s0)
 	addi t0, s0, 8
 	sd t0, 0(s0)
+	lla t1, spi_index
+	sd t1, 64(t0)
 	lla t1, query
 	sd t1, 56(t0)
 	lla t1, prepare
@@ -26,7 +30,21 @@ _start:
 	li t0, 0x4201a310
 	li t1, 0x55
 	sb t1, 0(t0)
-	j _start + 0x407e - 0x20
+	mv a0, s7
+	jal _start + 0x4048 - 0x20
+	li t0, 0x117f00
+	bne sp, t0, bad
+	li t0, 0x37
+	bne s4, t0, bad
+	li t0, 0x42000100
+	bne a0, t0, bad
+	mv s2, a0
+	li s1, 0
+	li s5, 0
+	j _start + 0x4a54 - 0x20
+spi_index:
+	li a0, TEST_SPI
+	ret
 query:
 	li a0, TEST_SWITCH
 	ret
@@ -37,7 +55,7 @@ prepare:
 	sw t0, 256(s0)
 	ret
 restore:
-	li t0, 0x37
+	li t0, TEST_SPI
 	bne a0, t0, bad
 	li t0, 1
 	lw t1, 256(s0)
@@ -84,16 +102,11 @@ read_page:
 error:
 	li a0, 1
 	ret
-.org 0x40de - 0x20
-	j .
-.org 0x419a - 0x20
-	j .
-.org 0x4240 - 0x20
+.org 0x542 - 0x20
+	li t1, 0x42000000
+	bne a0, t1, fail
 	lw t0, 2040(s2)
 	li t1, 0x55
-	bne t0, t1, fail
-	lwu t0, 32(sp)
-	li t1, 0x42000000
 	bne t0, t1, fail
 	li t0, 0x42000000
 	li t1, 0x44000000
@@ -109,9 +122,7 @@ error:
 	lbu t3, 0(t0)
 	li t4, 0x55
 	bne t3, t4, fail
-	li s2, 0x42000100
-	li s1, 0
-	li s5, 0
-	j _start + 0x4a54 - 0x20
+	li a0, TEST_VERIFY
+	ret
 fail:
 	j fail
