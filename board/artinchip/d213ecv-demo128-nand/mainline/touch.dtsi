@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/* Optional J4 module with a confirmed GT911 and a single 3.3 V supply. */
+#ifdef D21X_TOUCH
+#ifndef D21X_LVDS
+#error D21X_TOUCH requires D21X_LVDS for the shared VCC_LCD supply
+#endif
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/gpio/gpio.h>
+
+&i2c3 {
+	touchscreen@5d {
+		compatible = "goodix,gt911";
+		reg = <0x5d>;
+		interrupt-parent = <&pinctrl>;
+		interrupts = <9 IRQ_TYPE_EDGE_FALLING>;
+		irq-gpios = <&pinctrl 9 GPIO_ACTIVE_HIGH>;
+		/* goodix_reset_no_int_sync() drives a physical low then high. */
+		reset-gpios = <&pinctrl 8 GPIO_ACTIVE_HIGH>;
+		AVDD28-supply = <&vcc_lcd>;
+		VDDIO-supply = <&vcc_lcd>;
+		touchscreen-size-x = <1024>;
+		touchscreen-size-y = <600>;
+	};
+};
+#endif
