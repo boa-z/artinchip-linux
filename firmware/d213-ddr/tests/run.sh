@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Optional arguments are paths to D213ECV Linux or RT-Thread PDAT files.
+set -eu
+src=$(dirname "$0")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding \
+    "$src/test_pdat.c" "$src/../pdat.c" -o "$tmp/test_pdat"
+"$tmp/test_pdat" "$@"
