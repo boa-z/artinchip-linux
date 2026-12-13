@@ -56,10 +56,13 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--proper', action='store_true', help='Embed built U-Boot and its control DTB')
+    parser.add_argument('--linux-build', type=Path, help='Embed the d213-linux.sh kernel and SID cells')
     parser.add_argument('build', type=Path)
     parser.add_argument('revision')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/d213ecv-full-brom.img')
     args = parser.parse_args()
+    if args.linux_build and not args.proper:
+        parser.error('--linux-build requires --proper')
     tpl = args.build / 'tpl/u-boot-tpl.bin'
     spl = args.build / 'spl/u-boot-spl.bin'
     cold = nand_image(tpl.read_bytes(), spl.read_bytes())
@@ -83,6 +86,10 @@ def main():
             dtb = args.build / 'u-boot.dtb'
             fit = proper_fit(fit, binary.read_bytes(), dtb.read_bytes())
             info.update(proper_sha256=sha256(binary), control_source_sha256=sha256(dtb))
+        if args.linux_build:
+            from d213_linux import BOOT, REVISION, linux_fit
+            fit = linux_fit(fit, args.linux_build)
+            info.update(linux=REVISION, linux_sha256=sha256(args.linux_build / BOOT / 'Image'))
         parts['image.target.kernel'] = fit
         info.update(fit_bytes=len(fit), fit_sha256=hashlib.sha256(fit).hexdigest(),
                     watchdog=True)

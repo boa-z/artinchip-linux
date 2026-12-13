@@ -2,15 +2,17 @@
 """Exercise the real SPL with a disposable W25N01GV image, bypassing DDR training."""
 import argparse
 import hashlib
-import struct
-from pathlib import Path
 import os
+from pathlib import Path
+import runpy
+import struct
 import subprocess
 import tempfile
 
 from d213_bundle import components
 from d213_falcon_audit import audit
 from d21x_console import console
+from firmware import require, sha256
 
 
 def spl_entry(folder: Path) -> Path:
@@ -103,7 +105,20 @@ def check_proper(expect, serial, peripherals):
     expect(b'Linux version')
 
 
-def run(args, fit, case):
+def install_root(folder, out, ubifs):
+    install = runpy.run_path(str(Path(__file__).with_name('d21x-smoke.py')))['install']
+    (folder / 'root.ubifs').write_bytes(ubifs)
+    (folder / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\n'
+                                    'vol_type=dynamic\nvol_name=rootfs\nvol_size=63234048\n')
+    subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi',
+                    'ubi.cfg'], cwd=folder, check=True)
+    install(out, 'ubiroot', (folder / 'root.ubi').read_bytes())
+    states = bytes([1]) * 1024
+    bbt = struct.pack('<HHBB', 0xaa55, len(states), sum(states) & 255, 0) + states
+    install(out, 'bbt', bbt.ljust(8190, b'\0') + struct.pack('<H', 0x55aa))
+
+
+def run(args, fit, case, root=None):
     with tempfile.TemporaryDirectory() as folder:
         raw = Path(folder) / 'nand.raw'
         with raw.open('wb') as out:
@@ -121,6 +136,9 @@ def run(args, fit, case):
                     page[0] ^= 1
                 out.write(page)
                 out.seek(64, 1)
+            if root:
+                install_root(Path(folder), out, root)
+        before = sha256(raw)
         entry = spl_entry(Path(folder))
         spl = args.spl
         if case == 'pio':
@@ -146,7 +164,7 @@ def run(args, fit, case):
                     '-global', 'artinchip-sid.chipid-word1=0xefcdab89',
                     '-global', 'artinchip-sid.mark-word=0x78563412',
                     '-global', 'artinchip-sid.cp-word=0x03a54321']
-        with console(cmd, timeout=60) as (expect, serial):
+        with console(cmd, timeout=300 if root else 60, reject=(b'Kernel panic', b'RX DMA timeout', b'UBIFS error')) as (expect, serial):
             path = b'PIO' if case == 'pio' else b'DMA'
             expect(b'SPI read opcode=6b width=4 ' + path + b' bytes=2048')
             expect(b'SPL: verifying FIT')
@@ -162,6 +180,19 @@ def run(args, fit, case):
                 expect(b'U-Boot 2026.')
                 if args.proper and case == 'normal':
                     check_proper(expect, serial, args.peripherals)
+                    if root:
+                        expect(b'Starting Buildroot on read-only ubi0:rootfs')
+                        expect(b'artinchip-linux login:')
+                        serial.write(b'root\n')
+                        expect(b'# ')
+                        serial.write(b'sid-check\n')
+                        expect(b'calibration cells OK')
+                        expect(b'# ')
+                        serial.write(b'nand-check --fit\n')
+                        expect(hashlib.sha256(fit).hexdigest().encode())
+                        expect(f'Kernel FIT readback OK bytes={len(fit)}'.encode())
+                        expect(b'# ')
+        require(sha256(raw) == before, 'Unexpected write to disposable NAND')
         print('\n', case, 'PASS')
 
 
@@ -169,11 +200,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--proper', action='store_true')
     parser.add_argument('--peripherals', action='store_true')
+    parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
     parser.add_argument('image', type=Path)
     args = parser.parse_args()
-    args.proper |= args.peripherals
-    fit = components(args.image)['image.target.kernel']
+    args.proper |= args.peripherals or args.linux
+    parts = components(args.image)
+    fit = parts['image.target.kernel']
     for case in ('normal', 'bad', 'corrupt', 'pio'):
-        run(args, fit, case)
+        run(args, fit, case, parts['image.target.rootfs'] if args.linux and case == 'normal' else None)

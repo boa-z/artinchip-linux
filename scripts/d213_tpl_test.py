@@ -96,6 +96,9 @@ def run(qemu, data, case):
                 expect(tag + b'WRI=00000001')
                 # Arm the model after machine reset, not the host or board.
                 with connect(tmp / 'qtest') as sock, sock.makefile('rb') as replies:
+                    # Enable the WDT bus and module clocks and release reset.
+                    sock.sendall(b"writel 0x1802020c 0x3100\n")
+                    require(replies.readline().strip() == b"OK", "WDT clock setup failed")
                     for offset, value in ((0x40, 1), (0x44, 2), (0x48, 3200), (0, 0x10000001)):
                         sock.sendall(f'writel {0x19000000 + offset:#x} {value:#x}\n'.encode())
                         require(replies.readline().strip() == b'OK', 'WDT setup failed')

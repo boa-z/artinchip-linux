@@ -1,0 +1,83 @@
+QEMU 8329c9411b, model only.
+
+TAP version 14
+# random seed: R02S00233e28958300e1bc75ec94a2b8be53
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo -global artinchip-sid.chipid-word0=0x33221100 -global artinchip-sid.chipid-word1=0x77665544 -global artinchip-sid.mark-word=0xbbaa9988 -global artinchip-sid.cp-word=0xffaeddcc -global artinchip-sid.feature-word=0x50000  -accel qtest
+ok 1 /riscv64/artinchip-d21x/sid-chipid
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..1
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo -global artinchip-sid.chipid-word0=0x12345678 -global artinchip-sid.chipid-word1=0x87654321 -global artinchip-sid.mark-word=0xdeadbeef -global artinchip-sid.cp-word=0xa00000 -global artinchip-sid.feature-word=0x50000 -global artinchip-sid.ldo-word=0x12 -global artinchip-sid.adc-word=0x79679e  -accel qtest
+ok 2 /riscv64/artinchip-d21x/sid-retention
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..2
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo  -accel qtest
+ok 3 /riscv64/artinchip-d21x/sid
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..3
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo -global artinchip-sid.cp-word=0xa00000 -global artinchip-sid.ldo-word=0x12 -global artinchip-sid.adc-word=0x79679e  -accel qtest
+ok 4 /riscv64/artinchip-d21x/sid-calibration
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..4
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo -global artinchip-sid.boot-config-word=0x8000 -global artinchip-sid.security-word=0x90000  -accel qtest
+ok 5 /riscv64/artinchip-d21x/sid-boot-fuses
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..5
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo  -accel qtest
+ok 6 /riscv64/artinchip-d21x/adcim
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..6
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo  -accel qtest
+ok 7 /riscv64/artinchip-d21x/gpai
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..7
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo  -accel qtest
+ok 8 /riscv64/artinchip-d21x/tsen
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..8
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo -global artinchip-psadc-v10.sample-code=0x5a5  -accel qtest
+ok 9 /riscv64/artinchip-d21x/psadc
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..9
+# Start of riscv64 tests
+# Start of artinchip-d21x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476386.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476386.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d21x-d213ecv-demo  -accel qtest
+ok 10 /riscv64/artinchip-d21x/psadc-dma
+# End of artinchip-d21x tests
+# End of riscv64 tests
+1..10
+TAP version 14
+# random seed: R02Se86d5d75b380037eca8bb5c33e77a24f
+# Start of riscv64 tests
+# Start of artinchip-d33x tests
+# starting QEMU: exec ./qemu-system-riscv64 -qtest unix:/tmp/qtest-3476445.sock -qtest-log /dev/null -chardev socket,path=/tmp/qtest-3476445.qmp,id=char0 -object monitor-qmp,id=qmp0,chardev=char0 -display none -audio none -run-with exit-with-parent=on -M artinchip-d33x-demo132-nand -bios none -global artinchip-sid.feature-word=0x13579bdf  -accel qtest
+ok 1 /riscv64/artinchip-d33x/sid-v21
+# End of artinchip-d33x tests
+# End of riscv64 tests
+1..1
