@@ -5,11 +5,12 @@
 
 #define JPEG_WIDTH 512
 #define JPEG_HEIGHT 304
+#define JPEG_MARKER_BITS 20
 
 /* DC categories 0..8 have four-bit codes equal to the category. The
  * only AC symbol is end-of-block, encoded as one zero bit.
  */
-static unsigned int jpeg_quadrants(uint8_t *buf, size_t size)
+static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame)
 {
 	static const uint8_t header[] = {
 		0xff, 0xd8, 0xff, 0xdb, 0, 67, 0, [7 ... 70] = 8,
@@ -28,6 +29,8 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size)
 		{ 76, 85, 255 }, { 150, 44, 21 }, /* red, green */
 		{ 29, 255, 107 }, { 226, 0, 149 }, /* blue, yellow */
 	};
+	/* Gray code changes just one 16x16 tile between consecutive frames. */
+	unsigned int marker = frame ^ (frame >> 1);
 	int prev[3] = { 128, 128, 128 };
 	unsigned int bits = 0, count = 0, pos = sizeof(header);
 
@@ -37,6 +40,9 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size)
 	for (int y = 0; y < JPEG_HEIGHT / 16; y++) {
 		for (int x = 0; x < JPEG_WIDTH / 16; x++) {
 			int index = 2 * (y >= JPEG_HEIGHT / 32) + (x >= JPEG_WIDTH / 32);
+
+			if (frame && !y && x < JPEG_MARKER_BITS)
+				index = 2 + ((marker >> x) & 1);
 
 			/* Q=8 makes the quantized DC equal to the sample minus 128. */
 			for (int block = 0; block < 6; block++) {
@@ -70,7 +76,7 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size)
 	return pos;
 }
 
-static int jpeg_frame(const char *ve)
+static int jpeg_frame(const char *ve, unsigned int frame)
 {
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	struct v4l2_format fmt = { .type = out, .fmt.pix = {
@@ -102,7 +108,7 @@ static int jpeg_frame(const char *ve)
 	CHECK(!ioctl(fd, VIDIOC_QUERYBUF, &src));
 	buf = mmap(NULL, src.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, src.m.offset);
 	CHECK(buf != MAP_FAILED);
-	src.bytesused = jpeg_quadrants(buf, src.length);
+	src.bytesused = jpeg_quadrants(buf, src.length, frame);
 	CHECK(!munmap(buf, src.length));
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &src));
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &dst));

@@ -53,7 +53,7 @@ static void sync_buffer(int fd, uint64_t flags)
 }
 
 /* Inspect the converted surface without copying pixels into a DRM buffer. */
-static void check_quadrants(int fd)
+static void check_quadrants(int fd, unsigned int frame)
 {
 	const uint32_t colors[] = { 0xff0000, 0x00ff00, 0x0000ff, 0xffff00 };
 	const size_t bytes = WIDTH * HEIGHT * 4;
@@ -61,17 +61,35 @@ static void check_quadrants(int fd)
 
 	CHECK(pixels != MAP_FAILED);
 	sync_buffer(fd, DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ);
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 4 + (frame ? JPEG_MARKER_BITS : 0); i++) {
 		int x = (1 + 2 * (i % 2)) * WIDTH / 4;
 		int y = (1 + 2 * (i / 2)) * HEIGHT / 4;
-		uint32_t rgb = pixels[y * WIDTH + x];
+		int color = i;
+		uint32_t rgb;
 
-		printf("GE sample (%d,%d) RGB=%06x\n", x, y, rgb & 0xffffff);
+		if (i >= 4) {
+			/* Sample the centre of each scaled MCU in the sequence marker. */
+			unsigned int marker = frame ^ (frame >> 1);
+
+			x = ((i - 4) * 16 + 8) * WIDTH / JPEG_WIDTH;
+			y = 8 * HEIGHT / JPEG_HEIGHT;
+			color = 2 + ((marker >> (i - 4)) & 1);
+		}
+		rgb = pixels[y * WIDTH + x];
+
+		if (!frame)
+			printf("GE sample (%d,%d) RGB=%06x\n", x, y, rgb & 0xffffff);
 		for (int bit = 0; bit < 24; bit += 8) {
 			int value = (rgb >> bit) & 255;
-			int expected = (colors[i] >> bit) & 255;
+			int expected = (colors[color] >> bit) & 255;
 
-			CHECK(abs(value - expected) <= 4);
+			if (abs(value - expected) > 4) {
+				fprintf(stderr, "GE frame %u (%d,%d) RGB=%06x expected=%06x\n",
+					frame, x, y, rgb & 0xffffff, colors[color]);
+				sync_buffer(fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
+				munmap(pixels, bytes);
+				exit(1);
+			}
 		}
 	}
 	sync_buffer(fd, DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ);
@@ -79,7 +97,7 @@ static void check_quadrants(int fd)
 }
 
 /* Import either a DRM surface for rotation or a decoded JPEG for scaling. */
-static uint32_t transform(int drm, const char *path, int input, int jpeg)
+static uint32_t transform(int drm, const char *path, int input, int jpeg, unsigned int frame)
 {
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	struct v4l2_format fmt = { .type = out, .fmt.pix = {
@@ -90,6 +108,7 @@ static uint32_t transform(int drm, const char *path, int input, int jpeg)
 	struct drm_prime_handle result = {0};
 	struct v4l2_capability info;
 	int ge = open(path, O_RDWR | O_CLOEXEC);
+	struct pollfd ready = { .fd = ge, .events = POLLIN };
 
 	CHECK(ge >= 0);
 	CHECK(!ioctl(ge, VIDIOC_QUERYCAP, &info) && !strcmp((char *)info.driver, "d213-ge"));
@@ -133,6 +152,7 @@ static uint32_t transform(int drm, const char *path, int input, int jpeg)
 			CHECK(!ioctl(ge, VIDIOC_STREAMON, &out));
 			CHECK(!ioctl(ge, VIDIOC_STREAMON, &cap));
 		}
+		CHECK(poll(&ready, 1, 3000) == 1 && (ready.revents & POLLIN));
 		CHECK(!ioctl(ge, VIDIOC_DQBUF, &dst));
 		CHECK(!ioctl(ge, VIDIOC_DQBUF, &src));
 		CHECK(!!(src.flags & V4L2_BUF_FLAG_ERROR) == alias);
@@ -143,11 +163,12 @@ static uint32_t transform(int drm, const char *path, int input, int jpeg)
 	CHECK(!ioctl(ge, VIDIOC_STREAMOFF, &cap));
 	CHECK(!close(ge));
 	if (jpeg)
-		check_quadrants(exp.fd);
+		check_quadrants(exp.fd, frame);
 	result.fd = exp.fd;
 	CHECK(!ioctl(drm, DRM_IOCTL_PRIME_FD_TO_HANDLE, &result));
 	CHECK(!close(exp.fd));
-	puts(jpeg ? "VE NV12 to GE RGB DMA-BUF OK" : "GE DMA-BUF alias rejection and rotation OK");
+	if (!frame)
+		puts(jpeg ? "VE NV12 to GE RGB DMA-BUF OK" : "GE DMA-BUF alias rejection and rotation OK");
 	return result.handle;
 }
 
@@ -213,7 +234,7 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 		CHECK(create.pitch == WIDTH * 4);
 		release.handle = import.handle;
 		CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
-		import.handle = transform(fd, ge, export.fd, 0);
+		import.handle = transform(fd, ge, export.fd, 0, 0);
 	}
 	CHECK(!close(export.fd));
 	CHECK(!close(peer));
@@ -222,10 +243,10 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 	return framebuffer(fd, import.handle, create.pitch);
 }
 
-static uint32_t jpeg_fb(int fd, const char *ve, const char *ge)
+static uint32_t jpeg_fb(int fd, const char *ve, const char *ge, unsigned int frame)
 {
-	int input = jpeg_frame(ve);
-	uint32_t handle = transform(fd, ge, input, 1);
+	int input = jpeg_frame(ve, frame);
+	uint32_t handle = transform(fd, ge, input, 1, frame);
 
 	CHECK(!close(input));
 	return framebuffer(fd, handle, WIDTH * 4);
@@ -359,14 +380,14 @@ static void display_state(void)
 	}
 }
 
-static unsigned int stress_count(const char *arg)
+static unsigned int stress_count(const char *arg, unsigned int min)
 {
 	char *end;
 	unsigned long count = strtoul(arg, &end, 10);
 
-	if (*arg >= '0' && *arg <= '9' && !*end && count >= 60 && count <= 1000000)
+	if (*arg >= '0' && *arg <= '9' && !*end && count >= min && count <= 1000000)
 		return count;
-	fputs("Stress flip count must be between 60 and 1000000\n", stderr);
+	fprintf(stderr, "Stress flip count must be between %u and 1000000\n", min);
 	exit(2);
 }
 
@@ -374,7 +395,7 @@ int main(int argc, char **argv)
 {
 	int fd;
 	struct pollfd p = { .events = POLLIN };
-	uint32_t connector, crtc, fb[2], previous = 0;
+	uint32_t connector, crtc, fb[2] = {0}, previous = 0;
 	struct drm_mode_card_res res = { .connector_id_ptr = (uintptr_t)&connector,
 		.count_connectors = 1, .crtc_id_ptr = (uintptr_t)&crtc, .count_crtcs = 1 };
 	struct drm_mode_crtc set = { .set_connectors_ptr = (uintptr_t)&connector,
@@ -384,6 +405,7 @@ int main(int argc, char **argv)
 	struct primary primary = {0};
 	uint64_t last_us = 0;
 	int slow = 0;
+	int pipeline = argc == 5 && !strcmp(argv[1], "--jpeg-stress");
 	int jpeg = argc == 4 && (!strcmp(argv[1], "--jpeg") || !strcmp(argv[1], "--jpeg-step"));
 	int step = (argc >= 2 && !strcmp(argv[1], "--step")) ||
 		   (jpeg && !strcmp(argv[1], "--jpeg-step"));
@@ -391,9 +413,12 @@ int main(int argc, char **argv)
 	uint64_t first_us = 0, intervals = 0;
 
 	if (argc == 3 && !strcmp(argv[1], "--stress"))
-		stress = stress_count(argv[2]);
+		stress = stress_count(argv[2], 60);
+	else if (pipeline)
+		stress = stress_count(argv[2], 2);
 	else if (!jpeg && argc != 1 && !(step && argc <= 3)) {
-		fputs("Usage: kms-check [--step [GE]|--stress N|--jpeg[-step] VE GE]\n", stderr);
+		fputs("Usage: kms-check [--step [GE]|--stress N|--jpeg[-step] VE GE|"
+		      "--jpeg-stress N VE GE]\n", stderr);
 		return 2;
 	}
 
@@ -417,8 +442,9 @@ int main(int argc, char **argv)
 
 	fb[0] = bars(fd, 0, NULL, 0);
 	/* Rotation reverses the bars (xor 7) and swaps the halves (xor 3). */
-	fb[1] = jpeg ? jpeg_fb(fd, argv[2], argv[3]) :
-		bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
+	if (!pipeline)
+		fb[1] = jpeg ? jpeg_fb(fd, argv[2], argv[3], 0) :
+			bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
 	puts("KMS PRIME shared mappings OK");
 	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
@@ -431,6 +457,10 @@ int main(int argc, char **argv)
 			.flags = DRM_MODE_PAGE_FLIP_EVENT, .user_data = i };
 		struct drm_event_vblank event;
 
+		if (pipeline) {
+			fb[i % 2] = jpeg_fb(fd, argv[3], argv[4], i);
+			flip.fb_id = fb[i % 2];
+		}
 		if (!stress && i <= 2)
 			CHECK(!ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip));
 		else
@@ -442,6 +472,16 @@ int main(int argc, char **argv)
 		CHECK(i == 1 || (int32_t)(event.sequence - previous) > 0);
 		uint64_t us = (uint64_t)event.tv_sec * 1000000 + event.tv_usec;
 
+		if (pipeline) {
+			struct drm_mode_crtc actual = { .crtc_id = crtc };
+			uint32_t *retired = &fb[(i - 1) % 2];
+
+			/* Drop the old DMA-BUF only after the new FB is active. */
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETCRTC, &actual));
+			CHECK(actual.mode_valid && actual.fb_id == flip.fb_id);
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, retired));
+			*retired = 0;
+		}
 		if (stress) {
 			if (i == 1) {
 				first_us = us;
@@ -483,13 +523,16 @@ int main(int argc, char **argv)
 	}
 	modeset(fd, &disable);
 	for (unsigned int i = 0; i < 2; i++)
-		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
+		if (fb[i])
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
 	CHECK(!close(fd));
 	if (stress) {
 		uint64_t elapsed = last_us - first_us;
 		unsigned int refresh = intervals * 1000000000ULL / elapsed;
 		unsigned int fps = (stress - 1) * 1000000000ULL / elapsed;
 
+		if (pipeline)
+			printf("JPEG stress frames=%u pixel checks OK\n", stress);
 		printf(
 			"KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz extra_vblanks=%llu max_gap=%u\n",
 			stress, fps / 1000, fps % 1000,
