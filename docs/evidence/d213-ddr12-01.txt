@@ -1,0 +1,41 @@
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR-12 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+DDR-12 SID DDR=0000000c
+DDR-12 PDAT OK 600 MHz 128 MiB
+DDR-12 2s: T=full test, default sample
+DDR-12 sample
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+DDR-12 PLL rc=00000000
+DDR-12 train
+DDR-12 result=00000000 PGSR0=90000f7f STAT=00000001
+DDR-12 address write verify OK
+DDR-12 inverse write verify OK
+DDR-12 sample x2 PASS
+DDR-12 RTC info=000000c4
+DDR-12 handoff
+44575 2263213 2301054
+DDR-12 SPL entry=42000100 CRC32=e81216be OK
+DDR-12 jump SPL
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263
+SPL: read 1 MiB
+SPL: read 2 MiB
+SPL: read 3 MiB
+SPL: read 4 MiB
+SPL: read 5 MiB
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK

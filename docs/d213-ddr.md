@@ -628,3 +628,30 @@ SRAM 入口设置寄存器并预载包内 SPL，执行实际 `0x4a54` 调用，�
 实板默认启动应在原 `PBP done` 位置显示 `DDR-12 SPL entry=42000100 CRC32=e81216be OK`
 和 `DDR-12 jump SPL`。保留输出到登录或停止行。执行 `nand-check --fit` 和
 `kms-check --stress 600`。另测 T 全检和升级键，连续启动仍待实板确认。
+
+[DDR-12 实板串口](evidence/d213-ddr12-01.txt) 对应 `23f7516`，默认模式
+入口 `0x42000100`、CRC32 `e81216be`，跳转后 SPL 完成 FIT 各项哈希校验。
+操作者另行确认“登录验证正常”。未提供本版全检或升级键记录。
+
+## DDR-13 接管嵌套 AIC 跨页装载
+
+沿用 DDR-8 节构建命令，完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `f417eb9425c31bb10da67ade8bea562abcee3affe68dff34da59fa1cc3b4bf89`。
+仅修改 `image.target.spl` 中的 PBP。仍使用 P10 原厂早期启动、升级检测、
+AICP 定位和首个数据页读取，保留 ROM 头校验及整镜像验证。仅支持本板
+2 KiB 页、主表及固定 P10 布局。ROM 读页回调约定来自 `0x421a..0x4226`。
+
+头校验成功后由 `0x41b0` 转入 `0x2710`，通过 s4、s6、s0、s2、s7、s1
+取得页表、首段、ROM 接口、页大小、页内偏移和页索引。按 P10 的 32256
+字节外层偏移，从逻辑页 16 末尾复制 512 字节，页 17 至 68 直接读取，
+页 69 经 SRAM 临时区只复制末尾 272 字节。按 AICP 各条目选择物理页。
+加载 107280 字节后转回 `0x4240` 校验。读错或布局异常进入 `0x419a`。
+
+`d213_cold_test.py` 用临时 QEMU 读页回调将逻辑页 32 映射到物理页 79，
+比较全部字节并检查目标区后哨兵，随后进入 DDR-12 已验证的 SPL 交接。
+错误页大小与末页读失败均被识别。真实 ROM 回调和上电连续执行待实板确认。
+原包默认及 T 模型仍只到第一次 PHY 请求，117 次写入一致。
+
+实板默认启动记录 `DDR-13 NAND load`、`DDR-13 NAND 107280 bytes loaded`、
+SPL 入口、CRC 和登录。若出现 `layout rejected` 或 `failed row`，保存原文。
+登录后执行 `nand-check --fit` 和 `kms-check --stress 600`。另测升级键。

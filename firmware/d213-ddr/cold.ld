@@ -6,6 +6,12 @@ SECTIONS {
 	ASSERT(handoff_entry == 0xe24, "unexpected handoff entry")
 	ASSERT(cold_entry == 0xe20, "unexpected DDR3 entry")
 	ASSERT(. <= 0x2710, "DDR helpers exceed training region")
+	. = 0x2710;
+	.nand : { *(.nand.entry) *(.nand.code) }
+	ASSERT(nand_entry == 0x2710, "unexpected NAND entry")
+	ASSERT(. <= 0x2d70, "overlap with P10 platform setup")
+	nand_verify = 0x4240;
+	nand_error = 0x419a;
 	.writable : { *(.data*) *(.bss*) *(.sdata*) *(.sbss*) }
 	ASSERT(SIZEOF(.writable) == 0, "unexpected writable state")
 }

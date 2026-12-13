@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-12 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-13 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import struct
@@ -25,14 +25,36 @@ def handoff_fixture(tmp, data, case):
         program[-1] ^= 1
     if case == 'entry':
         entry += 4
-    (tmp / 'stock.bin').write_bytes(program)
+    nand = case.startswith('nand')
+    if nand:
+        original = tmp / 'original.aic'
+        original.write_bytes(data)
+        table = bytearray(spl_table(tmp, nand_config({'spl': {}}, 'probe'), original))
+        pages = bytearray(table + data).ljust(80 * 2048, b'\xff')
+        # Move logical page 32 beyond the contiguous image.
+        pages[79*2048:] = pages[32*2048:33*2048]
+        pages[32*2048:33*2048] = bytes(2048)
+        struct.pack_into('<I', pages, 33 * 20, 79)
+        if case == 'nand-error':
+            struct.pack_into('<I', pages, 70 * 20, 81)
+        if case == 'nand-layout':
+            struct.pack_into('<H', pages, 8, 4096)
+        (tmp / 'pages.bin').write_bytes(pages)
+        (tmp / 'reference.bin').write_bytes(data[ext:])
+    else:
+        (tmp / 'stock.bin').write_bytes(program)
     subprocess.run(['riscv64-unknown-elf-gcc', '-march=rv64imac', '-mabi=lp64', '-nostdlib',
                     '-Wl,--no-relax,--build-id=none,-Ttext=0x0',
                     f'-DTEST_ENTRY={entry}', '-o', tmp / 'stub.elf',
-                    ROOT / 'firmware/d213-ddr/tests/handoff.S'], check=True)
+                    ROOT / 'firmware/d213-ddr/tests' / ('nand.S' if nand else 'handoff.S')], check=True)
     subprocess.run(['riscv64-unknown-elf-objcopy', '-O', 'binary', tmp / 'stub.elf', tmp / 'stub.bin'], check=True)
     stub = (tmp / 'stub.bin').read_bytes()
-    code[:len(stub)] = stub
+    if nand:
+        code[:256] = stub[:256]
+        code[0x419a-32:0x419e-32] = stub[0x419a-32:0x419e-32]
+        code[0x4240-32:len(stub)] = stub[0x4240-32:]
+    else:
+        code[:len(stub)] = stub
     # No caller stack exists for the original return routine in this fixture.
     struct.pack_into('<I', code, 0x49a4 - 32, 0x6f)
     return package(code, data[private:private + size])
@@ -59,28 +81,40 @@ def run(qemu, image, full=False, case=None):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-trace', 'enable=memory_region_ops_write', '-D', str(trace)]
         if case:
-            cmd.extend(['-device', f'loader,file={tmp}/stock.bin,addr=0x42000100,force-raw=on'])
+            if case.startswith('nand'):
+                cmd.extend(['-device', f'loader,file={tmp}/pages.bin,addr=0x43000000,force-raw=on',
+                            '-device', f'loader,file={tmp}/reference.bin,addr=0x44000000,force-raw=on'])
+            else:
+                cmd.extend(['-device', f'loader,file={tmp}/stock.bin,addr=0x42000100,force-raw=on'])
             with console(cmd, timeout=5) as (expect, _):
-                expect(b'DDR-12 SPL entry=')
+                if case == 'nand-layout':
+                    expect(b'DDR-13 NAND layout rejected')
+                    return
+                if case == 'nand-error':
+                    expect(b'DDR-13 NAND failed row=00000051')
+                    return
+                if case == 'nand':
+                    expect(b'DDR-13 NAND 107280 bytes loaded')
+                expect(b'DDR-13 SPL entry=')
                 if case == 'entry':
                     expect(b'42000104 unexpected entry')
                 elif case == 'crc':
                     expect(b'mismatch')
                 else:
                     expect(b'42000100 CRC32=e81216be OK')
-                    expect(b'DDR-12 jump SPL')
+                    expect(b'DDR-13 jump SPL')
                     expect(b'SPL: NAND ready, reading kernel slot')
             return
         with console(cmd, timeout=8) as (expect, serial):
-            expect(b'DDR-12 cold DDR3')
-            expect(b'DDR-12 SID DDR=0000000c')
-            expect(b'DDR-12 PDAT OK 600 MHz 128 MiB')
-            expect(b'DDR-12 2s:')
+            expect(b'DDR-13 cold DDR3')
+            expect(b'DDR-13 SID DDR=0000000c')
+            expect(b'DDR-13 PDAT OK 600 MHz 128 MiB')
+            expect(b'DDR-13 2s:')
             if full:
                 serial.write(b'T')
-            expect(b'DDR-12 full' if full else b'DDR-12 sample')
-            expect(b'DDR-12 PLL rc=00000000')
-            expect(b'DDR-12 result=00000002 PGSR0=00000000')
+            expect(b'DDR-13 full' if full else b'DDR-13 sample')
+            expect(b'DDR-13 PLL rc=00000000')
+            expect(b'DDR-13 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 
@@ -88,5 +122,5 @@ def run(qemu, image, full=False, case=None):
 if __name__ == '__main__':
     for full in (False, True):
         run(sys.argv[1], Path(sys.argv[2]), full)
-    for case in ('ok', 'crc', 'entry'):
+    for case in ('ok', 'crc', 'entry', 'nand', 'nand-layout', 'nand-error'):
         run(sys.argv[1], Path(sys.argv[2]), case=case)
