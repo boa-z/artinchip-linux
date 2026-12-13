@@ -18,7 +18,9 @@ ASoC and peripheral tests on QEMU. The P0 hardware result above applies
 only to the earlier image. The synthetic display profile is for simulation.
 The [P2 integration](docs/d213-p2.md) adds GE to DRM buffer sharing, RGB565,
 grayscale JPEG, DVP buffer lifetime checks, I²S rate changes and SMBus reads.
-The D213 kit displayed color bars at 60 Hz on P4, with two reported scanout underruns.
+The D213 kit displayed color bars at 60 Hz on P4. With P4.2, three consecutive
+`kms-check` runs completed 12 flips at 60.036–60.039 Hz without a scanout
+underrun in the captured serial output.
 The [LVDS board profile](docs/d213-lvds.md) exercises the kit panel without QEMU peripherals.
 See the
 [platform architecture and full BROM build](docs/architecture.md),
