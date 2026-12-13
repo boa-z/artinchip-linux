@@ -14,13 +14,28 @@ def check_lvds_sequence(trace):
              (0x18700210, 128), (0x18810000, 0), (0x18a001d0, 0)]
     writes = {f'addr {addr:#x} value {value:#x} size 4 ': (addr, value) for addr, value in power + cycle}
     seen = []
+    pads = {}
+    pll = div = 0
     with trace.open() as log:
         for line in log:
             if 'addr 0x18' not in line:
                 continue
+            if 'addr 0x187003' in line or 'addr 0x18020' in line:
+                fields = line.split('addr ', 1)[1].split()
+                addr, value = int(fields[0], 0), int(fields[2], 0)
+                if 0x187003a0 <= addr <= 0x187003c4:
+                    pads[addr] = value & 0x37f
+                elif addr == 0x18020028:
+                    pll = value
+                elif addr == 0x18020220:
+                    div = value
             for key, pair in writes.items():
                 if key in line and (seen or pair == power[0]):
                     seen.append(pair)
+    require(len(pads) == 10 and set(pads.values()) == {0x33},
+            f'Expected LVDS1 mux, 45 ohms and no pulls on PD8..17: {pads}')
+    require(pll & 0x9f1dff31 == 0x881d5a21 and div & 0x3df7 == 0x60,
+            f'Incorrect FRA2 or pixel divider: {pll:#x}, {div:#x}')
     on, off = power
     require(seen in ([on, *cycle, *cycle, off], [on, *cycle, off] * 2),
             f'Unexpected LVDS power sequence: {[(hex(a), hex(v)) for a, v in seen]}')

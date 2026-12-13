@@ -1,7 +1,7 @@
 name: Mainline RISC-V and D213ECV
 on:
   push:
-    branches: [main, d21x/p1, d21x/p2, d21x/lvds-p3, d21x/storage-p3, d21x/pm-p3, d21x/dma-board-p3]
+    branches: [main, d21x/p1, d21x/p2, d21x/lvds-p3, d21x/storage-p3, d21x/pm-p3, d21x/dma-board-p3, d21x/display-p4]
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   pull_request:
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
@@ -70,7 +70,7 @@ jobs:
           "$MAINLINE" test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git 2d24b52381a75611cb33f360d645fb3e72623066 .cache/qemu
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git e827e0de3d4b701bf164c4ee24fc7c3047083c9d .cache/qemu
           patch --batch --fuzz=0 -d .cache/qemu -p1 < "board/artinchip/$TARGET/qemu-c906-id.patch"
           mkdir .cache/emulator
           cd .cache/emulator
