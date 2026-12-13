@@ -18,6 +18,7 @@ returns to the prompt. The command never writes or erases a NAND page.
 只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 DDR PBP、现代 NAND SPL、
 厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
 Linux 7.4-rc6 和 initramfs 的 FIT，以及 V7 UBIFS 根文件系统。
+原厂 PBP 和 SPL 的参数来源、复现命令及训练证据见 [D213 DDR 启动研究复核](d213-ddr.md)。
 
 在项目根目录执行。当前实板已有根卷，以下选择保留 `ubiroot`。如果要在新板写入
 包内根文件系统，将 `parts` 追加 `,ubiroot:rootfs`，这会覆盖对应的根卷。
