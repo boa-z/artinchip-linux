@@ -34,3 +34,5 @@ $m test falcon .cache/emulator/qemu-system-riscv64
 本地交叉编译、三份 Linux 补丁 `checkpatch --no-signoff`、绑定和 DTB 校验通过。QEMU 已验证 PIO、RX DMA、模拟多媒体配置、独立 LVDS 的 modern 和 NAND 启动（含无卡 ROM 路径）、四次逐像素校验、两次设模的 MMIO 顺序和只读 UBIFS。MMIO 测试检查顺序，不能测量物理时钟、延时和信号质量。完整镜像通过 `artinchip-flash` 分区计划检查，物理 USB 烧写待验证。
 
 按 [BROM 步骤](m3-nandfit.md)选取本次镜像。冷启动到 `m3-ram#` 后执行 `kms-check`。显示由命令开启，四轮上下分区彩条交替，每轮约一秒，中途会关闭并重新打开，最后自动熄屏。串口应输出四次递增的 `flip` 事件及 `KMS 1024x600 double buffer OK`。若要停留观察，运行 `kms-check --step`，每帧按回车继续。记录 `/proc/interrupts`、`dmesg`、画面色序和背光表现，最后执行 `exit 33` 检查只读根和 BusyBox 哈希。
+
+运行 `kms-check --stress 600` 可在一次设模后连续翻页 600 次，约需 10 秒。画面左上角的小色块随双缓冲切换。`rate` 是翻页事件速率，`refresh` 是按 vblank 序号和时间戳估算的刷新率，`extra_vblanks` 和 `max_gap` 分别记录额外经过的刷新周期总数和最大相邻事件序号差。调度延迟也可能增大间隔，测试前后用 `dmesg | grep -i underflow` 对比是否新增扫描欠载。另跑默认 `kms-check` 覆盖关屏和重新设模。

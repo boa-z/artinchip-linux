@@ -102,7 +102,7 @@ static uint32_t rotate(int drm, const char *path, int input)
 	return result.handle;
 }
 
-static uint32_t bars(int fd, unsigned int invert, const char *ge)
+static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 {
 	struct drm_mode_create_dumb create = { .width = WIDTH, .height = HEIGHT, .bpp = 32 };
 	struct drm_prime_handle export = { .flags = DRM_CLOEXEC | DRM_RDWR };
@@ -133,6 +133,9 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge)
 		for (int x = 0; x < WIDTH; x++) {
 			unsigned int n = (x / 128) ^ invert ^ (y >= HEIGHT / 2 ? 3 : 0);
 
+			/* Avoid alternating full-screen colors at refresh rate. */
+			if (marker && x < 64 && y < 64)
+				n ^= 7;
 			row[x] = (n & 4 ? 0xff0000 : 0) | (n & 2 ? 0xff00 : 0) | (n & 1 ? 0xff : 0);
 		}
 	}
@@ -292,6 +295,17 @@ static void display_state(void)
 	}
 }
 
+static unsigned int stress_count(const char *arg)
+{
+	char *end;
+	unsigned long count = strtoul(arg, &end, 10);
+
+	if (*arg >= '0' && *arg <= '9' && !*end && count >= 60 && count <= 1000000)
+		return count;
+	fputs("Stress flip count must be between 60 and 1000000\n", stderr);
+	exit(2);
+}
+
 int main(int argc, char **argv)
 {
 	int fd;
@@ -307,6 +321,15 @@ int main(int argc, char **argv)
 	uint64_t last_us = 0;
 	int slow = 0;
 	int step = argc >= 2 && !strcmp(argv[1], "--step");
+	unsigned int stress = 0, max_gap = 0;
+	uint64_t first_us = 0, intervals = 0;
+
+	if (argc == 3 && !strcmp(argv[1], "--stress"))
+		stress = stress_count(argv[2]);
+	else if (argc != 1 && !(step && argc <= 3)) {
+		fputs("Usage: kms-check [--step [GE_DEVICE] | --stress FLIPS]\n", stderr);
+		return 2;
+	}
 
 	CHECK((fd = open(CARD, O_RDWR | O_CLOEXEC)) >= 0);
 	p.fd = fd;
@@ -326,19 +349,22 @@ int main(int argc, char **argv)
 	puts("LVDS 52000 kHz 1024/1184/1204/1364 600/612/615/635 -H -V");
 	const char *ge = step && argc == 3 ? argv[2] : NULL;
 
-	fb[0] = bars(fd, 0, NULL);
+	fb[0] = bars(fd, 0, NULL, 0);
 	/* Rotation reverses the bars (xor 7) and swaps the halves (xor 3). */
-	fb[1] = bars(fd, ge ? 3 : 7, ge);
+	fb[1] = bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
 	puts("KMS PRIME shared mappings OK");
 	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
-	modeset(fd, &set);
-	for (unsigned int i = 1; i <= 4; i++) {
+	if (stress)
+		primary = atomic_modeset(fd, connector, &set);
+	else
+		modeset(fd, &set);
+	for (unsigned int i = 1; i <= (stress ? stress : 4); i++) {
 		struct drm_mode_crtc_page_flip flip = { .crtc_id = crtc, .fb_id = fb[i % 2],
 			.flags = DRM_MODE_PAGE_FLIP_EVENT, .user_data = i };
 		struct drm_event_vblank event;
 
-		if (i <= 2)
+		if (!stress && i <= 2)
 			CHECK(!ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip));
 		else
 			atomic_flip(fd, &primary, flip.fb_id, i);
@@ -349,6 +375,21 @@ int main(int argc, char **argv)
 		CHECK(i == 1 || (int32_t)(event.sequence - previous) > 0);
 		uint64_t us = (uint64_t)event.tv_sec * 1000000 + event.tv_usec;
 
+		if (stress) {
+			if (i == 1) {
+				first_us = us;
+			} else {
+				uint32_t gap = event.sequence - previous;
+
+				CHECK(us > last_us);
+				intervals += gap;
+				if (gap > max_gap)
+					max_gap = gap;
+			}
+			last_us = us;
+			previous = event.sequence;
+			continue;
+		}
 		if (i == 1)
 			display_state();
 		/* Never measure across the modeset between frames 2 and 3. */
@@ -377,7 +418,19 @@ int main(int argc, char **argv)
 	for (unsigned int i = 0; i < 2; i++)
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[i]));
 	CHECK(!close(fd));
-	puts("KMS repeated modeset OK");
+	if (stress) {
+		uint64_t elapsed = last_us - first_us;
+		unsigned int refresh = intervals * 1000000000ULL / elapsed;
+		unsigned int fps = (stress - 1) * 1000000000ULL / elapsed;
+
+		printf("KMS stress flips=%u rate=%u.%03u fps refresh=%u.%03u Hz "
+		       "extra_vblanks=%llu max_gap=%u\n", stress, fps / 1000, fps % 1000,
+		       refresh / 1000, refresh % 1000,
+		       (unsigned long long)(intervals - (stress - 1)), max_gap);
+		slow = refresh < 57000 || refresh > 63000;
+	} else {
+		puts("KMS repeated modeset OK");
+	}
 	if (slow) {
 		fputs("KMS refresh outside 57-63 Hz\n", stderr);
 		return 1;
