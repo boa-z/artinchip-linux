@@ -655,3 +655,27 @@ AICP 定位和首个数据页读取，保留 ROM 头校验及整镜像验证。�
 实板默认启动记录 `DDR-13 NAND load`、`DDR-13 NAND 107280 bytes loaded`、
 SPL 入口、CRC 和登录。若出现 `layout rejected` 或 `failed row`，保存原文。
 登录后执行 `nand-check --fit` 和 `kms-check --stress 600`。另测升级键。
+
+[DDR-13 实板串口](evidence/d213-ddr13-01.txt) 对应 `ddb94ff`。默认模式
+加载 107280 字节，入口 `42000100`，CRC32 `e81216be`，进入 U-Boot SPL。
+操作者另行确认“进系统正常”。未附本版升级键或 T 全检结果。
+
+## DDR-14 从 AICP 读取嵌套镜像首个数据页
+
+沿用 DDR-8 节构建命令。完整 BROM 包 `artifacts/d213ecv-full-brom.img`
+含 rootfs，SHA256 `545f435be1215ab5f37cb6b943369ece1590448bdb934d29ef9aeba3ae75361c`。
+与 DDR-13 比较仅 NAND 启动组件改变，嵌套 SPL 相同。原厂仍定位并初验
+AICP，`0x4118` 转入自主代码时 s2 指向已复制的表，s7 为外层扩展偏移。
+检查 2 KiB 页、扩展偏移 32256、表标识和条目覆盖范围，按主表逻辑页 16
+的行号调用 ROM `+184` 读入 SRAM。取页内偏移 1536 处的 84 字节复制到
+原栈帧 `sp+8`，调用 ROM `+8` 校验头；其余页沿用 DDR-13 装载流程。
+仅支持固定 P10 布局，完整镜像校验、底层读页、早期平台和升级路径仍有原厂依赖。
+
+QEMU 两种启动选择均匹配 117 次写入并在首轮 PHY 请求超时。独立测试模拟
+读页和头部 magic 检查，将逻辑页 16、32 移至物理页 78、79，逐字节比较
+107280 字节和末尾哨兵，再检查 SPL 跳转。首末页错误、错误页大小及头部
+magic 错误均被识别。真实 ROM 头校验与交接待上板。
+
+实板默认启动保存 `DDR-14 first row=` 到 `DDR-14 jump SPL`。物理页号
+由实际页表决定。登录后运行 `nand-check --fit` 和 `kms-check --stress 600`，
+再确认升级键能否回到下载模式。

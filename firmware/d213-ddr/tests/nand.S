@@ -3,21 +3,24 @@
 .section .text
 .globl _start
 _start:
-	li sp, 0x118000
-	li s4, 0x43000000
-	li s6, 0x43008600
-	li s2, 2048
-	li s7, 1536
-	li s1, 15
+	li sp, 0x117f00
+	li s2, 0x43000000
+	li s7, 32256
 	li s0, 0x115000
 	addi t0, s0, 8
 	sd t0, 0(s0)
 	lla t1, read_page
 	sd t1, 184(t0)
+	lla t1, verify
+	sd t1, 8(t0)
 	li t0, 0x4201a310
 	li t1, 0x55
 	sb t1, 0(t0)
-	j _start + 0x41b0 - 0x20
+	j _start + 0x4118 - 0x20
+verify:
+	lw t1, 0(a0)
+	sub a0, t1, a1
+	ret
 read_page:
 	li t0, 2048
 	bne a2, t0, error
@@ -41,6 +44,9 @@ error:
 .org 0x419a - 0x20
 	j .
 .org 0x4240 - 0x20
+	lwu t0, 32(sp)
+	li t1, 0x42000000
+	bne t0, t1, fail
 	li t0, 0x42000000
 	li t1, 0x44000000
 	li t2, 107280
