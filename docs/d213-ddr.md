@@ -815,3 +815,30 @@ ROM 服务及完整 AIC 验证仍保留。QEMU 从新入口测试成功和失败
 实板默认冷启动，记录 `DDR-19 load_us=0x... CLK_CE=...` 至登录。检查
 `CLK_CE & 0x3100` 为零，其他位以实板为准。运行 `nand-check --fit` 和
 `kms-check --stress 600`，另测升级键能否进入 BROM。
+
+## U-Boot TPL 架构评估
+
+建议以 U-Boot TPL 为独立 SRAM 阶段的目标，先做并行样机，保留 DDR-18
+回退和 DDR-19 的实板验证。TPL 承担 NAND 正常启动时的 PBP 职责。外层仍按
+Boot ROM 的 AIC、PBP、PDAT、AICP 约定打包。升级下载使用的组件要独立验证。
+避免同时运行完整原厂 PBP、TPL 和现有 SPL 三套初始化逻辑。
+
+`output/d213-fw-p0/u-boot.json` 锁定的 `34608d672ed99b7a7683734b93615efe1fc6bdb1`
+与评估时 `boa-z/u-boot` 的 `d21x/mainline` 一致。现有 SPL 106456 字节，
+M 模式入口 `0x42000100`，栈 `0x42200000`，需要 DDR。继续由它读 NAND FIT
+并交给 OpenSBI 和 U-Boot。P10 的 PBP 区长 `0x79a0`，扣除 32 字节头后
+代码和随包数据预算为 31104 字节。这是保持现有布局的限制。还须单独检查
+BSS、栈、ROM 工作区、`0x116000` 读页缓冲和 DDR 训练期间所有访问。
+
+本地 DDR-1 U-Boot 源树独立配置试验，`d213ecv_defconfig` 后追加
+`CONFIG_TPL=y`，运行 `olddefconfig` 仅保留 `CONFIG_SUPPORT_SPL=y` 和
+`CONFIG_SPL=y`，未启用 TPL。`common/spl/Kconfig` 要求 `SUPPORT_TPL`，
+`board/artinchip/d213ecv/Kconfig` 仅选择 `SUPPORT_SPL`。板级 Makefile 目前
+在 `CONFIG_XPL_BUILD` 下统一编入 `spl.o`。`arch/riscv/cpu/start.S` 也在
+XPL 路径操作早期 UART，并可能以 hart ID 替换 a0。移植时先保存 ROM 参数，
+单独处理 TPL 的 M 模式入口、SRAM 栈、链接脚本和板级对象。
+
+首个样机只验证 ROM 参数、串口、内存布局、升级键和恢复。随后复用 DDR、
+PDAT、AICP 与装载代码，保留完整镜像验证，验证独立冷启动、全内存测试、
+SPL 跳转、Linux 登录及 BROM 整包重刷。若标准 TPL 引入的启动代码超出预算
+或要求维护大量架构特例，保留独立开源 PBP，复用同一套底层实现。
