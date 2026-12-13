@@ -11,7 +11,7 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
-当前 [P4.1 候选镜像](d213-p4.md)的外层 FIT 为 5,479,615 字节。[P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
+当前 [P4.2 候选镜像](d213-p4.md)的外层 FIT 为 5,479,711 字节。[P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
 
 只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 DDR PBP、现代 NAND SPL、
 厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
