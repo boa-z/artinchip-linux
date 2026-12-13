@@ -23,7 +23,7 @@ DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
 PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
-require(not LVDS or not (DISPLAY or DMA), 'LVDS requires PIO without QEMU fixtures')
+require(not (LVDS and DISPLAY), 'LVDS cannot use QEMU fixtures')
 PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-pm' if PM else '') + ('-dma' if DMA else '')
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
@@ -368,9 +368,10 @@ def smoke(mode, qemu, rom=None):
     import runpy
     import socket
     validate()
-    storage = mode == 'modern' and not (DISPLAY or LVDS)
+    storage = (mode == 'modern' and not DISPLAY) or (mode == 'falcon' and LVDS)
+    bad_block = mode == 'modern' and not DMA
     ecc = os.getenv('D21X_NAND_ECC') == '1'
-    require(not ecc or storage, 'ECC injection requires a standalone modern NAND test')
+    require(not ecc or (storage and mode == 'modern'), 'ECC injection requires a standalone modern NAND test')
     if ecc:
         from d21x_nand import PATTERN, check_recovery, ecc_options
     with tempfile.TemporaryDirectory() as tmp:
@@ -426,7 +427,7 @@ def smoke(mode, qemu, rom=None):
                     install(stream, key, data)
                 payload = (FALCON_FIT if mode == 'modern' else fit).read_bytes()
                 states = bytearray([1]) * 1024
-                if mode == 'modern' and not DMA:
+                if bad_block:
                     # The direct boot fixture can test MTD bad-block skipping independently
                     # of the vendor SPL. Leave a hole inside the embedded Linux FIT.
                     erase = 128 * 1024
@@ -577,13 +578,18 @@ def smoke(mode, qemu, rom=None):
             if storage:
                 if ecc:
                     check_recovery(serial, expect)
+                if DMA:
+                    # Exclude completions from UBI attach and the ECC fixture.
+                    readback_start = trace.stat().st_size
                 serial.write(b'nand-check --fit\r')
                 expect(b'kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)')
                 expect(sha256(FALCON_FIT).encode())
                 size = FALCON_FIT.stat().st_size
                 blocks = (size + 131071) // 131072
-                expect(f'Kernel FIT readback OK bytes={size} blocks={blocks} skipped={int(not DMA)}'.encode())
+                expect(f'Kernel FIT readback OK bytes={size} blocks={blocks} skipped={int(bad_block)}'.encode())
                 expect(b'm3-ram# ')
+                if DMA:
+                    readback_end = trace.stat().st_size
             if DISPLAY and mode == 'modern':
                 from d21x_display import check_peripherals
                 check_peripherals(d, serial, expect)
@@ -602,12 +608,19 @@ def smoke(mode, qemu, rom=None):
                 expect(busybox.encode() + b'  /bin/busybox')
         if mode != 'virt':
             if DMA:
-                pages = 0
-                with trace.open() as log:
+                pages = fit_pages = offset = 0
+                with trace.open('rb') as log:
                     for line in log:
-                        require('artinchip_dma_task_error' not in line, 'DMA descriptor error')
-                        if 'artinchip_dma_task_done channel 0 ' in line and 'length 2048 mode 0x4' in line:
+                        offset += len(line)
+                        require(b'artinchip_dma_task_error' not in line, 'DMA descriptor error')
+                        if b'artinchip_dma_task_done channel 0 ' in line and b'length 2048 mode 0x4' in line:
                             pages += 1
+                            if storage and readback_start < offset <= readback_end:
+                                fit_pages += 1
+                if storage:
+                    # Allow partial pages, but require at least one full pass worth of DMA.
+                    require(fit_pages >= size // 2048, 'Too few RX DMA pages during FIT readback')
+                    print('FIT readback RX DMA pages:', fit_pages)
                 require(pages >= 512, 'Too few SPI0 RX DMA completions')
                 print('RX DMA 2048-byte descriptors completed:', pages)
             if with_card:

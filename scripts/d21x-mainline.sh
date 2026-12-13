@@ -18,8 +18,8 @@ build=$work/build-$rev
 profile=d213-p0
 if [[ ${D21X_LVDS:-0} == 1 ]]; then
     profile=d213-lvds
-    if [[ ${D21X_DISPLAY_TEST:-0} == 1 || ${D21X_SPI_DMA:-0} == 1 ]]; then
-        echo 'The LVDS board profile requires NAND PIO and no QEMU fixtures' >&2
+    if [[ ${D21X_DISPLAY_TEST:-0} == 1 ]]; then
+        echo 'The LVDS board profile cannot use QEMU fixtures' >&2
         exit 2
     fi
 fi
