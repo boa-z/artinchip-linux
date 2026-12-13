@@ -31,6 +31,13 @@ void reg_write(uintptr_t addr, uint32_t value)
 	*reg(addr) = value;
 }
 
+static unsigned int dots;
+
+static void progress(void)
+{
+	dots++;
+}
+
 int main(void)
 {
 	const size_t n = (128U << 20) / sizeof(uint64_t);
@@ -58,6 +65,25 @@ int main(void)
 		assert(verify(ram, n, mask, &got) == n - 1 && got == ram[n - 1]);
 		ram[0] = ram[n / 2];
 		assert(verify(ram, n, mask, &got) == 0 && got == ram[n / 2]);
+	}
+	for (int full = 0; full <= 1; full++) {
+		for (int pass = 0; pass < 2; pass++) {
+			uint64_t mask = pass ? UINT64_MAX : 0;
+
+			dots = 0;
+			ram[1] = 42;
+			assert(cold_sweep(ram, n, mask, full, 0, progress) == n);
+			assert(cold_sweep(ram, n, mask, full, 1, progress) == n);
+			assert(dots == (full ? 32U : 0U));
+			if (full)
+				assert(verify(ram, n, mask, &got) == n);
+			else
+				assert(ram[1] == 42);
+			ram[n - 1] ^= 1;
+			assert(cold_sweep(ram, n, mask, full, 1, progress) == n - 1);
+			ram[0] = ram[n / 2];
+			assert(cold_sweep(ram, n, mask, full, 1, progress) == 0);
+		}
 	}
 	free(ram);
 	puts("D213 port checks and host 128 MiB patterns with injected errors OK");

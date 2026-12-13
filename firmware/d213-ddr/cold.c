@@ -54,55 +54,86 @@ void pll_sample(unsigned int stage, uint32_t ticks, uint32_t gen,
 	text("\r\n");
 }
 
+static void progress(void)
+{
+	put('.');
+}
+
+static int full_requested(void)
+{
+	uint32_t start;
+
+	text("DDR-9 2s: T=full test, default sample\r\n");
+	start = reg_read(0x19050008);
+	for (unsigned int i = 0; i < 50000000; i++) {
+		if (reg_read(0x19050008) - start >= 8000000)
+			break;
+		if ((reg_read(UART + 0x14) & 1) && (reg_read(UART) & 0xff) == 'T')
+			return 1;
+	}
+	return 0;
+}
+
+static __attribute__((noinline)) long check_ram(int full)
+{
+	volatile uint64_t *base = (volatile uint64_t *)0x40000000UL;
+	const size_t words = (128UL << 20) / sizeof(*base);
+
+	for (unsigned int pass = 0; pass < 2; pass++) {
+		uint64_t invert = pass ? UINT64_MAX : 0;
+		size_t i;
+
+		text(pass ? "DDR-9 inverse write" : "DDR-9 address write");
+		cold_sweep(base, words, invert, full, 0, progress);
+		__asm__ volatile ("fence iorw, iorw" ::: "memory");
+		text(" verify");
+		i = cold_sweep(base, words, invert, full, 1, progress);
+		if (i != words) {
+			show(" FAIL addr=", (uintptr_t)&base[i]);
+			text("\r\n");
+			return 0;
+		}
+		text(" OK\r\n");
+	}
+	text(full ? "DDR-9 128 MiB x2 PASS\r\n" : "DDR-9 sample x2 PASS\r\n");
+	return 128;
+}
+
 /* P10 passes the converted MHz and type in the first two words and
  * expects the capacity in MiB, or zero on error. Keep the caller's stack. */
 __attribute__((section(".text.entry"), used))
 long cold(unsigned long channel, const uint32_t *profile)
 {
-	volatile uint64_t *base = (volatile uint64_t *)0x40000000UL;
-	const size_t words = (128UL << 20) / sizeof(*base);
+	int full;
 	uintptr_t cache;
 	int rc;
 
-	text("DDR-8 cold DDR3\r\n");
+	text("DDR-9 cold DDR3\r\n");
 	__asm__ volatile ("csrr %0, 0x7c1" : "=r"(cache));
 	show("MHCR=", cache);
 	show(" CLK_DDR=", reg_read(0x18020210));
 	show(" GEN=", reg_read(0x18020020));
 	text("\r\n");
 	if (channel || profile[0] != 600 || profile[1] != 3 || (cache & 2)) {
-		text("DDR-8 profile/cache rejected\r\n");
+		text("DDR-9 profile/cache rejected\r\n");
 		return 0;
 	}
+	full = full_requested();
+	text(full ? "DDR-9 full\r\n" : "DDR-9 sample\r\n");
 	rc = restart_pll(1);
-	show("DDR-8 PLL rc=", rc);
+	show("DDR-9 PLL rc=", rc);
 	text("\r\n");
 	if (rc || !retrain_setup()) {
-		text("DDR-8 setup failed\r\n");
+		text("DDR-9 setup failed\r\n");
 		return 0;
 	}
-	text("DDR-8 train\r\n");
+	text("DDR-9 train\r\n");
 	rc = training_handshake(1000000);
-	show("DDR-8 result=", rc);
+	show("DDR-9 result=", rc);
 	show(" PGSR0=", reg_read(0x18500010));
 	show(" STAT=", reg_read(0x18400004));
 	text("\r\n");
 	if (rc || !open_ports(1000000))
 		return 0;
-	for (unsigned int pass = 0; pass < 2; pass++) {
-		uint64_t invert = pass ? UINT64_MAX : 0, observed;
-		size_t i;
-
-		text(pass ? "DDR-8 inverse\r\n" : "DDR-8 address\r\n");
-		fill(base, words, invert);
-		__asm__ volatile ("fence iorw, iorw" ::: "memory");
-		i = verify(base, words, invert, &observed);
-		if (i != words) {
-			show("DDR-8 FAIL addr=", (uintptr_t)&base[i]);
-			text("\r\n");
-			return 0;
-		}
-	}
-	text("DDR-8 128 MiB x2 PASS\r\n");
-	return 128;
+	return check_ram(full);
 }

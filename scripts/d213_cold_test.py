@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-8 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-9 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import tempfile
@@ -11,7 +11,7 @@ from d213_ddrc_trace import check
 from firmware import nand_config, verify_image
 
 
-def main(qemu, image):
+def run(qemu, image, full):
     verified = verify_image(image, allow_system_update=True, full_falcon=True)
     parts = read_components(image, verified, 'artinchip-flash', falcon=True)
     with tempfile.TemporaryDirectory() as work:
@@ -30,13 +30,18 @@ def main(qemu, image):
                '-drive', f'if=none,id=nand,format=raw,snapshot=on,file={raw}',
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-trace', 'enable=memory_region_ops_write', '-D', str(trace)]
-        with console(cmd, timeout=8) as (expect, _):
-            expect(b'DDR-8 cold DDR3')
-            expect(b'DDR-8 PLL rc=00000000')
-            expect(b'DDR-8 result=00000002 PGSR0=00000000')
+        with console(cmd, timeout=8) as (expect, serial):
+            expect(b'DDR-9 cold DDR3')
+            expect(b'DDR-9 2s:')
+            if full:
+                serial.write(b'T')
+            expect(b'DDR-9 full' if full else b'DDR-9 sample')
+            expect(b'DDR-9 PLL rc=00000000')
+            expect(b'DDR-9 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], Path(sys.argv[2]))
+    for full in (False, True):
+        run(sys.argv[1], Path(sys.argv[2]), full)
