@@ -157,3 +157,5 @@
 	};
 };
 #endif
+
+#include "touch.dtsi"

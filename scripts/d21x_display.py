@@ -63,7 +63,22 @@ def check_jpeg_pixels(pixels):
                         f'JPEG scanout differs at x={x} row={row} channel={channel}')
 
 
-def check_display(directory, serial, expect, *, peripherals=False, jpeg=False):
+def check_direct_pixels(pixels, frame):
+    require(len(pixels) == 1024 * 600 * 3, 'Truncated NV12 scanout')
+    colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0))
+    marker = frame ^ (frame >> 1)
+    for y in range(8, 600, 16):
+        for x in range(8, 1024, 16):
+            index = 2 * (y >= 304) + (x >= 512)
+            if y < 16 and x < 320:
+                index = 2 + ((marker >> (x // 16)) & 1)
+            pos = (y * 1024 + x) * 3
+            rgb = pixels[pos:pos + 3]
+            require(all(abs(a - b) <= 4 for a, b in zip(rgb, colors[index])),
+                    f'NV12 frame {frame} pixel {x},{y} got {rgb.hex()}, expected {colors[index]}')
+
+
+def check_display(directory, serial, expect, *, peripherals=False, jpeg=False, touch=False):
     image = directory / 'screen.ppm'
     with socket.socket(socket.AF_UNIX) as sock, sock.makefile('rb') as stream:
         sock.settimeout(8)
@@ -79,6 +94,19 @@ def check_display(directory, serial, expect, *, peripherals=False, jpeg=False):
                     return
 
         execute('qmp_capabilities')
+        if touch:
+            serial.write(b'for e in /sys/class/input/event*; do if grep -q Goodix "$e/device/name"; '
+                         b'then touch-test /dev/input/${e##*/}; fi; done\r')
+            expect(b'Drag one finger')
+            for pos, x in ((8192, 256), (24576, 768)):
+                execute('input-send-event', events=[
+                    dict(type='abs', data=dict(axis='x', value=pos)),
+                    dict(type='abs', data=dict(axis='y', value=16384)),
+                    dict(type='btn', data=dict(button='left', down=True))])
+                expect(f'x={x} y=300'.encode())
+            execute('input-send-event', events=[dict(type='btn', data=dict(button='left', down=False))])
+            expect(b'GT911 drag and release OK')
+            expect(b'# ')
         if peripherals:
             # The boot-time PLIC write is already logged. Avoid tracing every
             # audio FIFO write during playback. DMA task tracing is independent.
@@ -125,6 +153,17 @@ def check_display(directory, serial, expect, *, peripherals=False, jpeg=False):
         if jpeg:
             expect(b'# ')
             print('JPEG quadrants and reference bars verified across four flips')
+            serial.write(b'kms-check --nv12-step "$ve"\r')
+            for frame in range(1, 5):
+                expect(f'Direct NV12 frame {frame} sequence '.encode())
+                execute('screendump', filename=str(image))
+                magic, size, depth, pixels = image.read_bytes().split(b'\n', 3)
+                require((magic, size, depth) == (b'P6', b'1024 600', b'255'), 'Wrong video geometry')
+                check_direct_pixels(pixels, frame)
+                serial.write(b'\r')
+            expect(b'VE NV12 direct KMS scanout OK')
+            expect(b'# ')
+            print('Direct NV12 quadrant and frame markers verified')
             return
         expect(b'm3-ram# ')
         if not peripherals:

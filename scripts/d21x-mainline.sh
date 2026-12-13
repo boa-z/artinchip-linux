@@ -35,6 +35,10 @@ if [[ ${D21X_GE:-0} == 1 ]]; then profile+=-ge; fi
 if [[ ${D21X_PM:-0} == 1 ]]; then profile+=-pm; fi
 if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile+=-dma; fi
 if [[ ${D21X_BOARD_IO:-0} == 1 ]]; then profile+=-io; fi
+if [[ ${D21X_TOUCH:-0} == 1 ]]; then
+    profile+=-touch
+    build+=-touch
+fi
 if [[ ${D21X_TEST_SD_WRITE:-0} == 1 ]]; then
     profile+=-sd-write
     build+=-sd-write
@@ -46,7 +50,7 @@ export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=${CROSS_
 export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
 export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
 prepare() {
-    local tools=(nand-check kms-check qemu-peripherals can-test ve-test ge-test i2s-test)
+    local tools=(nand-check kms-check qemu-peripherals can-test ve-test ge-test i2s-test touch-test)
     mkdir -p "$build"
     src=$(python3 scripts/components.py prepare linux "$work")
     if [[ ! -x $br/target/bin/busybox && -z ${BUILDROOT_OUT:-} ]]; then
@@ -78,10 +82,12 @@ prepare() {
             echo "slink /bin/$app busybox 0777 0 0"
         done
     } > "$build/ramfs.list"
-    local fragment=$board/kernel.config
+    local fragment=$build/board.config
+    cp "$board/kernel.config" "$fragment"
+    if [[ ${D21X_TOUCH:-0} == 1 ]]; then
+        cat "$board/touch.config" >> "$fragment"
+    fi
     if [[ ${D21X_TEST_SD_WRITE:-0} == 1 ]]; then
-        fragment=$build/sd-write.config
-        cat "$board/kernel.config" > "$fragment"
         echo CONFIG_MMC_ARTINCHIP_D21X_WRITE=y >> "$fragment"
     fi
     make -C "$src" O="$build" LOCALVERSION= KCONFIG_ALLCONFIG="$fragment" alldefconfig
@@ -109,7 +115,7 @@ case ${1:-build} in
     build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)
         make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
-            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml:thermal-zones.yaml' \
+            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml:goodix.yaml:thermal-zones.yaml' \
             dt_binding_check dtbs_check
         trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")
         if [[ ${2:-} == falcon ]]; then

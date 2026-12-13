@@ -10,12 +10,12 @@
 /* DC categories 0..8 have four-bit codes equal to the category. The
  * only AC symbol is end-of-block, encoded as one zero bit.
  */
-static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame)
+static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame, int width, int height)
 {
-	static const uint8_t header[] = {
+	const uint8_t header[] = {
 		0xff, 0xd8, 0xff, 0xdb, 0, 67, 0, [7 ... 70] = 8,
-		0xff, 0xc0, 0, 17, 8, JPEG_HEIGHT >> 8, JPEG_HEIGHT & 255,
-		JPEG_WIDTH >> 8, JPEG_WIDTH & 255, 3, 1, 0x22, 0, 2, 0x11, 0, 3, 0x11, 0,
+		0xff, 0xc0, 0, 17, 8, height >> 8, height & 255,
+		width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 0, 3, 0x11, 0,
 		0xff, 0xc4, 0, 28, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		0, 1, 2, 3, 4, 5, 6, 7, 8,
 		0xff, 0xc4, 0, 28, 1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -24,7 +24,7 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame
 		0xff, 0xc4, 0, 20, 0x11, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0,
 	};
-	/* Full-range Y, Cb, Cr. The horizontal seam is at MCU row 9 (y=144). */
+	/* Full-range Y, Cb, Cr. Split the image on MCU boundaries. */
 	static const uint8_t colors[][3] = {
 		{ 76, 85, 255 }, { 150, 44, 21 }, /* red, green */
 		{ 29, 255, 107 }, { 226, 0, 149 }, /* blue, yellow */
@@ -35,11 +35,11 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame
 	unsigned int bits = 0, count = 0, pos = sizeof(header);
 
 	/* Six blocks of at most 13 bits per MCU, plus byte stuffing and EOI. */
-	CHECK(size >= pos + 2 * ((JPEG_WIDTH / 16 * (JPEG_HEIGHT / 16) * 6 * 13 + 7) / 8) + 2);
+	CHECK(size >= pos + 2 * ((width / 16 * (height / 16) * 6 * 13 + 7) / 8) + 2);
 	memcpy(buf, header, pos);
-	for (int y = 0; y < JPEG_HEIGHT / 16; y++) {
-		for (int x = 0; x < JPEG_WIDTH / 16; x++) {
-			int index = 2 * (y >= JPEG_HEIGHT / 32) + (x >= JPEG_WIDTH / 32);
+	for (int y = 0; y < height / 16; y++) {
+		for (int x = 0; x < width / 16; x++) {
+			int index = 2 * (y >= height / 32) + (x >= width / 32);
 
 			if (frame && !y && x < JPEG_MARKER_BITS)
 				index = 2 + ((marker >> x) & 1);
@@ -76,12 +76,12 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame
 	return pos;
 }
 
-static int jpeg_frame(const char *ve, unsigned int frame)
+static int jpeg_frame(const char *ve, unsigned int frame, int width, int height)
 {
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	struct v4l2_format fmt = { .type = out, .fmt.pix = {
-		.width = JPEG_WIDTH, .height = JPEG_HEIGHT,
-		.pixelformat = V4L2_PIX_FMT_JPEG, .sizeimage = 16384 } };
+		.width = width, .height = height,
+		.pixelformat = V4L2_PIX_FMT_JPEG, .sizeimage = width == JPEG_WIDTH ? 16384 : 65536 } };
 	struct v4l2_requestbuffers req = { .count = 1, .type = out, .memory = V4L2_MEMORY_MMAP };
 	struct v4l2_buffer src = { .type = out, .memory = V4L2_MEMORY_MMAP };
 	struct v4l2_buffer dst = { .type = cap, .memory = V4L2_MEMORY_MMAP };
@@ -99,16 +99,16 @@ static int jpeg_frame(const char *ve, unsigned int frame)
 	fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_NV12;
 	CHECK(!ioctl(fd, VIDIOC_S_FMT, &fmt));
 	CHECK(fmt.fmt.pix.pixelformat == V4L2_PIX_FMT_NV12 &&
-	      fmt.fmt.pix.width == JPEG_WIDTH && fmt.fmt.pix.height == JPEG_HEIGHT &&
-	      fmt.fmt.pix.bytesperline == JPEG_WIDTH &&
-	      fmt.fmt.pix.sizeimage == JPEG_WIDTH * JPEG_HEIGHT * 3 / 2);
+	      fmt.fmt.pix.width == (unsigned int)width && fmt.fmt.pix.height == (unsigned int)height &&
+	      fmt.fmt.pix.bytesperline == (unsigned int)width &&
+	      fmt.fmt.pix.sizeimage == (unsigned int)width * height * 3 / 2);
 	CHECK(!ioctl(fd, VIDIOC_REQBUFS, &req));
 	req.type = cap;
 	CHECK(!ioctl(fd, VIDIOC_REQBUFS, &req));
 	CHECK(!ioctl(fd, VIDIOC_QUERYBUF, &src));
 	buf = mmap(NULL, src.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, src.m.offset);
 	CHECK(buf != MAP_FAILED);
-	src.bytesused = jpeg_quadrants(buf, src.length, frame);
+	src.bytesused = jpeg_quadrants(buf, src.length, frame, width, height);
 	CHECK(!munmap(buf, src.length));
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &src));
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &dst));

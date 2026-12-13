@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Run from the P7 read-only login. All persistent media access is read-only.
+# Run from the P7 or P8 read-only login. All persistent media access is read-only.
 set -eu
 [ "$(cat /proc/1/comm)" = init ]
 grep '^ubi0:rootfs / ubifs ro,' /proc/mounts
@@ -30,13 +30,24 @@ versions
 before=$(irq_count dma-controller)
 fit=$(nand-check --fit)
 echo "$fit"
-echo "$fit" | grep '^bb9549430b196938bb2b577b6f1e2af7e106fa0e6645860c68062d39c599af18  -$'
+case "${1:-p8}" in
+    p7) digest=bb9549430b196938bb2b577b6f1e2af7e106fa0e6645860c68062d39c599af18 ;;
+    p8) digest=5fa85d6e5fb63f604bb4f873c5ee9f6ea324785317a3691af1151edc93707c3d ;;
+    *) exit 2 ;;
+esac
+echo "$fit" | grep "^$digest  -$"
 [ "$(irq_count dma-controller)" -gt "$before" ]
 ge-test "$ge"
 ve-test --stress 100 "$ve"
 kms-check --stress 600
 v0=$(irq_count 18c00000)
 g0=$(irq_count 18b00000)
+if [ "${1:-p8}" = p8 ]; then
+    kms-check --nv12 "$ve"
+    [ "$(( $(irq_count 18c00000) - v0 ))" -eq 4 ]
+    [ "$(irq_count 18b00000)" -eq "$g0" ]
+    v0=$(irq_count 18c00000)
+fi
 kms-check --jpeg-stress 30 "$ve" "$ge"
 versions
 [ "$(( $(irq_count 18c00000) - v0 ))" -eq 30 ]
@@ -45,4 +56,4 @@ dmesg | grep "cannot reserve enough PEBs" || true
 if dmesg | grep -v "ubi0 warning: .*cannot reserve enough PEBs for bad PEB handling, reserved 10, need 20$" | grep -Ei 'underflow|nobody cared|disabling irq|timed out|timeout transferring|ge job failed|JPEG failed|I/O error|Oops:|WARNING:'; then
     exit 1
 fi
-echo 'P7 NAND DMA and JPEG display checks passed'
+echo "${1:-p8} NAND DMA and JPEG display checks passed"

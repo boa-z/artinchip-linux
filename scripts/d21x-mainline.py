@@ -19,6 +19,7 @@ from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_co
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
+TOUCH = os.environ.get('D21X_TOUCH') == '1'
 BOARD_IO = os.environ.get('D21X_BOARD_IO') == '1'
 SD_WRITE = os.environ.get('D21X_TEST_SD_WRITE') == '1'
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
@@ -27,15 +28,17 @@ GE = os.environ.get('D21X_GE') == '1'
 VE = os.environ.get('D21X_VE') == '1'
 PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
+require(not TOUCH or LVDS, 'J4 needs the LCD supply')
 require(not ((LVDS or BOARD_IO) and DISPLAY), 'Physical board profiles cannot use QEMU fixtures')
 PROFILE = 'd213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0'
-for enabled, suffix in ((VE, '-ve'), (GE, '-ge'), (PM, '-pm'), (DMA, '-dma'), (BOARD_IO, '-io'), (SD_WRITE, '-sd-write')):
+for enabled, suffix in ((VE, '-ve'), (GE, '-ge'), (PM, '-pm'), (DMA, '-dma'), (BOARD_IO, '-io'),
+                        (TOUCH, '-touch'), (SD_WRITE, '-sd-write')):
     if enabled:
         PROFILE += suffix
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
-BUILD = BSP / 'd213-p0' / ('build-' + revision('linux') + ('-sd-write' if SD_WRITE else ''))
+BUILD = BSP / 'd213-p0' / ('build-' + revision('linux') + ('-touch' if TOUCH else '') + ('-sd-write' if SD_WRITE else ''))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
@@ -64,6 +67,12 @@ def check_board_options(tree):
     if LVDS:
         require(fdtget(tree, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
                 'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
+    i2c = '/soc/i2c@19223000'
+    require(('touchscreen@5d' in output('fdtget', '-l', tree, i2c).splitlines()) == TOUCH,
+            'Unexpected J4 touch module')
+    if TOUCH:
+        require(fdtget(tree, i2c + '/touchscreen@5d', 'compatible') == 'goodix,gt911' and
+                'CONFIG_TOUCHSCREEN_GOODIX=y' in CONFIG.read_text().splitlines(), 'Missing GT911 support')
     if PM:
         require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
                 set(CONFIG.read_text().splitlines()), 'Missing thermal calibration support')
@@ -150,6 +159,7 @@ def pack(rev):
         f'reg = <0x{part["offset"]:x} 0x{part["size"]:x}>; read-only; }};\n'
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
+                                   *(['-DD21X_TOUCH'] if TOUCH else []),
                                    *(['-DD21X_BOARD_IO'] if BOARD_IO else []),
                                    *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
                                    *(['-DD21X_GE'] if GE else []),
@@ -443,7 +453,7 @@ def root_digest(mode):
 
 def check_auto_boot(cmd, raw, before, mode):
     from d21x_console import console
-    with console(cmd, timeout=180, reject=(b'Kernel panic', b'm3-ram#', b'UBIFS error',
+    with console(cmd, timeout=180, reject=(b'Kernel panic', b'WARNING:', b'm3-ram#', b'UBIFS error',
                                          b'RX DMA timeout', b'Login incorrect', b'seedrng:',
                                          b'mount: mounting', b'scanout underflow', b'nobody cared',
                                          b'Disabling IRQ', b'JPEG failed:', b'D213 JPEG M2M FAIL',
@@ -489,7 +499,7 @@ def check_auto_boot(cmd, raw, before, mode):
             expect(b'# ')
         if VE and GE and LVDS:
             from d21x_display import check_display
-            check_display(raw.parent, serial, expect, jpeg=True)
+            check_display(raw.parent, serial, expect, jpeg=True, touch=TOUCH)
             serial.write(b'kms-check --jpeg-functional 30 "$ve" "$ge"\r')
             expect(b'JPEG stress frames=30 pixel checks OK')
             expect(b'KMS stress flips=30 ')

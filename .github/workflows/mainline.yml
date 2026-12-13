@@ -115,6 +115,19 @@ jobs:
           if [ "$D21X_SPI_DMA" = 1 ]; then
             D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
           fi
+      - name: Check the optional GT911 module with LVDS and video scanout
+        if: matrix.mode == 'rx-dma'
+        env:
+          D21X_LVDS: '1'
+          D21X_BOARD_IO: '1'
+          D21X_PM: '1'
+          D21X_VE: '1'
+          D21X_GE: '1'
+          D21X_TOUCH: '1'
+        run: |
+          for step in build pack verify falcon-fit; do "$MAINLINE" "$step"; done
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
       - name: Verify D213 CPU selection, SID filtering and thermal calibration
         if: matrix.mode == 'pio'
         env:

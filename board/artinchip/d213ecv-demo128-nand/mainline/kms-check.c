@@ -245,7 +245,7 @@ static uint32_t bars(int fd, unsigned int invert, const char *ge, int marker)
 
 static uint32_t jpeg_fb(int fd, const char *ve, const char *ge, unsigned int frame)
 {
-	int input = jpeg_frame(ve, frame);
+	int input = jpeg_frame(ve, frame, JPEG_WIDTH, JPEG_HEIGHT);
 	uint32_t handle = transform(fd, ge, input, 1, frame);
 
 	CHECK(!close(input));
@@ -265,7 +265,7 @@ static void modeset(int fd, struct drm_mode_crtc *request)
 }
 
 /* Discover property IDs on this device. They are not stable across boots. */
-static uint32_t property(int fd, uint32_t object, uint32_t type, const char *name)
+static uint32_t property_value(int fd, uint32_t object, uint32_t type, const char *name, uint64_t *value)
 {
 	uint32_t ids[64];
 	uint64_t values[64];
@@ -280,10 +280,44 @@ static uint32_t property(int fd, uint32_t object, uint32_t type, const char *nam
 		struct drm_mode_get_property prop = { .prop_id = ids[i] };
 
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPROPERTY, &prop));
-		if (!strcmp(prop.name, name))
+		if (!strcmp(prop.name, name)) {
+			if (value)
+				*value = values[i];
 			return prop.prop_id;
+		}
 	}
 	fprintf(stderr, "Missing property %s on object %u\n", name, object);
+	exit(1);
+}
+
+static uint32_t property(int fd, uint32_t object, uint32_t type, const char *name)
+{
+	return property_value(fd, object, type, name, NULL);
+}
+
+static uint32_t find_plane(int fd, uint32_t format, uint64_t type)
+{
+	uint32_t ids[16], formats[64];
+	struct drm_mode_get_plane_res planes = {
+		.plane_id_ptr = (uintptr_t)ids, .count_planes = 16,
+	};
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &planes) && planes.count_planes <= 16);
+	for (unsigned int i = 0; i < planes.count_planes; ++i) {
+		struct drm_mode_get_plane plane = {
+			.plane_id = ids[i], .format_type_ptr = (uintptr_t)formats, .count_format_types = 64,
+		};
+		uint64_t actual;
+
+		property_value(fd, ids[i], DRM_MODE_OBJECT_PLANE, "type", &actual);
+		if (actual != type)
+			continue;
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &plane) && plane.count_format_types <= 64);
+		for (unsigned int j = 0; j < plane.count_format_types; ++j)
+			if ((plane.possible_crtcs & 1) && formats[j] == format)
+				return ids[i];
+	}
+	fprintf(stderr, "No KMS plane type %llu for fourcc %#x\n", (unsigned long long)type, format);
 	exit(1);
 }
 
@@ -295,9 +329,6 @@ static struct primary atomic_modeset(int fd, uint32_t connector, struct drm_mode
 {
 	struct drm_set_client_cap cap = { .capability = DRM_CLIENT_CAP_ATOMIC, .value = 1 };
 	struct primary primary = {0};
-	struct drm_mode_get_plane_res planes = {
-		.plane_id_ptr = (uintptr_t)&primary.plane, .count_planes = 1,
-	};
 	struct drm_mode_create_blob blob = { .data = (uintptr_t)&set->mode, .length = sizeof(set->mode) };
 	struct drm_mode_destroy_blob drop;
 	struct drm_mode_crtc actual = { .crtc_id = set->crtc_id };
@@ -317,7 +348,7 @@ static struct primary atomic_modeset(int fd, uint32_t connector, struct drm_mode
 	};
 
 	CHECK(!ioctl(fd, DRM_IOCTL_SET_CLIENT_CAP, &cap));
-	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANERESOURCES, &planes) && planes.count_planes == 1);
+	primary.plane = find_plane(fd, DRM_FORMAT_XRGB8888, 1);
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_CREATEPROPBLOB, &blob));
 	values[2] = blob.blob_id;
 	ids[2] = primary.plane;
@@ -356,6 +387,86 @@ static void atomic_flip(int fd, struct primary *primary, uint64_t fb, uint64_t c
 	};
 
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+}
+
+/* Import a single NV12 DMA-BUF. Keep only the KMS FB reference. */
+static uint32_t direct_fb(int fd, const char *ve, unsigned int frame)
+{
+	struct drm_prime_handle prime = { .fd = jpeg_frame(ve, frame, WIDTH, 608) };
+	struct drm_mode_fb_cmd2 fb = {
+		.width = WIDTH, .height = 608, .pixel_format = DRM_FORMAT_NV12,
+		.pitches = { WIDTH, WIDTH }, .offsets = { 0, WIDTH * 608 },
+	};
+	struct drm_gem_close release = {0};
+
+	CHECK(!ioctl(fd, DRM_IOCTL_PRIME_FD_TO_HANDLE, &prime));
+	CHECK(!close(prime.fd));
+	fb.handles[0] = fb.handles[1] = release.handle = prime.handle;
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_ADDFB2, &fb));
+	CHECK(!ioctl(fd, DRM_IOCTL_GEM_CLOSE, &release));
+	return fb.fb_id;
+}
+
+static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const char *ve, int step)
+{
+	static const char *const names[] = {
+		"FB_ID", "CRTC_ID", "SRC_X", "SRC_Y", "SRC_W", "SRC_H",
+		"CRTC_X", "CRTC_Y", "CRTC_W", "CRTC_H", "COLOR_RANGE",
+	};
+	uint32_t ids[] = { primary.plane, find_plane(fd, DRM_FORMAT_NV12, 0) };
+	uint32_t counts[] = { 2, 11 }, props[13], last = 0, sequence = 0;
+	uint64_t vals[] = { 0, 0, 0, crtc, 0, 0, WIDTH << 16, HEIGHT << 16,
+			    0, 0, WIDTH, HEIGHT, 1 }; /* Full-range JPEG */
+	struct drm_mode_atomic req = {
+		.count_objs = 2, .objs_ptr = (uintptr_t)ids, .count_props_ptr = (uintptr_t)counts,
+		.props_ptr = (uintptr_t)props, .prop_values_ptr = (uintptr_t)vals,
+	};
+	struct pollfd ready = { .fd = fd, .events = POLLIN };
+
+	for (unsigned int i = 0; i < 13; i++)
+		props[i] = property(fd, ids[i >= 2], DRM_MODE_OBJECT_PLANE, names[i < 2 ? i : i - 2]);
+	for (unsigned int i = 1; i <= 4; i++) {
+		struct drm_event_vblank event;
+		struct drm_mode_get_plane plane = { .plane_id = ids[1] };
+
+		vals[2] = direct_fb(fd, ve, i);
+		if (i == 1) {
+			req.flags = DRM_MODE_ATOMIC_TEST_ONLY;
+			/* An odd crop origin would split a chroma sample. */
+			vals[5] = 1 << 16;
+			CHECK(ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req) < 0 && errno == EINVAL);
+			vals[5] = 0;
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+		}
+		req.flags = DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT;
+		req.user_data = i;
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
+		CHECK(poll(&ready, 1, 3000) == 1);
+		CHECK(read(fd, &event, sizeof(event)) == sizeof(event));
+		CHECK(event.base.type == DRM_EVENT_FLIP_COMPLETE && event.user_data == i);
+		CHECK(event.crtc_id == crtc && (!last || (int32_t)(event.sequence - sequence) > 0));
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &plane));
+		CHECK(plane.fb_id == vals[2] && plane.crtc_id == crtc);
+		if (last)
+			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &last));
+		last = vals[2];
+		sequence = event.sequence;
+		printf("Direct NV12 frame %u sequence %u\n", i, sequence);
+		fflush(stdout);
+		if (step)
+			CHECK(getchar() != EOF);
+		else
+			sleep(1);
+	}
+	struct drm_mode_crtc disable = { .crtc_id = crtc };
+
+	/* RMFB must detach an active overlay even with no primary plane. */
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &last));
+	struct drm_mode_get_plane video = { .plane_id = ids[1] };
+
+	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &video) && !video.fb_id && !video.crtc_id);
+	modeset(fd, &disable);
+	puts("VE NV12 direct KMS scanout OK");
 }
 
 static void display_state(void)
@@ -405,6 +516,7 @@ int main(int argc, char **argv)
 	struct primary primary = {0};
 	uint64_t last_us = 0;
 	int slow = 0;
+	int direct = argc == 3 && (!strcmp(argv[1], "--nv12") || !strcmp(argv[1], "--nv12-step"));
 	int functional = argc == 5 && !strcmp(argv[1], "--jpeg-functional");
 	int pipeline = functional || (argc == 5 && !strcmp(argv[1], "--jpeg-stress"));
 	int jpeg = argc == 4 && (!strcmp(argv[1], "--jpeg") || !strcmp(argv[1], "--jpeg-step"));
@@ -417,8 +529,8 @@ int main(int argc, char **argv)
 		stress = stress_count(argv[2], 60);
 	else if (pipeline)
 		stress = stress_count(argv[2], 2);
-	else if (!jpeg && argc != 1 && !(step && argc <= 3)) {
-		fputs("Usage: kms-check [--step [GE]|--stress N|--jpeg[-step] VE GE|"
+	else if (!direct && !jpeg && argc != 1 && !(step && argc <= 3)) {
+		fputs("Usage: kms-check [--nv12[-step] VE|--step [GE]|--stress N|--jpeg[-step] VE GE|"
 		      "--jpeg-{stress,functional} N VE GE]\n", stderr);
 		return 2;
 	}
@@ -443,12 +555,19 @@ int main(int argc, char **argv)
 
 	fb[0] = bars(fd, 0, NULL, 0);
 	/* Rotation reverses the bars (xor 7) and swaps the halves (xor 3). */
-	if (!pipeline)
+	if (!direct && !pipeline)
 		fb[1] = jpeg ? jpeg_fb(fd, argv[2], argv[3], 0) :
 			bars(fd, stress ? 0 : (ge ? 3 : 7), ge, stress != 0);
 	puts("KMS PRIME shared mappings OK");
 	disable.crtc_id = set.crtc_id = crtc;
 	set.fb_id = fb[0];
+	if (direct) {
+		primary = atomic_modeset(fd, connector, &set);
+		direct_scanout(fd, primary, crtc, argv[2], !strcmp(argv[1], "--nv12-step"));
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[0]));
+		CHECK(!close(fd));
+		return 0;
+	}
 	if (stress)
 		primary = atomic_modeset(fd, connector, &set);
 	else

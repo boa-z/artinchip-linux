@@ -10,13 +10,7 @@ the option off for other modules or an unpopulated connector.
 ## Before selecting the option
 
 Check the module marking or capture the product ID from the Luban boot
-log. Alternatively, on the existing LVDS image with no touch driver bound,
-compile `touch-test.c` from `board/artinchip/d213ecv-demo128-nand/mainline`
-with the target compiler and copy the executable to RAM.
-
-```sh
-riscv64-linux-gcc -Wall -Wextra -O2 -static -s touch-test.c -o touch-test
-```
+log. The P8 LVDS image includes `touch-test` with the driver disabled by default.
 
 Confirm `cat /sys/bus/i2c/devices/i2c-3/name` refers to the expected
 controller and the J4 module is the only client at the address under test.
@@ -25,13 +19,13 @@ From a second shell, or with the display test waiting for input on a FIFO,
 run the following during the active display interval.
 
 ```sh
-./touch-test --identify /dev/i2c-3
+touch-test --identify /dev/i2c-3
 ```
 
 The probe selects register 0x8140 then reads six bytes with repeated START.
 It does not force ownership, change GPIO levels or upload configuration.
 If the unstrapped module starts at the alternate address, try
-`./touch-test --identify /dev/i2c-3 0x14`. A GT911 returns `39 31 31 00`.
+`touch-test --identify /dev/i2c-3 0x14`. A GT911 returns `39 31 31 00`.
 The four-byte check distinguishes GT9110. A NACK is inconclusive. Check
 supply, cable orientation and reset timing before selecting a compatible.
 
@@ -61,8 +55,9 @@ blanking and repeated modesets for that change in power sequencing.
 
 ## Test the identified module
 
-Merge `touch.config` with the board kernel fragment, include `touch.dtsi`
-after `lvds.dtsi` and define `D21X_LVDS` and `D21X_TOUCH`. The board kernel
+Set `D21X_TOUCH=1` alongside `D21X_LVDS=1` before the [P8 build](d213-p8.md).
+The build uses its own kernel output, merges `touch.config` and includes
+`touch.dtsi`. The board kernel
 already enables evdev and I2C character devices. Use the upstream Goodix
 driver with the module's stored configuration. Capture the boot log and
 match the event number to `Goodix Capacitive TouchScreen`.
@@ -71,7 +66,7 @@ match the event number to `Goodix Capacitive TouchScreen`.
 dmesg | grep -i goodix
 cat /proc/bus/input/devices
 cat /proc/interrupts
-./touch-test /dev/input/event1
+touch-test /dev/input/event1
 cat /proc/interrupts
 ```
 
