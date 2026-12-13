@@ -10,12 +10,12 @@ from firmware import require
 
 
 @contextmanager
-def console(cmd, *, reject=()):
+def console(cmd, *, reject=(), timeout=120):
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, bufsize=0) as proc, selectors.DefaultSelector() as sel:
         sel.register(proc.stdout, selectors.EVENT_READ)
         pending = bytearray()
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + timeout
 
         def expect(token):
             while token not in pending:

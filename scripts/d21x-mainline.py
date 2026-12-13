@@ -353,6 +353,11 @@ def smoke(mode, qemu, rom=None):
     import runpy
     import socket
     validate()
+    storage = mode == 'modern' and not (DISPLAY or LVDS)
+    ecc = os.getenv('D21X_NAND_ECC') == '1'
+    require(not ecc or storage, 'ECC injection requires a standalone modern NAND test')
+    if ecc:
+        from d21x_nand import PATTERN, check_recovery, ecc_options
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         cmd = [qemu, '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-m', '128M']
@@ -423,6 +428,8 @@ def smoke(mode, qemu, rom=None):
                 bbt = struct.pack('<HHBB', 0xaa55, len(states), sum(states) & 255, 0) + states
                 install(stream, 'bbt', bbt.ljust(8190, b'\0') + struct.pack('<H', 0x55aa))
                 install(stream, 'ubiroot', (d / 'root.ubi').read_bytes())
+                if ecc:
+                    install(stream, 'recovery', PATTERN)
             if DMA:
                 if mode != 'modern':
                     trace = d / 'dma.log'
@@ -441,7 +448,7 @@ def smoke(mode, qemu, rom=None):
                         '-device', 'sd-card,bus=sdmc1,drive=card']
             before = sha256(raw)
             cmd += ['-drive', f'if=none,id=nand,format=raw,file={raw}',
-                    '-device', 'w25n01gv,bus=qspi0,drive=nand']
+                    '-device', 'w25n01gv,bus=qspi0,drive=nand' + (ecc_options() if ecc else '')]
         if mode in ('modern', 'falcon'):
             cmd += ['-qtest', f'unix:{d}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
         if (DISPLAY and mode == 'modern') or (LVDS and mode != 'virt'):
@@ -452,7 +459,7 @@ def smoke(mode, qemu, rom=None):
         if mode == 'falcon' and os.getenv('D21X_TEST_RW') == '1':
             check_persistence(cmd, raw)
             return
-        with console(cmd, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout', b'zero-initialized flat cache')) as (expect, serial):
+        with console(cmd, timeout=240 if storage else 120, reject=(b'OVERLAP DETECTED', b'ERROR: reserving fdt', b'Kernel panic', b'job control turned off', b'WARNING:', b'timeout transferring', b'RX DMA timeout', b'zero-initialized flat cache')) as (expect, serial):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
             if mode == 'falcon':
@@ -552,6 +559,16 @@ def smoke(mode, qemu, rom=None):
                             expect(b'95 Edge')
                             expect(b'm3-ram# ')
 
+            if storage:
+                if ecc:
+                    check_recovery(serial, expect)
+                serial.write(b'nand-check --fit\r')
+                expect(b'kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)')
+                expect(sha256(FALCON_FIT).encode())
+                size = FALCON_FIT.stat().st_size
+                blocks = (size + 131071) // 131072
+                expect(f'Kernel FIT readback OK bytes={size} blocks={blocks} skipped={int(not DMA)}'.encode())
+                expect(b'm3-ram# ')
             if DISPLAY and mode == 'modern':
                 from d21x_display import check_peripherals
                 check_peripherals(d, serial, expect)
