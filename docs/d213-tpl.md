@@ -12,9 +12,19 @@
 
 操作者随后反馈测试正常，未附全检和 Linux 回归的逐项日志。
 
+## TPL-05 配合 SPL 四线读取测试版
+
+当前固定路径为 `artifacts/d213ecv-full-brom.img`。[版本清单](evidence/d213-spl-perf01.json)对应 U-Boot `70d52aad798517ab6e6e5d8e4de32cb224d6bf0a`。相比首次实板 TPL-05 仅 `image.info` 和 `image.target.spl` 变化，TPL 二进制保持一致。可用 `/mnt/data/d21x-dev/tpl05/d213ecv-full-brom.img` 原完整包回退。以下首次 TPL-05 实板日志属于旧 SPL。
+
+SPL 使用 0x6b 四线接收，时钟上限仍为 20 MHz。按 600 MHz / 6 / 6 计算约 16.67 MHz，待实测。控制器在 probe 开启时钟并解除复位。D-cache 保持关闭，DMA 缓冲区按 64 字节对齐，未配置缓存维护且检测到 D-cache 开启时退回 PIO。每次按页接收，MTD 在首个 2 KiB 之后按擦除块分批，逐块检查坏块。复用 FIT 缓冲区省去 5,525,264 字节复制。[直启评估](d213-falcon-audit.md)说明仍经过 U-Boot 的原因。
+
+使用下方构建环境运行 `python3 scripts/d213_spl_test.py "$qemu" "$out/spl/u-boot-spl.bin" artifacts/d213ecv-full-brom.img`。[QEMU 日志](evidence/d213-spl-perf01-qemu.txt)覆盖 DMA、坏块跳过、损坏载荷拒绝以及禁用 DMA 节点后的 PIO。测试从 SPL 之前的时钟桩开始，成功判据到 U-Boot 横幅。模型计时只用于验证计数器工作。
+
+板上保存 `SPI read`、所有回退提示及三行计时，再登录运行 `nand-check --fit`。`probe_us` 包括查找 MTD，`read_us` 包括坏块、ECC、日志和格式检查。有效 MiB/s 为 `fit_bytes * 1000000 / read_us / 1048576`。`fit_us` 已包含 `sha_us` 和 `copy_us`，分别统计 SHA256 和来自 FIT 区域的 memmove。`handoff_us` 截止 SPL 的 prepare_for_boot 钩子。`total_us` 从 probe 开始至该钩子，不含 OpenSBI 和 Linux。4 MHz 低 32 位计数器单段需小于 1074 秒。
+
 ## TPL-05 合并验证版
 
-[U-Boot c7ef9903](https://github.com/boa-z/u-boot/commit/c7ef99038a142d3022cab1ea0bbc231964785b5b) 合并 TPL-03、04、05。[整包清单](evidence/d213-tpl05.json)对应固定路径的 13 组件 mode 0 完整镜像。TPL 14832 字节，内层 AIC 偏移 15872，SPL 与 TPL-02 相同。Linux 默认 DT 开启已有的 D213 看门狗节点，重算两层 FIT 哈希，逆变换校验与 P10 完全一致。内核代码、升级组件和根文件系统沿用原版本。需要 `libfdt.so.1`，按下方构建命令使用新提交。
+[U-Boot c7ef9903](https://github.com/boa-z/u-boot/commit/c7ef99038a142d3022cab1ea0bbc231964785b5b) 合并 TPL-03、04、05。[整包清单](evidence/d213-tpl05.json)对应首次实板的 13 组件 mode 0 完整镜像。TPL 14832 字节，内层 AIC 偏移 15872，SPL 与 TPL-02 相同。Linux 默认 DT 开启已有的 D213 看门狗节点，重算两层 FIT 哈希，逆变换校验与 P10 完全一致。内核代码、升级组件和根文件系统沿用原版本。需要 `libfdt.so.1`，按下方构建命令使用新提交。
 
 - TPL-03 将 UART0 大写 T 的等待时间改为 100 ms。`CONFIG_D213_TPL_TEST_WINDOW_MS` 可选 0 至 2000。串口 `ddr_us` 包括诊断等待、训练、自检和期间的日志，`load_us` 包括 NAND 读取与校验，均为十六进制微秒。尚无实板提速数据。
 - TPL-04 只读 WRI 和 RTC，WRI 位 10 是看门狗标志，可能与其他标志累积。DDR 选择依据 CLK_DDR、DX0、PLL、PHY、控制器状态、刷新及五个端口。已训练路径跳过公共 PLL 重配、训练和全内存写测试，重新加载并校验 SPL。状态不完整打印 `DDR state rejected` 并退出，断电重启。此路径用于重新引导系统，不支持恢复先前 Linux 的执行现场。

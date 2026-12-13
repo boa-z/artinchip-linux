@@ -1,0 +1,86 @@
+Image: d211 demo128_nand_page_2k_block_128k v7.4.0-rc6 (13 components, 13259264 bytes total)
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5525263
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=12395 read_us=3286105 fit_bytes=5525263
+SPL: sha_us=132716 sha_bytes=5525864 copy_us=16310 copy_bytes=5525864
+SPL: fit_us=158709 handoff_us=120 total_us=3457329
+
+
+U-Boot 2026.10-d213ecv (
+ normal PASS
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5525263
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=11410 read_us=3244268 fit_bytes=5525263
+SPL: sha_us=134065 sha_bytes=5525864 copy_us=37500 copy_bytes=5525864
+SPL: fit_us=181197 handoff_us=122 total_us=3436999
+
+
+U-Boot 2026.10-d213ecv (J
+ bad PASS
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5525263
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256 error!
+Bad hash value for 'hash-1' hash node in 'linux-fit' image node
+spl_load_simple_fit: can't load image loadables index 0 (ret = -1)
+Error: -1
+SPL: Unsupported Boot Device!
+SPL: failed to boot
+ corrupt PASS
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+dma_get_by_index: uclass_get_device_by_ofnode failed: err=-19
+SPL: NAND ready, reading kernel slot
+SPL: SPI read opcode=6b width=4 PIO bytes=2048
+SPL: FIT magic d00dfeed, size 5525263
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: probe_us=14049 read_us=3137820 fit_bytes=5525263
+SPL: sha_us=106049 sha_bytes=5525864 copy_us=18119 copy_bytes=5525864
+SPL: fit_us=130432 handoff_us=125 total_us=3282427
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:
+ pio PASS
