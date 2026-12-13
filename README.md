@@ -1,6 +1,6 @@
 # artinchip-linux
 
-The [P6 D213ECV-DEMO-V4-0 candidate](docs/d213-p6.md) adds a JPEG display
+The [P7 D213ECV-DEMO-V4-0 candidate](docs/d213-p7.md) enables USB1 and dual CAN, and extends the [P6](docs/d213-p6.md) JPEG display
 test using VE, GE and DRM through DMA-BUF. It automatically starts
 Buildroot on read-only SPI NAND. At `artinchip-linux login:` enter `root`.
 For RAM diagnostics press `r` then Enter at the two-second prompt.
