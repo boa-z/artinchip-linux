@@ -62,3 +62,35 @@ enum training_result training_handshake(unsigned int polls)
 	reg_write(RFSHCTL3, refresh);
 	return result;
 }
+
+/* P10 DDR3 only. Keep the trained BDLRs and use no software offsets. */
+int open_ports(unsigned int polls)
+{
+	const uintptr_t pgcr0 = 0x18500008, pgcr1 = 0x1850000c;
+	uint32_t status = reg_read(PGSR0);
+
+	if ((status & (PHY_ERRORS | 1)) != 1 || (reg_read(STAT) & 7) != 1 ||
+	    reg_read(RFSHCTL3) & 1)
+		return 0;
+	/* ODT=0 and TPR12=0. See vendor linux-ddr-sequence 0x105166. */
+	for (unsigned int i = 0; i < 2; i++) {
+		uintptr_t dx = 0x185001c0 + i * 0x40;
+
+		reg_write(dx, reg_read(dx) & ~0x606U);
+	}
+	reg_write(pgcr1, reg_read(pgcr1) | 0x04000000);
+	reg_write(pgcr0, reg_read(pgcr0) & ~0x3fU);
+	reg_write(pgcr0, reg_read(pgcr0) & ~0x02000000U);
+	if (!commit_dfi(0, polls) || (reg_read(DFIMISC) & 1) ||
+	    (reg_read(PGSR0) & (PHY_ERRORS | 1)) != 1 ||
+	    (reg_read(STAT) & 7) != 1 || (reg_read(RFSHCTL3) & 1))
+		return 0;
+	for (unsigned int i = 0; i < 5; i++) {
+		uintptr_t port = 0x18400490 + i * 0xb0;
+
+		reg_write(port, 1);
+		if (!(reg_read(port) & 1))
+			return 0;
+	}
+	return 1;
+}

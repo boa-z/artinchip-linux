@@ -99,7 +99,7 @@ make -C firmware/d213-ddr check QEMU_SRC=/path/to/qemu-artinchip
    和 SRAM 范围，选取唯一匹配记录，输出 `PDAT OK`。UART0 由模型提供。
 2. `pending.bin` 单独链接模型时钟和复位操作，验证发出 `0x7f3` 后
    `PGSR0.IDONE` 保持清零，1024 次读取后报告 `timeout OK`。这个上限
-   只约束模型测试。`tests/setup.c` 匹配 P10 的全部 33 个 DDR 参数字，
+   只约束模型测试。`setup.c` 匹配 P10 的全部 33 个 DDR 参数字，
    再配置模型 PLL、地址映射、固定时序、五路 QoS、PHY 和 ZQ。端口保持关闭。
    两条启动路径都通过[原厂参考摘要](d213-ddrc-trace.md)校验，至首次触发共
    82 次 DDRC 和 35 次 PHY 写入，含重复写入。摘要不含 CMU 操作、读取及延时。
@@ -248,7 +248,7 @@ python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt docs/evidenc
 验证未按键时恢复 UART0 并继续进入 PHY 等待测试。仅 `pending.bin` 包含此检测，
 不可将其作为实板固件。DDR-1 整包仍使用原厂 PBP。
 
-## DDR-2 实板重新训练实验
+## DDR-2 实板重新训练实验（历史版本 `5a68ecf`）
 
 使用 `artifacts/d213ecv-full-brom.img` 完整刷入，包含 rootfs。镜像 SHA256
 `9b44df8dffe8e4ecd4fde764ed53afdf21f2bbb1fbf735957d8e952462b9154b`。
@@ -283,4 +283,41 @@ DDR_VERSION=2 firmware/d213-ddr/build-snapshot.sh "$out" &&
 `make -C firmware/d213-ddr check QEMU_SRC=/tmp/qemu-wdt-p7` 的独立测试
 在两条模型路径均返回预期的 2，写入摘要与原厂一致。整包 QEMU 默认路径
 检查 SRAM 后因 `CLK_DDR=0` 跳过按键窗口，成功登录只读 UBIFS，NAND 含 OOB
-保持不变。实际按键、重新训练结果和复位后恢复需上板验证。
+保持不变。实板结果见下文。
+
+[DDR-2 实板串口](evidence/d213-ddr2-01.txt)记录了两轮 PIR 请求、`result=0`、
+`PGSR0=90000f7f` 和 `STAT=1`，以及补偿前的两个通道 BDLR。用户另行确认
+默认路径正常启动系统。测试路径在 SRAM 中停止，未访问重训后的 DDR 数据。
+
+## DDR-3 实板全容量读写实验
+
+当前固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
+`d545f3a30fe8c167a5535c73730eb4ce9bddb265835b4e00ec5dd3557254e870`。
+保留 P10 原厂 PBP 和 PLL。完整刷入覆盖 rootfs。串口 UART0 115200 8N1。
+
+1. 首次不按键，确认 `DDR-3 normal boot` 后正常登录。
+2. 再次上电，在 `DDR-3 press T` 提示后 5 秒内发送大写 `T`，无需回车。
+   此次启动会重置 DDR，在 SRAM 执行，覆盖整个 128 MiB 易失内存。
+   观察 `result=00000000`、`DDR-3 PORTS OK`、两次 `verify` 及
+   `DDR-3 128 MiB x2 PASS`。`END` 仅表示结束，不能作为通过依据。
+3. 返回 `DDR-3 SRAM BEGIN` 到 `END` 或停止前最后一行。`FAIL` 行含首个
+   错误地址、预期和实际 64 位数据。实验结束后断电重启，不按键恢复默认路径。
+
+`open_ports()` 参考原厂 `linux-ddr-sequence.c.txt` 中 `0x105166` 的训练收尾，
+按本板配置处理两路 DX、PGCR 和 DFI，保留训练得到的延迟，不额外施加软件补偿。
+刷新沿用 DDR-2 握手末尾的恢复时机。检查 PHY、正常模式、刷新及 DFI 后，
+依次使能并读回五个端口。CPU 读写不能独立证明每一路总线主设备可用。
+D-cache 打开时跳过实验。对 `0x40000000..0x47ffffff` 每个 64 位字写入
+按索引生成的不同数值，整段写完后执行屏障并读回，第二遍使用逐位反码。
+此测试不验证独立冷启动、长期保持或频率温度裕量。
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=3 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+make -C firmware/d213-ddr check
+```
+
+主机验证了端口开启条件、全容量两种模式和注入错误定位。QEMU `e827e0de3d`
+两条独立 SRAM 路径均到达预期首轮超时，整包默认路径跳过时钟不匹配的实验，
+通过只读 UBIFS 登录、NAND FIT 回读及多媒体回归。实板全容量回读待确认。

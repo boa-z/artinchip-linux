@@ -15,9 +15,10 @@ enum training_result {
 	PHY_ERROR,
 };
 
-/* Model diagnostics only. The caller supplies ordered register access. */
+/* SRAM and model diagnostics. The caller supplies ordered register access. */
 uint32_t reg_read(uintptr_t addr);
 void reg_write(uintptr_t addr, uint32_t word);
 enum training_result training_handshake(unsigned int polls);
+int open_ports(unsigned int polls);
 
 #endif

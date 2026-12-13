@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: MIT
 # Build only the D213ECV diagnostic SPL from an isolated copy of P10 U-Boot.
 set -euo pipefail
+case ${DDR_VERSION:-1} in
+    1|3) ;;
+    *) echo "Use DDR_VERSION=1 or 3. DDR-2 is archived at 5a68ecf." >&2; exit 2 ;;
+esac
 if [[ $# != 1 ]]; then
     echo "Usage: $0 OUTPUT_DIRECTORY" >&2
     exit 2
@@ -27,7 +31,7 @@ compile=(make -C "$work/src" O="$work/build" -j"${JOBS:-4}")
 "${compile[@]}" spl/u-boot-spl.bin
 spl=$work/build/spl/u-boot-spl.bin
 echo "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08  $spl" | sha256sum -c -
-if [[ ${DDR_VERSION:-1} == 2 ]]; then
+if [[ ${DDR_VERSION:-1} == 3 ]]; then
     make -C "$dir" OUT="$out" CROSS_COMPILE=riscv64-unknown-elf- retrain
     board=$work/src/board/artinchip/d213ecv
     cp "$dir/spl-retrain.h" "$board/"
@@ -46,8 +50,8 @@ else
     patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
 fi
 "${compile[@]}" spl/u-boot-spl.bin
-if [[ ${DDR_VERSION:-1} == 2 ]]; then
-    grep -aq 'DDR-2 SRAM BEGIN' "$spl"
+if [[ ${DDR_VERSION:-1} == 3 ]]; then
+    grep -aq 'DDR-3 SRAM BEGIN' "$spl"
 else
     grep -aq 'DDR-1 BEGIN' "$spl"
     grep -aq 'DDR-1 END' "$spl"

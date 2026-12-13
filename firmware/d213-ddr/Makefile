@@ -40,7 +40,7 @@ check: all rom $(OUT)/pending.bin $(OUT)/retrain-test.bin
 .PHONY: retrain
 retrain: $(OUT)/retrain.bin
 
-$(OUT)/retrain.bin: retrain.S retrain.c retrain.ld setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
+$(OUT)/retrain.bin: retrain.S retrain.c memcheck.h retrain.ld setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
 	$(CROSS_COMPILE)gcc $(subst sram.ld,retrain.ld,$(subst rv64imac,rv64imac_zicsr,$(FLAGS))) -DDDR_RETRAIN -o $(OUT)/retrain.elf retrain.S retrain.c setup.c handshake.c
 	$(CROSS_COMPILE)size $(OUT)/retrain.elf
 	$(CROSS_COMPILE)objcopy -O binary $(OUT)/retrain.elf $@

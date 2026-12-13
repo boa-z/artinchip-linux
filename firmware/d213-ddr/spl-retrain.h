@@ -10,22 +10,22 @@ static void ddr_retrain(void)
 	unsigned int ms;
 
 	if (cache & BIT(1)) {
-		puts("DDR-2 SKIP D-cache active\n");
+		puts("DDR-3 SKIP D-cache active\n");
 		return;
 	}
 	memcpy(dst, retrain_bytes, sizeof(retrain_bytes));
 	asm volatile ("fence iorw, iorw; fence.i" ::: "memory");
 	if (memcmp(dst, retrain_bytes, sizeof(retrain_bytes)) ||
 	    entry(0) != 0x213ec) {
-		puts("DDR-2 SRAM check failed\n");
+		puts("DDR-3 SRAM check failed\n");
 		return;
 	}
-	puts("DDR-2 SRAM OK\n");
+	puts("DDR-3 SRAM OK\n");
 	if (readl((void *)(CMU_BASE + 0x210)) != 0xfff01) {
-		puts("DDR-2 SKIP clock profile\n");
+		puts("DDR-3 SKIP clock profile\n");
 		return;
 	}
-	puts("DDR-2 press T within 5s to retrain and halt; default Linux\n");
+	puts("DDR-3 press T within 5s to retrain, test 128 MiB and halt; default Linux\n");
 	for (ms = 0; ms < 5000; ms++) {
 		if ((readl(UART_BASE + 0x14) & BIT(0)) && readl(UART_BASE) == 'T') {
 			entry(1);
@@ -33,5 +33,5 @@ static void ddr_retrain(void)
 		}
 		udelay(1000);
 	}
-	puts("DDR-2 normal boot\n");
+	puts("DDR-3 normal boot\n");
 }

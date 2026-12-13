@@ -19,3 +19,6 @@ if [ -n "${P10_PDAT:-}" ]; then
         "$src/test_setup.c" "$src/../setup.c" "$src/../pdat.c" -o "$tmp/test_setup"
     "$tmp/test_setup" "$P10_PDAT"
 fi
+"${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
+    "$src/test_memory.c" "$src/../handshake.c" -o "$tmp/test_memory"
+"$tmp/test_memory"
