@@ -581,3 +581,25 @@ P10 主流程 `0x498e` 传入 PDAT 和已选择的类型，`0x4990` 调用自主
 及 Linux 登录，执行 `nand-check --fit` 和 `kms-check --stress 600`。
 再测 T 全检、升级键重新进入下载模式。原厂 `Going to init DDR3` 和
 `DDR3 initialized` 两行随旧包装函数一起退出当前路径。
+
+[DDR-10 默认模式实板记录](evidence/d213-ddr10-01.txt) 对应 `2a4867d`。
+PDAT 校验、首次训练、抽样和交接后进入 Linux。`ubi0:rootfs` 只读，
+FIT 双读 5525263 字节，43 块无跳过，ECC 增量 0，SHA256 与构建记录一致。
+600 次 KMS 翻页 60.036 fps，额外 vblank 0。外部 `goodix_911_cfg.bin`
+缺失（-2），本轮未附触摸事件、T 全检或升级键验证。`handoff OK` 没有
+读回寄存器，Linux 启动本身不能证明 RTC 容量字段正确。
+
+## DDR-11 接管 SID 型号选择并读回容量
+
+沿用 DDR-8 段构建命令。完整包 `artifacts/d213ecv-full-brom.img` 含 rootfs，
+SHA256 `9b91218ab7803894eacd872bb574c762127a5111afc49f0bb6713ebbb8a75d16`。
+原厂逻辑启用 SID 后，在 PBP `0x48f4` 将 PDAT 传给自主入口，返回后转到
+`0x49e6`。按原厂 `0x48f8` 读取 `0x19010224`，`0x48fe` 提取位 23:20。
+只接受 `0xc`。这样未知型号不会再进入已被替换的原 DDR 探测流程。
+不修改 SID。交接后读回 `0x19030104`，低字节与 `0xc4` 比较，异常时报告
+并继续启动。保留原厂早期时钟、升级键检测、NAND 装载和跳转逻辑。
+
+两种选择在 QEMU 均读到 `0xc`，通过 PDAT 和 117 次写入比对，模型在首轮
+PHY 请求超时。未覆盖未知型号、训练成功后读回及真实硬件恢复。实板请记录
+`DDR-11 SID DDR=`、`DDR-11 RTC info=`、登录和 `nand-check --fit`，
+再按 T 检查全容量路径，最后验证升级键。DDR-9 保留为已确认恢复的基线。

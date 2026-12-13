@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Compose the board-specific DDR-10 test PBP from a pinned P10 image."""
+"""Compose the board-specific DDR-11 test PBP from a pinned P10 image."""
 import hashlib
 from pathlib import Path
 import struct
@@ -19,16 +19,17 @@ def cold_image(spl, folder):
     length = check_aic(spl)
     require(length == 0x7d10 and hashlib.sha256(spl[:length]).hexdigest() ==
             'cbf7dc8a020e2ded0bd6e36ea2d043273b98d76bb9e8b9e1eff96e34a936e54b',
-            'DDR-10 requires the original D213ECV P10 PBP and PDAT')
+            'DDR-11 requires the original D213ECV P10 PBP and PDAT')
     image = bytearray(spl)
     pbp = memoryview(image)[0x100:0x7aa0]
     code = (Path(folder) / 'cold.bin').read_bytes()
-    require(0 < len(code) <= 0x2710 - 0xe20, 'DDR-10 section size invalid')
+    require(0 < len(code) <= 0x2710 - 0xe20, 'DDR-11 section size invalid')
     pbp[0xe20:0xe20 + len(code)] = code
-    # P10 main at 0x498e sets a0 to PDAT, a1 holds the SID-selected type.
-    # Call cold directly and join the original zero-success branch at 0x49e6.
-    require(pbp[0x4990:0x4998] == bytes.fromhex('efb01ff821e51715'), 'Unexpected PDAT call')
-    for pc, target, rd in [(0x4990, 0xe20, 1), (0x4994, 0x49e6, 0)]:
+    # Enter before P10 SID dispatch, so unknown parts cannot reach the old
+    # DDR2/DDR3 probe routines whose storage now holds the cold image.
+    require(pbp[0x48f4:0x48fe] == bytes.fromhex('b707011983a747223147'), 'Unexpected SID dispatch')
+    pbp[0x48f4:0x48f6] = bytes.fromhex('2685')  # c.mv a0,s1 (PDAT)
+    for pc, target, rd in [(0x48f6, 0xe20, 1), (0x48fa, 0x49e6, 0)]:
         delta = target - pc
         jal = (delta >> 20 & 1) << 31 | (delta >> 1 & 1023) << 21
         jal |= (delta >> 11 & 1) << 20 | (delta & 0xff000) | rd << 7 | 0x6f
