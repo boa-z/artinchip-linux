@@ -36,9 +36,6 @@ int model_upgrade(void)
 
 int model_pending(void)
 {
-	/* Open the modeled clock gates and release reset. No PLL or timings. */
-	reg_write(0x18020210, 0x55501);
-	reg_write(0x18020210, 0xfff01);
 	return training_handshake(1024) == FIRST_TIMEOUT &&
 	       reg_read(0x18500004) == 0x7f3 && !(reg_read(0x18500010) & 1);
 }

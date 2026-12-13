@@ -49,6 +49,12 @@ void probe(unsigned long source, const void *data, size_t size)
 	print(" PDAT OK\r\n");
 #ifdef QEMU_PENDING_TEST
 	extern int model_pending(void);
+	extern int model_setup(const struct ddr_param *p);
+
+	if (!model_setup(&profile)) {
+		print("QEMU DDR setup rejected or timed out\r\n");
+		return;
+	}
 
 	print(model_pending() ? "QEMU PIR 0x7f3 pending, timeout OK\r\n" :
 	      "Unexpected PHY state\r\n");

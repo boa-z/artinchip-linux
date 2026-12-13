@@ -6,6 +6,7 @@ import struct
 import sys
 import tempfile
 
+from d213_ddrc_trace import check as check_trace
 from brom import spl_table
 from d21x_console import console
 from firmware import nand_config
@@ -50,8 +51,13 @@ def run(qemu, out, pdat, expected, program='probe.bin'):
                    '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
                    '-drive', f'if=none,id=nand,format=raw,snapshot=on,file={raw}',
                    '-device', 'w25n01gv,bus=qspi0,drive=nand']
+            trace = tmp / 'ddr.log'
+            if program == 'pending.bin':
+                cmd.extend(['-trace', 'enable=memory_region_ops_write', '-D', str(trace)])
             with console(cmd, timeout=5) as (expect, _):
                 expect(expected + b'\r\n')
+            if program == 'pending.bin':
+                check_trace(trace, False)
 
 
 if __name__ == '__main__':

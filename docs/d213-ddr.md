@@ -99,7 +99,12 @@ make -C firmware/d213-ddr check QEMU_SRC=/path/to/qemu-artinchip
    和 SRAM 范围，选取唯一匹配记录，输出 `PDAT OK`。UART0 由模型提供。
 2. `pending.bin` 单独链接模型时钟和复位操作，验证发出 `0x7f3` 后
    `PGSR0.IDONE` 保持清零，1024 次读取后报告 `timeout OK`。这个上限
-   只约束模型测试。程序没有配置 PLL、DDRC 时序或执行物理校准。
+   只约束模型测试。`tests/setup.c` 匹配 P10 的全部 33 个 DDR 参数字，
+   再配置模型 PLL、地址映射、固定时序、五路 QoS、PHY 和 ZQ。端口保持关闭。
+   两条启动路径都通过[原厂参考摘要](d213-ddrc-trace.md)校验，至首次触发共
+   82 次 DDRC 和 35 次 PHY 写入，含重复写入。摘要不含 CMU 操作、读取及延时。
+   时序值仅适用于该模型配置，未验证真实锁定时序、展频或物理校准。
+   主机还验证了参数不符时零写入、PLL 未锁定时不进入 DDRC、SWSTAT 未就绪时不进入 PHY。
 3. 将 DDR3 频率改成 504 MHz 后重新计算容器校验值，验证程序输出
    `PDAT rejected`，避免将 ROM 拒绝错误容器误记为参数选择测试通过。
 
@@ -153,7 +158,7 @@ firmware/d213-ddr/build-snapshot.sh "$out" &&
 原厂 PBP `164db11` 报告 DDR3 128 MiB、600 MHz。`CLK_DDR=000fff01`，
 两个 APB 均可读。`STAT=1`，`RFSHCTL3=0`，五个 PCTRL 均为 1。
 `PGSR0=90000f7f` 的位 0 为 1，原厂最终检查的位 27–20 为零。
-串口最后记录到 5525263 字节 FIT 的 2 MiB 读取进度，未见本次 FIT 校验或 Linux 登录结果。
+串口最后记录到 5525263 字节 FIT 的 2 MiB 读取进度，未附后续 FIT 校验输出。用户确认本次到达登录提示。
 
 按 D21x CMU `+0x020`，`PLL_FRA0_GEN=80151800` 的 N=24、M=P=0，
 `PLL_FRA0_CFG=0`，整数配置对应 24 × (24 + 1) = 600 MHz。
@@ -187,7 +192,7 @@ firmware/d213-ddr/build-snapshot.sh "$out" &&
 | `1850021c` | DX1BDLR4 | `00000045` | `00000044` |
 
 因此自主 PBP 不能把首次延迟快照作为固定参数。现有采样无法区分 PHY 自主训练值与
-原厂软件补偿。第二次串口截至 FIT 头，长度与首次相同，后续读取和登录结果待确认。
+原厂软件补偿。第二次串口截至 FIT 头，长度与首次相同，用户确认本次到达登录提示。
 
 ```sh
 python3 scripts/d213_ddr_snapshot.py --trace /mnt/data/d21x-dev/ddrc-verify/linux.log
@@ -201,7 +206,9 @@ python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt
 ## DDR-1 第三次启动
 
 [第三份串口记录](evidence/d213-ddr1-03.txt)截至 `SPL: enabling C906 I-cache`，
-未单独确认断电条件或 Linux 登录。三次各 85 项，78 项始终相同。
+用户确认三次实板启动均正常到达 `artinchip-linux login:`（3/3）。
+登录结果来自用户后续确认，保留三份原始串口片段，未补写串口输出。
+断电条件未逐次记录。三次各 85 项，78 项始终相同。
 除上表六项，`DX1BDLR0` (`1850020c`) 从前两次的 `030c3082` 变到
 `02082001`。第三次 `DX0LCDLR1` 回到首次的 `00001d21`。
 全部 4 项 CMU、45 项 DDRC 和其余 29 项 PHY 一致，`PLL_LOCK` 均读为 0。
