@@ -64,7 +64,7 @@ static int full_requested(void)
 {
 	uint32_t start;
 
-	text("DDR-14 2s: T=full test, default sample\r\n");
+	text("DDR-15 2s: T=full test, default sample\r\n");
 	start = reg_read(0x19050008);
 	for (unsigned int i = 0; i < 50000000; i++) {
 		if (reg_read(0x19050008) - start >= 8000000)
@@ -84,7 +84,7 @@ static __attribute__((noinline)) long check_ram(int full)
 		uint64_t invert = pass ? UINT64_MAX : 0;
 		size_t i;
 
-		text(pass ? "DDR-14 inverse write" : "DDR-14 address write");
+		text(pass ? "DDR-15 inverse write" : "DDR-15 address write");
 		cold_sweep(base, words, invert, full, 0, progress);
 		__asm__ volatile ("fence iorw, iorw" ::: "memory");
 		text(" verify");
@@ -96,7 +96,7 @@ static __attribute__((noinline)) long check_ram(int full)
 		}
 		text(" OK\r\n");
 	}
-	text(full ? "DDR-14 128 MiB x2 PASS\r\n" : "DDR-14 sample x2 PASS\r\n");
+	text(full ? "DDR-15 128 MiB x2 PASS\r\n" : "DDR-15 sample x2 PASS\r\n");
 	return 128;
 }
 
@@ -105,17 +105,17 @@ static __attribute__((noinline)) long train(void)
 	int full, rc;
 
 	full = full_requested();
-	text(full ? "DDR-14 full\r\n" : "DDR-14 sample\r\n");
+	text(full ? "DDR-15 full\r\n" : "DDR-15 sample\r\n");
 	rc = restart_pll(1);
-	show("DDR-14 PLL rc=", rc);
+	show("DDR-15 PLL rc=", rc);
 	text("\r\n");
 	if (rc || !retrain_setup()) {
-		text("DDR-14 setup failed\r\n");
+		text("DDR-15 setup failed\r\n");
 		return 0;
 	}
-	text("DDR-14 train\r\n");
+	text("DDR-15 train\r\n");
 	rc = training_handshake(1000000);
-	show("DDR-14 result=", rc);
+	show("DDR-15 result=", rc);
 	show(" PGSR0=", reg_read(0x18500010));
 	show(" STAT=", reg_read(0x18400004));
 	text("\r\n");
@@ -133,7 +133,7 @@ long cold(const void *data)
 	uint32_t sid, expected, observed;
 	uintptr_t cache;
 
-	text("DDR-14 cold DDR3\r\n");
+	text("DDR-15 cold DDR3\r\n");
 	__asm__ volatile ("csrr %0, 0x7c1" : "=r"(cache));
 	show("MHCR=", cache);
 	show(" CLK_DDR=", reg_read(0x18020210));
@@ -141,18 +141,18 @@ long cold(const void *data)
 	text("\r\n");
 	/* P10 0x48f8: th.extu a5,a5,23,20. Read only the DDR field. */
 	sid = (reg_read(0x19010224) >> 20) & 0xf;
-	show("DDR-14 SID DDR=", sid);
+	show("DDR-15 SID DDR=", sid);
 	text("\r\n");
 	if (sid != 0xc) {
-		text("DDR-14 unsupported DDR variant\r\n");
+		text("DDR-15 unsupported DDR variant\r\n");
 		return -1;
 	}
 	if ((cache & 2) || pdat_select(data, 392, &profile) ||
 	    !p10_matches(&profile)) {
-		text("DDR-14 profile/cache rejected\r\n");
+		text("DDR-15 profile/cache rejected\r\n");
 		return -1;
 	}
-	text("DDR-14 PDAT OK 600 MHz 128 MiB\r\n");
+	text("DDR-15 PDAT OK 600 MHz 128 MiB\r\n");
 	/* P10 DDR3 wrapper at 0x46ca, default for zero TPR6 low byte. */
 	reg_write(0x18000028, 0x4b);
 	if (train() != 128)
@@ -163,11 +163,11 @@ long cold(const void *data)
 	reg_write(0x19030104, expected);
 	reg_write(0x190300fc, 0);
 	observed = reg_read(0x19030104);
-	show("DDR-14 RTC info=", observed);
+	show("DDR-15 RTC info=", observed);
 	text("\r\n");
 	if ((observed & 0xff) != expected)
-		text("DDR-14 RTC readback mismatch\r\n");
-	text("DDR-14 handoff\r\n");
+		text("DDR-15 RTC readback mismatch\r\n");
+	text("DDR-15 handoff\r\n");
 	return 0;
 }
 
@@ -179,7 +179,7 @@ void handoff(uintptr_t entry, unsigned long boot, unsigned long pdat)
 {
 	uint32_t crc;
 
-	show("DDR-14 SPL entry=", entry);
+	show("DDR-15 SPL entry=", entry);
 	if (entry != 0x42000100UL) {
 		text(" unexpected entry\r\n");
 		return;
@@ -191,7 +191,7 @@ void handoff(uintptr_t entry, unsigned long boot, unsigned long pdat)
 		text(" mismatch\r\n");
 		return;
 	}
-	text(" OK\r\nDDR-14 jump SPL\r\n");
+	text(" OK\r\nDDR-15 jump SPL\r\n");
 	for (unsigned int i = 0; i < 100000; i++)
 		if (reg_read(UART + 0x14) & 0x40)
 			break;

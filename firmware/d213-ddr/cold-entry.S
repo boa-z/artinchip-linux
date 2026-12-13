@@ -17,6 +17,20 @@ handoff_entry:
 .section .nand.entry,"ax"
 .globl nand_entry
 nand_entry:
+	j load_entry
+/* At 0x40b0 s5 is the ROM-version-specific list, s2 the P10 table buffer.
+ * Preserve s4 for the controller transition at 0x4106. */
+.globl search_entry
+search_entry:
+	mv a0, s5
+	mv a1, s2
+	ld t0, 0(s0)
+	ld a2, 184(t0)
+	call search_aicp
+	bnez a0, 1f
+	j nand_found
+1:	j nand_missing
+load_entry:
 	mv a0, s2
 	addi a1, sp, 8
 	ld t0, 0(s0)

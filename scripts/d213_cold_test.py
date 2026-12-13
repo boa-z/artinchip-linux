@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-14 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-15 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import struct
@@ -46,6 +46,14 @@ def handoff_fixture(tmp, data, case):
             struct.pack_into('<I', pages, 70 * 20, 81)
         if case == 'nand-layout':
             struct.pack_into('<H', pages, 8, 4096)
+        struct.pack_into('<I', pages, 36, 0)
+        total = sum(struct.unpack_from('<512I', pages))
+        struct.pack_into('<I', pages, 36, ~total & 0xffffffff)
+        pages.extend(bytes((129 - 80) * 2048))
+        if case == 'nand-backup':
+            pages[128 * 2048:] = pages[:2048]
+        if case in ('nand-backup', 'nand-missing'):
+            pages[36] ^= 1
         (tmp / 'pages.bin').write_bytes(pages)
         (tmp / 'reference.bin').write_bytes(data[ext:])
     else:
@@ -58,6 +66,8 @@ def handoff_fixture(tmp, data, case):
     stub = (tmp / 'stub.bin').read_bytes()
     if nand:
         code[:256] = stub[:256]
+        code[0x40de-32:0x40e2-32] = stub[0x40de-32:0x40e2-32]
+        code[0x4106-32:0x4118-32] = stub[0x4106-32:0x4118-32]
         code[0x419a-32:0x419e-32] = stub[0x419a-32:0x419e-32]
         code[0x4240-32:len(stub)] = stub[0x4240-32:]
     else:
@@ -94,41 +104,47 @@ def run(qemu, image, full=False, case=None):
             else:
                 cmd.extend(['-device', f'loader,file={tmp}/stock.bin,addr=0x42000100,force-raw=on'])
             with console(cmd, timeout=5) as (expect, _):
+                if case == 'nand-missing':
+                    expect(b'DDR-15 AICP not found')
+                    return
+                if case.startswith('nand'):
+                    block = b'00000002' if case == 'nand-backup' else b'00000000'
+                    expect(b'DDR-15 AICP block=' + block)
                 if case == 'nand-first':
-                    expect(b'DDR-14 first read failed')
+                    expect(b'DDR-15 first read failed')
                     return
                 if case == 'nand-header':
-                    expect(b'DDR-14 header rejected')
+                    expect(b'DDR-15 header rejected')
                     return
                 if case == 'nand-layout':
-                    expect(b'DDR-14 NAND layout rejected')
+                    expect(b'DDR-15 NAND layout rejected')
                     return
                 if case == 'nand-error':
-                    expect(b'DDR-14 NAND failed row=00000051')
+                    expect(b'DDR-15 NAND failed row=00000051')
                     return
-                if case == 'nand':
-                    expect(b'DDR-14 first row=0000004e')
-                    expect(b'DDR-14 NAND 107280 bytes loaded')
-                expect(b'DDR-14 SPL entry=')
+                if case in ('nand', 'nand-backup'):
+                    expect(b'DDR-15 first row=0000004e')
+                    expect(b'DDR-15 NAND 107280 bytes loaded')
+                expect(b'DDR-15 SPL entry=')
                 if case == 'entry':
                     expect(b'42000104 unexpected entry')
                 elif case == 'crc':
                     expect(b'mismatch')
                 else:
                     expect(b'42000100 CRC32=e81216be OK')
-                    expect(b'DDR-14 jump SPL')
+                    expect(b'DDR-15 jump SPL')
                     expect(b'SPL: NAND ready, reading kernel slot')
             return
         with console(cmd, timeout=8) as (expect, serial):
-            expect(b'DDR-14 cold DDR3')
-            expect(b'DDR-14 SID DDR=0000000c')
-            expect(b'DDR-14 PDAT OK 600 MHz 128 MiB')
-            expect(b'DDR-14 2s:')
+            expect(b'DDR-15 cold DDR3')
+            expect(b'DDR-15 SID DDR=0000000c')
+            expect(b'DDR-15 PDAT OK 600 MHz 128 MiB')
+            expect(b'DDR-15 2s:')
             if full:
                 serial.write(b'T')
-            expect(b'DDR-14 full' if full else b'DDR-14 sample')
-            expect(b'DDR-14 PLL rc=00000000')
-            expect(b'DDR-14 result=00000002 PGSR0=00000000')
+            expect(b'DDR-15 full' if full else b'DDR-15 sample')
+            expect(b'DDR-15 PLL rc=00000000')
+            expect(b'DDR-15 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 
@@ -136,5 +152,5 @@ def run(qemu, image, full=False, case=None):
 if __name__ == '__main__':
     for full in (False, True):
         run(sys.argv[1], Path(sys.argv[2]), full)
-    for case in ('ok', 'crc', 'entry', 'nand', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
+    for case in ('ok', 'crc', 'entry', 'nand', 'nand-backup', 'nand-missing', 'nand-layout', 'nand-first', 'nand-header', 'nand-error'):
         run(sys.argv[1], Path(sys.argv[2]), case=case)

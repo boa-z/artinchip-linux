@@ -4,7 +4,12 @@
 .globl _start
 _start:
 	li sp, 0x117f00
-	li s2, 0x43000000
+	li s2, 0x114000
+	li s5, 0x113000
+	li t0, 2
+	sw t0, 4(s5)
+	li t0, 0x55
+	sw t0, 2040(s2)
 	li s7, 32256
 	li s0, 0x115000
 	addi t0, s0, 8
@@ -16,7 +21,7 @@ _start:
 	li t0, 0x4201a310
 	li t1, 0x55
 	sb t1, 0(t0)
-	j _start + 0x4118 - 0x20
+	j _start + 0x40b0 - 0x20
 verify:
 	lw t1, 0(a0)
 	sub a0, t1, a1
@@ -24,8 +29,11 @@ verify:
 read_page:
 	li t0, 2048
 	bne a2, t0, error
+	li t0, 128
+	beq a0, t0, 3f
 	li t0, 80
 	bgeu a0, t0, error
+3:
 	li t0, 0x43000000
 	slli a0, a0, 11
 	add t0, t0, a0
@@ -41,6 +49,13 @@ read_page:
 error:
 	li a0, 1
 	ret
+.org 0x40de - 0x20
+	j .
+.org 0x4106 - 0x20
+	lw t0, 2040(s2)
+	li t1, 0x55
+	bne t0, t1, fail
+	j _start + 0x4118 - 0x20
 .org 0x419a - 0x20
 	j .
 .org 0x4240 - 0x20
