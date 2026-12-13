@@ -11,7 +11,9 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
-当前 [P4.2 候选镜像](d213-p4.md)的外层 FIT 为 5,479,711 字节。[P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
+当前 [P5 候选镜像](d213-p5.md)的外层 FIT 为 5,481,127 字节。正常启动等待 `artinchip-linux login:`，输入 `root`。要进入 `m3-ram#`，在提示后的两秒内输入 `r` 并回车。
+
+[P4.2 实板镜像](d213-p4.md)的外层 FIT 为 5,479,711 字节。[P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
 
 只使用 `artifacts/d213ecv-full-brom.img`。镜像含 USB 下载组件、厂商 DDR PBP、现代 NAND SPL、
 厂商备用 U-Boot、logo、双份环境、Falcon DTB、含 OpenSBI 1.9、U-Boot 2026.10、
@@ -50,7 +52,7 @@ Linux 7.4.0-rc6 报告 SBI 3.0、实现版本 `0x10009`。SPI0 模块时钟为 1
 PLL-FRA0 为 600 MHz。Linux 识别 `efaa21` 和 12 个分区，`ubiroot` 的 512 块均正常，
 BBT 无未知项或冲突，ECC 纠错和失败计数均为零。坏块预留仍为 10 块，目标 20 块。
 
-默认进入 `m3-ram#`。手动 `exit 33` 后，`/proc/mounts` 确认 `ubi0:rootfs / ubifs ro`，
+当时默认进入 `m3-ram#`。手动 `exit 33` 后，`/proc/mounts` 确认 `ubi0:rootfs / ubifs ro`，
 `df -h` 显示总计 51.9 MiB、可用 49.0 MiB。切换前后的 BusyBox 摘要相同。
 本次未检测到 microSD。尚未验证连续三次冷启动、该整包在空板全量刷写、可写根启动或持久化。
 

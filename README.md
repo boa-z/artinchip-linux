@@ -1,14 +1,12 @@
 # artinchip-linux
 
-The D213ECV-DEMO-V4-0 booted from SPI NAND through U-Boot SPL 2026.10,
-OpenSBI 1.9 and U-Boot 2026.10 into [Linux 7.4-rc6](docs/m3-mainline.md).
-The SPL read the 4,590,187-byte FIT and verified the firmware and Linux
-payloads. Linux mounted the Winbond NAND root volume read-only at `/mnt`.
-After `exit 33`, the BusyBox shell ran with `ubi0:rootfs` at `/` and the
-BusyBox SHA256 digest matched the one recorded before `switch_root`.
+The [P5 D213ECV-DEMO-V4-0 candidate](docs/d213-p5.md) automatically starts
+Buildroot on read-only SPI NAND. At `artinchip-linux login:` enter `root`.
+For RAM diagnostics press `r` then Enter at the two-second prompt. P5 passed
+local QEMU checks and awaits board validation.
 
-The [P4.2 display candidate](docs/d213-p4.md) uses the [BROM procedure](docs/m3-nandfit.md)
-with `artifacts/d213ecv-full-brom.img`. The [P0 board results](docs/d213-p0.md)
+Use the [BROM procedure](docs/m3-nandfit.md) with
+`artifacts/d213ecv-full-brom.img`. The [P0 board results](docs/d213-p0.md)
 apply to the earlier PIO image. The candidate retains the vendor DDR PBP and
 USB downloader. Default boot uses the SPL preload. The optional `nandfit`
 command reads the Linux FIT again through U-Boot MTD for comparison.

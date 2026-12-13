@@ -48,3 +48,25 @@ artinchip-flash burn "$BROM_IMAGE" --partition spl,uboot,env,logo,kernel,falcon 
 2. 同一 SoC 的新板增加 Linux 板 DTS、板配置、独立板目录与 `Board` 数据。查明供电、启动介质、布局和引脚，复用 SoC 片段。对采用相同测试接口的板在 `mainline.yml` 的 `board` 和 `include` 添加实测目标。当前 C906 模型、补丁和 PIO/DMA 组合限 D21x，其他硬件需要自己的模型证据。
 3. 新 SoC 先核实 CPU、ABI、启动阶段和寄存器。增加 SoC 片段及上游组件自己的 DTSI、配置和差异驱动。通用修复独立提交到组件维护分支，按 IP 证据选择驱动。参考内核的 `BR2_GLOBAL_PATCH_DIR` 仅在适用 Profile 启用。更新 `components.lock.json` 时复核基线、提交差分和下载归档 SHA256。Buildroot 版本独立更新 `sources.lock.json`，重生成原生配置并检查差异。
 4. D33x 暂无目标。只读查阅 Luban 的 `target/d33x/demo_nand/image_cfg.json`，该方案的 SPL、U-Boot、kernel 分别为 512 KiB、1536 KiB、32 MiB，D213 为 1、1、12 MiB。MMC、NOR 方案需分别核对。`common/d33x.dtsi` 中有 `ap2rt@104F0000`，板 DTS 引用 mailbox。未来若采用 E907 与 Linux 协作，需要独立实时核构建、版本和 ABI 记录、共享内存保留、启动顺序与通信验证。可从外部提供固件，在板级组包阶段联合校验。当前没有 D33x、AMP 或 Yocto 构建入口。
+
+## D21x integration branches
+
+Use `d21x/integration` for ongoing BSP integration and `d21x/display-p4`
+for the P4.2 reference. Record new board milestones with image digests and
+component revisions. A new milestone does not require a branch in every
+repository. Linux and QEMU have independent pinned revisions. Use short-lived
+topic branches and isolated worktrees for parallel changes. Run a pull request
+or dispatch the workflow to test a topic before integration.
+
+Before retiring a topic, check open reviews, remote tips, CI references and
+`git worktree list`. Keep active worktrees and unmatched commits. The P5
+cleanup archived merged local tips under `refs/archive/d21x/` in each
+repository, including the two integrated stress tests after checking patch
+equivalence for the JPEG cherry-pick. These local references stay in that
+clone. Remote branches were retained. To inspect and recover an archived
+BSP topic in the original clone, run
+
+```sh
+git for-each-ref --format='%(refname) %(objectname)' refs/archive/d21x/
+git branch d21x/io-p2 refs/archive/d21x/io-p2
+```

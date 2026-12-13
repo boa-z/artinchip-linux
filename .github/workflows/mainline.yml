@@ -1,7 +1,7 @@
 name: Mainline RISC-V and D213ECV
 on:
   push:
-    branches: [main, d21x/p1, d21x/p2, d21x/lvds-p3, d21x/storage-p3, d21x/pm-p3, d21x/dma-board-p3, d21x/display-p4]
+    branches: [main, d21x/integration, d21x/display-p4]
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   pull_request:
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
@@ -92,6 +92,7 @@ jobs:
         env:
           D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
           D21X_LVDS: '1'
+          D21X_VE: '1'
           D21X_PRELOAD_ONLY: '1'
         run: |
           "$MAINLINE" pack
@@ -99,6 +100,9 @@ jobs:
           "$MAINLINE" falcon-fit
           PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
           "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          if [ "$D21X_SPI_DMA" = 1 ]; then
+            D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          fi
       - name: Verify D213 CPU selection, SID filtering and thermal calibration
         if: matrix.mode == 'pio'
         env:
