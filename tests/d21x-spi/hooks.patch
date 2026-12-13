@@ -1,6 +1,6 @@
 --- a/drivers/spi/spi-sun6i.c
 +++ b/drivers/spi/spi-sun6i.c
-@@ -208,10 +208,25 @@
+@@ -208,10 +208,26 @@
  	return SUN6I_MAX_XFER_SIZE - 1;
  }
  
@@ -12,28 +12,35 @@
 +static struct d213_test_state {
 +	struct spi_device *spi;
 +	enum d213_test_fault fault;
++	const void *tx_cmd;
 +	unsigned int dma, pio, nents;
 +	bool mapped, unmapped;
 +} d213_test;
 +
- static void sun6i_spi_dma_rx_cb(void *param)
+ static void sun6i_spi_dma_cb(void *param)
  {
  	struct sun6i_spi *sspi = param;
+-
 +	struct spi_device *spi = READ_ONCE(d213_test.spi);
- 
++
 +	if (spi && spi->controller == sspi->host && d213_test.fault == D213_DROP_EVENT)
 +		return;
- 	complete(&sspi->dma_rx_done);
+ 	complete(&sspi->dma_done);
  }
  
-@@ -489,7 +504,15 @@
+@@ -503,7 +519,20 @@
  		/* Fill the TX FIFO */
  		sun6i_spi_fill_fifo(sspi);
  	} else {
 -		ret = sun6i_spi_prepare_dma(sspi, tfr);
 +		if (d213_test.spi == spi) {
-+			d213_test.mapped = tfr->rx_sg_mapped;
-+			d213_test.nents = tfr->rx_sg.nents;
++			d213_test.mapped = rx_len ? tfr->rx_sg_mapped : tfr->tx_sg_mapped;
++			d213_test.nents = rx_len ? tfr->rx_sg.nents : tfr->tx_sg.nents;
++			if (tx_len && d213_test.fault == D213_MASK_DRQ) {
++				reg = sun6i_spi_read(sspi, SUN6I_FIFO_CTL_REG);
++				sun6i_spi_write(sspi, SUN6I_FIFO_CTL_REG,
++						reg & ~SUN6I_FIFO_CTL_TF_DRQ_EN);
++			}
 +		}
 +		if (d213_test.spi == spi && d213_test.fault == D213_NO_START) {
 +			ret = -ENOMEM;
@@ -43,17 +50,18 @@
  		if (ret) {
  			if (sspi->cfg->fifo_bursts) {
  				/* No XCH yet. Let the core unmap before PIO. */
-@@ -518,9 +541,28 @@
+@@ -532,9 +561,29 @@
  
  	sun6i_spi_write(sspi, SUN6I_INT_CTL_REG, reg);
  
 -	/* Start the transfer */
 -	reg = sun6i_spi_read(sspi, SUN6I_TFR_CTL_REG);
 -	sun6i_spi_write(sspi, SUN6I_TFR_CTL_REG, reg | SUN6I_TFR_CTL_XCH);
-+	if (d213_test.spi == spi && rx_len) {
++	if (d213_test.spi == spi &&
++	    (rx_len || (d213_test.tx_cmd && d213_test.tx_cmd != tfr->tx_buf))) {
 +		if (use_dma) {
 +			d213_test.dma++;
-+			if (d213_test.fault == D213_MASK_DRQ) {
++			if (rx_len && d213_test.fault == D213_MASK_DRQ) {
 +				reg = sun6i_spi_read(sspi, SUN6I_FIFO_CTL_REG);
 +				sun6i_spi_write(sspi, SUN6I_FIFO_CTL_REG,
 +						reg & ~SUN6I_FIFO_CTL_RF_DRQ_EN);
@@ -75,7 +83,7 @@
  
  	tx_time = spi_controller_xfer_timeout(host, tfr);
  	start = jiffies;
-@@ -530,6 +572,8 @@
+@@ -544,6 +593,8 @@
  	if (!use_dma) {
  		u32 count = sun6i_spi_get_rx_fifo_count(sspi);
  
@@ -84,7 +92,7 @@
  		/* D213 completes each PIO chunk with all RX data in the FIFO. */
  		if (sspi->cfg->fifo_bursts && rx_len && count != rx_len)
  			ret = -EIO;
-@@ -593,6 +637,7 @@
+@@ -606,6 +657,7 @@
  	if (sspi->cfg->fifo_bursts) {
  		status &= sun6i_spi_read(sspi, SUN6I_INT_CTL_REG);
  		if (status & D21X_INT_FIFO_ERR) {
@@ -92,11 +100,12 @@
  			/*
  			 * An overrun can prevent TC or the final DMA request.
  			 * Mask the IRQ but leave the W1C error latched until
-@@ -722,6 +767,8 @@
+@@ -739,6 +791,9 @@
  		return sun6i_spi_transfer_one(host, spi, xfer);
  
  	/* No refill IRQs. The last PIO exchange can be any byte count. */
-+	if (d213_test.spi == spi && host->fallback && !xfer->rx_sg_mapped)
++	if (d213_test.spi == spi && host->fallback &&
++	    !xfer->rx_sg_mapped && !xfer->tx_sg_mapped)
 +		d213_test.unmapped = true;
  	part = *xfer;
  	for (offset = 0; offset < xfer->len; offset += part.len) {

@@ -26,12 +26,14 @@ def kernel(args, build):
     # Kbuild searches the object directory before VPATH. Shadow only the
     # test translation unit and keep normal sources and objects untouched.
     subprocess.run(['cp', '-a', '--reflink=auto', args.build, build], check=True)
+    subprocess.run([args.linux / 'scripts/config', '--file', build / '.config',
+                    '-e', 'SPI_ARTINCHIP_D21X_TX_DMA'], check=True)
     driver = build / DRIVER
     driver.unlink(missing_ok=True)
     driver.write_bytes(patched + b'\n' + (HERE / 'cases.c').read_bytes())
     make = ['make', '-C', args.linux, f'O={build}', 'ARCH=riscv',
             'CROSS_COMPILE=' + os.getenv('CROSS_COMPILE', 'riscv64-linux-'),
-            'LOCALVERSION=', '-j1', 'Image']
+            'LOCALVERSION=', '-j1', 'olddefconfig', 'Image']
     subprocess.run(make, check=True)
 
 
@@ -56,9 +58,10 @@ def boot(args, image, raw):
             log = qemu.communicate()[0]
     text = log.decode(errors='replace')
     print(text)
-    if ('D213 SPI TEST PASS' not in text or text.count('SPI_TEST ') != 21 or
+    if ('D213 SPI TEST PASS' not in text or text.count('SPI_TEST ') != 33 or
             text.count('D213 FIFO IRQ status=') != 1 or 'D213 FIFO IRQ status=0x200' not in text or
-            text.count('timeout transferring') != 2 or text.count('RX DMA timeout') != 1 or
+            text.count('timeout transferring') != 4 or text.count('RX DMA timeout') != 1 or
+            text.count('TX DMA timeout') != 1 or text.count('SPI_TEST tx-') != 12 or
             'WARNING:' in text or 'Kernel panic' in text or 'Oops' in text):
         raise SystemExit('D213 SPI regression failed')
 
