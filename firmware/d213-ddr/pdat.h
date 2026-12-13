@@ -17,6 +17,8 @@ struct ddr_param {
 	uint32_t tpr[19];
 };
 
+int p10_matches(const struct ddr_param *p);
+
 /*
  * Select the unique 128 MiB DDR3 600 MHz profile from a D213 PDAT blob.
  * Caller supplies a readable SRAM range and a separate output buffer.

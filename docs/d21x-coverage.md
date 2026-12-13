@@ -106,7 +106,7 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | Panel and backlight | P10 LVDS bridge, fixed panel and GPIO backlight, [P7 four-color output](d213-p7.md) | Verify visible quadrants and repeated enables on P10 |
 | GE and VE | V4L2 M2M JPEG decode and conversion. No H.264 Request API yet | Check reference lifetime, malformed streams, memory pressure, PNG and JPEG encode evidence |
 | CE, TRNG, SID and SPI ENC | SID read cells only. CE presence alone cannot confirm algorithms | Establish revision and non-destructive known-answer tests |
-| Boot and recovery | Vendor DDR PBP retained. [DDR-1 reached Linux login in 3/3 runs. DDR-5 passed 128 MiB readback after PLL restart and SRAM retraining in both modes](d213-ddr.md). SBI handoff tested in model | Confirm WRI semantics, alternate media, DDR-8 Linux login and recovery (first training, full memory test and FIT passed on board), independent cold training and power failure behavior |
+| Boot and recovery | [DDR-9](evidence/d213-ddr9-01.txt) cold-trained DDR3 inside the vendor PBP. Operator confirmed 3/3 Linux logins and upgrade-key BROM re-entry. DDR-8 passed full 128 MiB x2. | Validate DDR-10 PDAT and capacity handoff on board. Vendor early setup, upgrade and NAND loading remain. Confirm WRI, alternate media and power loss behavior. |
 
 See [package differences](hardware-naming.md), [test record](d213-p10.md) and
 [measurement protocol](d21x-benchmark.md). The inventory cannot prove every

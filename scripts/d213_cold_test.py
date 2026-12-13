@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Run the packaged DDR-9 NAND PBP through the first real PHY request."""
+"""Run the packaged DDR-10 NAND PBP through the first real PHY request."""
 from pathlib import Path
 import sys
 import tempfile
@@ -31,13 +31,14 @@ def run(qemu, image, full):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-trace', 'enable=memory_region_ops_write', '-D', str(trace)]
         with console(cmd, timeout=8) as (expect, serial):
-            expect(b'DDR-9 cold DDR3')
-            expect(b'DDR-9 2s:')
+            expect(b'DDR-10 cold DDR3')
+            expect(b'DDR-10 PDAT OK 600 MHz 128 MiB')
+            expect(b'DDR-10 2s:')
             if full:
                 serial.write(b'T')
-            expect(b'DDR-9 full' if full else b'DDR-9 sample')
-            expect(b'DDR-9 PLL rc=00000000')
-            expect(b'DDR-9 result=00000002 PGSR0=00000000')
+            expect(b'DDR-10 full' if full else b'DDR-10 sample')
+            expect(b'DDR-10 PLL rc=00000000')
+            expect(b'DDR-10 result=00000002 PGSR0=00000000')
             expect(b'DDR init failed')
         check(trace, False)
 

@@ -1,0 +1,41 @@
+断电冷启动连续三次都正常进入 Linux，以及升级键可以正常重新进入 BROM 下载模式
+
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+DDR-9 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+DDR-9 2s: T=full test, default sample
+DDR-9 sample
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+DDR-9 PLL rc=00000000
+DDR-9 train
+DDR-9 result=00000000 PGSR0=90000f7f STAT=00000001
+DDR-9 address write verify OK
+DDR-9 inverse write verify OK
+DDR-9 sample x2 PASS
+DDR3 initialized
+44575 2262939 2300781
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263
+SPL: read 1 MiB
+
+D213ECV-DEMO-V4-0 development rootfs
+artinchip-linux login: root
+# cat /proc/1/comm
+init
+# grep ' / ' /proc/mounts
+ubi0:rootfs / ubifs ro,relatime,assert=read-only,ubi=0,vol=0 0 0
+# free -m
+              total        used        free      shared  buff/cache   available
+Mem:            110           9          98           0           3          97
+Swap:             0           0           0

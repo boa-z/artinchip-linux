@@ -551,3 +551,33 @@ DDR-8 的源码与构建命令对应 `a04488a`。DDR-9 沿用上面的构建命�
   `kms-check --stress 600` 结果。主机 `make check` 覆盖两种模式的
   错误注入与进度计数，QEMU 覆盖按键及两条路径的 117 次写入，到首次
   PHY 请求超时为止。真实训练、启动耗时与升级键恢复仍需上板确认。
+
+[DDR-9 实板记录](evidence/d213-ddr9-01.txt) 包含操作者确认的三次断电
+冷启动进入 Linux、升级键重新进入 BROM，以及一次抽样启动和登录节选。
+`CLK_DDR=0`，训练后 `PGSR0=90000f7f STAT=1`，双遍抽样通过。
+PID 1 为 `init`，根为只读 `ubi0:rootfs`。`free -m` 显示总计 110 MiB、
+可用 97 MiB。DDR-9 对应提交 `c70a62f`，保留作为整包回退基线。
+
+## DDR-10 自主解析 DDR 参数并交接容量
+
+完整 BROM 包 `artifacts/d213ecv-full-brom.img`，包含 rootfs，SHA256
+`bf5f24a76941fcf884952b5da7ed8be647b4151e32871bce6231de955777b5f2`。
+沿用 DDR-8 节构建命令。与 DDR-9 相比仅 `image.target.spl` 改变，嵌套
+SPL 相同。原厂仍负责早期平台设置、升级入口、SID 分支、NAND 装载和跳转。
+
+P10 主流程 `0x498e` 传入 PDAT 和已选择的类型，`0x4990` 调用自主入口，
+`0x4994` 转到 `0x49e6` 按零成功约定分支。旧 DDR3 包装函数和简单内存
+检查不再调用，代码使用 PBP 相对区间 `[0xe20,0x2710)`。仅适配锁定的
+392 字节参数。`pdat_select` 选择 DDR3，`p10_matches` 校验全部 33 字，
+通过后沿用 `0x46ca` 对 `0x18000028` 写入的 `0x4b`。内存测试通过后复现
+`0x325e` 的交接写入。`th.extu a1,a1,10,5` 编码 `2855b58b` 从 MiB
+取位 10 至 5，128 MiB DDR3 对应 `0xc4`。输出 `handoff OK` 表示已完成
+写序列，实际消费情况仍需通过后续启动确认。
+
+主机和 SRAM 回归 `make check check-launch` 通过。整包 `boot-pbp=on`
+的默认和 T 两条路径完成参数检查，首轮请求前 117 次 DDRC/PHY 写入匹配，
+模型如期返回 FIRST_TIMEOUT，进入原厂失败分支。实板请默认启动确认
+`DDR-10 PDAT OK`、`sample x2 PASS`、`DDR-10 handoff OK`、`PBP done`
+及 Linux 登录，执行 `nand-check --fit` 和 `kms-check --stress 600`。
+再测 T 全检、升级键重新进入下载模式。原厂 `Going to init DDR3` 和
+`DDR3 initialized` 两行随旧包装函数一起退出当前路径。

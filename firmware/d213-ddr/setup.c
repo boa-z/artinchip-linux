@@ -174,23 +174,17 @@ static void phy(const struct ddr_param *p)
 	update(PHY(0x18), 0x40000, 0);
 }
 
-#ifndef DDR_RETRAIN
-int model_setup(const struct ddr_param *p)
-#else
-int retrain_setup(void)
-#endif
+static const struct ddr_param p10 = {
+	.type = 3, .memsize = 128U << 20, .freq = 600000000,
+	.zq = 0x80005d5d, .para1 = 0x30da, .para2 = 0x02000000,
+	.mr = { 0x1c70, 0x40, 0x18, 0, 0, 0x400, 0x848 },
+	.tpr = { 0x0048a192, 0x01b1a94b, 0x00061043, 0x78787896,
+		 [8] = 0x06060000, [9] = 0x06060000, [13] = 0x1fc01 },
+};
+
+#if !defined(DDR_RETRAIN) || defined(DDR_COLD)
+int p10_matches(const struct ddr_param *p)
 {
-	/* Reject other profiles before touching clocks or resetting DDR. */
-	static const struct ddr_param p10 = {
-		.type = 3, .memsize = 128U << 20, .freq = 600000000,
-		.zq = 0x80005d5d, .para1 = 0x30da, .para2 = 0x02000000,
-		.mr = { 0x1c70, 0x40, 0x18, 0, 0, 0x400, 0x848 },
-		.tpr = { 0x0048a192, 0x01b1a94b, 0x00061043, 0x78787896,
-			 [8] = 0x06060000, [9] = 0x06060000, [13] = 0x1fc01 },
-	};
-#ifdef DDR_RETRAIN
-	const struct ddr_param *p = &p10;
-#else
 	const unsigned char *expected = (const unsigned char *)&p10;
 	const unsigned char *actual = (const unsigned char *)p;
 
@@ -198,7 +192,18 @@ int retrain_setup(void)
 	for (unsigned int i = 0; i < sizeof(p10); i++)
 		if (actual[i] != expected[i])
 			return 0;
-	if (!clocks(p->freq))
+	return 1;
+}
+#endif
+
+#ifdef DDR_RETRAIN
+int retrain_setup(void)
+{
+	const struct ddr_param *p = &p10;
+#else
+int model_setup(const struct ddr_param *p)
+{
+	if (!p10_matches(p) || !clocks(p->freq))
 		return 0;
 #endif
 	if (!controller())
