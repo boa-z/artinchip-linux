@@ -1,0 +1,78 @@
+Subject: [PATCH] board: artinchip: capture the D213ECV PBP DDR handoff in SPL
+
+Print the final register values before the first NAND probe. Restrict the
+reads to offsets accessed by the Linux PBP in QEMU, including the BDLR
+and ACBDLR reads observed after diagnostic status substitution. The CMU
+register map defines CLK_DDR bits 11:10 and 15:14 as controller and PHY
+APB reset release and clock enable pairs. Skip inaccessible blocks.
+
+This is a development diagnostic only. No PHY status is synthesized and
+neither DDR clock nor controller configuration is modified.
+
+---
+--- a/board/artinchip/d213ecv/spl.c
++++ b/board/artinchip/d213ecv/spl.c
+@@ -116,11 +116,63 @@
+ 	return size;
+ }
+ 
++/* DDR-1 diagnostic only. Do not enable a gated bus or release reset. */
++#define CLK_DDR		0x210
++#define CTLR_APB_READY	(BIT(10) | BIT(11))
++#define PHY_APB_READY	(BIT(14) | BIT(15))
++
++static void ddr_dump(void __iomem *base, const u16 *offsets, unsigned int n)
++{
++	unsigned int i;
++
++	for (i = 0; i < n; i++) {
++		void __iomem *reg = base + offsets[i];
++
++		printf("DDR-1 %08x=%08x\n", (u32)(ulong)reg, readl(reg));
++	}
++}
++
++static void ddr_snapshot(void)
++{
++	/* PBP readbacks and D21x controller status, not a linear APB dump. */
++	static const u16 ctlr[] = {
++		0x000, 0x004, 0x060, 0x064, 0x0d0, 0x100, 0x104, 0x108,
++		0x10c, 0x110, 0x114, 0x120, 0x180, 0x190, 0x194, 0x1a0,
++		0x1b0, 0x204, 0x208, 0x20c, 0x210, 0x214, 0x218, 0x240,
++		0x244, 0x250, 0x254, 0x320, 0x324, 0x400, 0x404, 0x408,
++		0x490, 0x4b4, 0x4b8, 0x540, 0x564, 0x568, 0x5f0, 0x614,
++		0x618, 0x6a0, 0x6c4, 0x6c8, 0x750,
++	};
++	static const u16 phy[] = {
++		0x004, 0x008, 0x00c, 0x010, 0x018, 0x028, 0x02c, 0x034,
++		0x038, 0x03c, 0x040, 0x044, 0x048, 0x04c, 0x050, 0x054,
++		0x058, 0x05c, 0x060, 0x064, 0x068, 0x08c, 0x184, 0x1c0,
++		0x1cc, 0x1d0, 0x1d4, 0x1d8, 0x1dc, 0x1e4, 0x200, 0x20c,
++		0x210, 0x214, 0x218, 0x21c,
++	};
++	static const u16 pll[] = { 0x020, 0x060, 0x080 };
++	void __iomem *cmu = (void *)CMU_BASE;
++	u32 clk = readl(cmu + CLK_DDR);
++
++	printf("DDR-1 BEGIN CLK_DDR=%08x\n", clk);
++	ddr_dump(cmu, pll, ARRAY_SIZE(pll));
++	if ((clk & CTLR_APB_READY) == CTLR_APB_READY)
++		ddr_dump((void *)0x18400000UL, ctlr, ARRAY_SIZE(ctlr));
++	else
++		puts("DDR-1 SKIP DDRC APB\n");
++	if ((clk & PHY_APB_READY) == PHY_APB_READY)
++		ddr_dump((void *)0x18500000UL, phy, ARRAY_SIZE(phy));
++	else
++		puts("DDR-1 SKIP PHY APB\n");
++	puts("DDR-1 END\n");
++}
++
+ static int spl_nandfit(struct spl_image_info *image, struct spl_boot_device *bootdev)
+ {
+ 	struct spl_load_info load;
+ 	int ret;
+ 
++	ddr_snapshot();
+ 	/* Enable the C906 instruction cache for PIO and software SHA256. */
+ 	puts("SPL: enabling C906 I-cache\n");
+ 	csr_set(0x7c1, BIT(0));
