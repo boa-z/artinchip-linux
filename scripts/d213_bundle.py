@@ -55,6 +55,7 @@ def main():
     from d213_tpl import nand_image, tpl_version
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--proper', action='store_true', help='Embed built U-Boot and its control DTB')
     parser.add_argument('build', type=Path)
     parser.add_argument('revision')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/d213ecv-full-brom.img')
@@ -76,9 +77,16 @@ def main():
     if info['version'] == 'TPL-05':
         from d213_tpl_wdt import watchdog_fit
         fit = watchdog_fit(parts['image.target.kernel'])
+        if args.proper:
+            from d213_proper import proper_fit
+            binary = args.build / 'u-boot.bin'
+            dtb = args.build / 'u-boot.dtb'
+            fit = proper_fit(fit, binary.read_bytes(), dtb.read_bytes())
+            info.update(proper_sha256=sha256(binary), control_source_sha256=sha256(dtb))
         parts['image.target.kernel'] = fit
         info.update(fit_bytes=len(fit), fit_sha256=hashlib.sha256(fit).hexdigest(),
                     watchdog=True)
+    require(not args.proper or 'proper_sha256' in info, 'Proper requires the TPL-05 profile')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent.resolve()) as folder:
         digest = publish(Path(folder), parts, args.output, info)

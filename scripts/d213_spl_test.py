@@ -1,13 +1,106 @@
 # SPDX-License-Identifier: MIT
 """Exercise the real SPL with a disposable W25N01GV image, bypassing DDR training."""
 import argparse
+import hashlib
+import struct
 from pathlib import Path
 import os
 import subprocess
 import tempfile
 
 from d213_bundle import components
+from d213_falcon_audit import audit
 from d21x_console import console
+
+
+def spl_entry(folder: Path) -> Path:
+    # Program the same GTC divider and SPI parent as the cold TPL.
+    entry = Path(folder) / 'entry.elf'
+    subprocess.run([os.getenv('CROSS_COMPILE', 'riscv64-linux-') + 'gcc',
+                    '-nostdlib', '-static', '-Wl,-Ttext=0x103000', '-x', 'assembler',
+                    '-o', entry, '-'], check=True, text=True, input="""
+    .global _start
+    _start:
+        li t0, 0x18020000
+        li t1, 0x80151800
+        sw t1, 0x20(t0)
+        li t0, 0x1802090c
+        li t1, 0x3100
+        sw t1, 0(t0)
+        li t0, 0x19050000
+        li t1, 0x600
+        sw t1, 0xc0(t0)
+        li t1, 1
+        sw t1, 0(t0)
+        li t0, 0x42000100
+        jr t0
+    """)
+    return entry
+
+
+SD_PATTERN = bytes(range(256)) * 18
+
+
+def sd_fixture(folder):
+    tree = folder / 'root'
+    (tree / 'extlinux').mkdir(parents=True)
+    (tree / 'extlinux/extlinux.conf').write_text('default test\nlabel test\n linux /Image\n')
+    (tree / 'Image').write_bytes(b'discovery only')
+    fs = folder / 'fs'
+    subprocess.run(['/sbin/mkfs.ext2', '-q', '-F', '-d', tree, fs, '32M'], check=True)
+    card = folder / 'card.raw'
+    with card.open('wb') as disk:
+        disk.write(bytes(446) + struct.pack('<B3xB3xII', 0x80, 0x83, 2048, 65536))
+        disk.seek(510)
+        disk.write(b'\x55\xaa')
+        disk.seek(16 * 512)
+        disk.write(SD_PATTERN)
+        disk.seek(2048 * 512)
+        disk.write(fs.read_bytes())
+        disk.truncate(64 << 20)
+    return card
+
+
+def check_proper(expect, serial, peripherals):
+    def check(command, token=None):
+        serial.write(command.encode() + b'\r')
+        if token:
+            expect(token.encode())
+        expect(b'\n=> ')
+
+    expect(b'Hit any key')
+    serial.write(b' ')
+    expect(b'\n=> ')
+    check('version', 'U-Boot 2026.')
+    check('dm tree', 'bootmeth_extlinux')
+    check('wdt list', 'watchdog@19000000 (d21x_wdt)')
+    check('pinmux list', 'd21x_pinctrl')
+    check('mtd list', 'ECC step size: 512 bytes')
+    check('bootflow list', 'Showing all bootflows')
+    if peripherals:
+        from d21x_display import USB_PATTERN
+        check('misc list', 'd213_sid')
+        check('misc read efuse@19010000 10 43000000 10')
+        check('md.b 43000000 10', '01 23 45 67 89 ab cd ef 12 34 56 78 21 43 a5 03')
+        check('misc read efuse@19010000 13 43000000 5')
+        check('md.b 43000000 5', '67 89 ab cd ef')
+        check('misc read efuse@19010000 2f 43000000 2', 'Error -22')
+        check('mmc dev 0', 'mmc0 is current device')
+        check('mmc info', 'Bus Width: 4-bit')
+        for blocks in (1, 9):
+            check(f'mmc read 43000000 10 {blocks}', 'read: OK')
+            size = blocks * 512
+            check(f'hash sha256 43000000 {size:x}', hashlib.sha256(SD_PATTERN[:size]).hexdigest())
+        check('bootflow scan -l mmc0', '1 valid')
+        for _ in range(2):
+            check('usb start', '1 Storage Device(s) found')
+            check('usb storage', 'QEMU HARDDISK')
+            check('usb read 43000000 0 10', 'read: OK')
+            check('hash sha256 43000000 2000', hashlib.sha256(USB_PATTERN).hexdigest())
+            check('usb stop', 'stopping USB')
+    serial.write(b'run bootcmd\r')
+    expect(b'Starting kernel')
+    expect(b'Linux version')
 
 
 def run(args, fit, case):
@@ -28,27 +121,7 @@ def run(args, fit, case):
                     page[0] ^= 1
                 out.write(page)
                 out.seek(64, 1)
-        # Program the same GTC divider and SPI parent as the cold TPL.
-        entry = Path(folder) / 'entry.elf'
-        subprocess.run([os.getenv('CROSS_COMPILE', 'riscv64-linux-') + 'gcc',
-                        '-nostdlib', '-static', '-Wl,-Ttext=0x103000', '-x', 'assembler',
-                        '-o', entry, '-'], check=True, text=True, input="""
-        .global _start
-        _start:
-            li t0, 0x18020000
-            li t1, 0x80151800
-            sw t1, 0x20(t0)
-            li t0, 0x1802090c
-            li t1, 0x3100
-            sw t1, 0(t0)
-            li t0, 0x19050000
-            li t1, 0x600
-            sw t1, 0xc0(t0)
-            li t1, 1
-            sw t1, 0(t0)
-            li t0, 0x42000100
-            jr t0
-        """)
+        entry = spl_entry(Path(folder))
         spl = args.spl
         if case == 'pio':
             dtb = Path(folder) / 'spl.dtb'
@@ -63,7 +136,17 @@ def run(args, fit, case):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-device', f'loader,file={spl},addr=0x42000100,force-raw=on',
                '-device', f'loader,file={entry},cpu-num=0']
-        with console(cmd, timeout=40) as (expect, _):
+        if args.peripherals and case == 'normal':
+            from d21x_display import peripheral_devices
+            cmd += peripheral_devices(Path(folder))[:-2]
+            card = sd_fixture(Path(folder))
+            cmd += ['-drive', f'if=none,id=sd,format=raw,file={card}',
+                    '-device', 'sd-card,bus=sdmc1,drive=sd',
+                    '-global', 'artinchip-sid.chipid-word0=0x67452301',
+                    '-global', 'artinchip-sid.chipid-word1=0xefcdab89',
+                    '-global', 'artinchip-sid.mark-word=0x78563412',
+                    '-global', 'artinchip-sid.cp-word=0x03a54321']
+        with console(cmd, timeout=60) as (expect, serial):
             path = b'PIO' if case == 'pio' else b'DMA'
             expect(b'SPI read opcode=6b width=4 ' + path + b' bytes=2048')
             expect(b'SPL: verifying FIT')
@@ -72,19 +155,25 @@ def run(args, fit, case):
                 expect(b'failed to boot')
             else:
                 expect(b'SPL: probe_us=')
-                expect(b'sha_bytes=5525864')
-                expect(b'copy_bytes=5525864')
+                count = audit(fit)['p10_payload_copy_bytes']
+                expect(f'sha_bytes={count}'.encode())
+                expect(f'copy_bytes={count}'.encode())
                 expect(b'SPL: fit_us=')
                 expect(b'U-Boot 2026.')
+                if args.proper and case == 'normal':
+                    check_proper(expect, serial, args.peripherals)
         print('\n', case, 'PASS')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--proper', action='store_true')
+    parser.add_argument('--peripherals', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
     parser.add_argument('image', type=Path)
     args = parser.parse_args()
+    args.proper |= args.peripherals
     fit = components(args.image)['image.target.kernel']
     for case in ('normal', 'bad', 'corrupt', 'pio'):
         run(args, fit, case)

@@ -13,6 +13,7 @@ build() {
 build d213ecv_defconfig
 build d213ecv_tpl.config olddefconfig
 build -j"${JOBS:-8}" W=1 tpl/u-boot-tpl.bin
-build -j"${JOBS:-8}" spl/u-boot-spl.bin
+build -j"${JOBS:-8}" W=1 spl/u-boot-spl.bin
+build -j"${JOBS:-8}" W=1 u-boot.bin u-boot.dtb
 python3 scripts/d213_tpl.py "$out/tpl/u-boot-tpl.bin" "$out/spl/u-boot-spl.bin" "$out/nand.aic"
 sha256sum "$out/tpl/u-boot-tpl.bin" "$out/spl/u-boot-spl.bin" "$out/nand.aic"
