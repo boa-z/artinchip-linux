@@ -38,7 +38,10 @@ def main():
     parts = components(fallback)
     program = args.spl.read_bytes()
     version = next((v for v in ('DDR-7', 'DDR-6', 'DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
-    require(version.encode() in program, 'Missing DDR diagnostic')
+    if os.getenv('D213_COLD_DIR'):
+        version = 'DDR-8'
+    else:
+        require(version.encode() in program, 'Missing DDR diagnostic')
     if version in ('DDR-6', 'DDR-7'):
         payload = args.spl.with_name('spl.lz4').read_bytes()
         require(program.endswith(payload) and len(program) <= 0x116000 - 0x103140,
@@ -49,7 +52,7 @@ def main():
         raw = ctypes.create_string_buffer(len(stock))
         size = ctypes.CDLL('liblz4.so.1').LZ4_decompress_safe(payload, raw, len(payload), len(stock))
         require(size == len(stock) and raw.raw == stock, 'SPL differs from original P10')
-    elif version != 'DDR-1':
+    elif version not in ('DDR-1', 'DDR-8'):
         payload = args.spl.with_name('retrain.bin').read_bytes()
         require(0 < len(payload) <= 16384 and program.count(payload) == 1,
                 'Expected one matching SRAM payload')
@@ -57,8 +60,12 @@ def main():
         stage = Path(folder)
         (stage / 'u-boot-spl.bin').write_bytes(program)
         os.environ['FIRMWARE_OUT'] = folder
-        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl']()
-        require(spl[:32256] == parts['image.target.spl'][:32256], 'P10 PBP changed')
+        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'))
+        if version == 'DDR-8':
+            require(spl[32256:] == parts['image.target.spl'][32256:] and
+                    b'DDR-8 cold DDR3' in spl[:32256], 'Expected DDR-8 PBP and stock SPL')
+        else:
+            require(spl[:32256] == parts['image.target.spl'][:32256], 'P10 PBP changed')
         parts['image.target.spl'] = spl
         cfg = nand_config({}, '7.4.0-rc6')
         for key, addr in UPDATER.items():
@@ -85,8 +92,10 @@ def main():
         info = json.loads(fallback.with_suffix('.json').read_text())
         if version in ('DDR-6', 'DDR-7'):
             info['stock_spl_sha256'] = hashlib.sha256(stock).hexdigest()
-        elif version != 'DDR-1':
+        elif version not in ('DDR-1', 'DDR-8'):
             info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
+        if version == 'DDR-8':
+            info['pbp_sha256'] = hashlib.sha256(spl[256:0x7aa0]).hexdigest()
         info.update(version=version, base='P10', image_sha256=digest,
                     spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))
         (stage / 'current.json').write_text(json.dumps(info, indent=2) + '\n')

@@ -2,7 +2,7 @@
 
 P10 正常 NAND 启动仍由原厂 PBP 初始化 DDR。`scripts/d21x-mainline.py`
 的 `nand_spl()` 保留外层 PBP，取嵌套 SPL 的私有参数封装新 SPL。
-本次验证覆盖两份参数的来源和内容。自主 DDR 训练和冷启动仍待验证。
+本次验证覆盖两份参数的来源和内容。DDR-7 实板重训已通过，DDR-8 实板首次训练已通过。
 
 ## 从 Luban 板级配置复现 PDAT
 
@@ -487,3 +487,50 @@ QEMU `check-launch` 在两条 ROM 路径下模拟串口关闭，加载实际启�
 cat /proc/mtd
 [ "$(cat /sys/class/mtd/mtd0/name)" = spl ] && strings /dev/mtd0 | grep 'SRAM launcher'
 ```
+
+[DDR-7 实板记录](evidence/d213-ddr7-01.txt) 中，T/N 均读到 UART0 时钟
+`0x18`、MHCR `0x108`、CLK_DDR `0xfff01`。两次均完成训练、128 MiB
+双遍校验、SPL 解压校验和交接。T 有 Linux 登录记录，N 由操作者确认正常，
+串口节选止于 `EHUDPF`。两次都有原厂 DDR 初始化在先。
+
+## DDR-8 在 NAND PBP 内首次训练
+
+仅适用于 D213ECV-DEMO-V4-0 的 P10 DDR3 128 MiB 600 MHz 参数。
+完整 BROM 包 `artifacts/d213ecv-full-brom.img` 含 rootfs，SHA256
+`fd5621cc76193d22b82bf1225c980fe2260b21d8a0879f5c0be4b0616797d411`。
+与 P10 比较仅 `image.target.spl` 不同。升级组件、嵌套 SPL、原厂升级键
+检查、公共时钟和 NAND 装载逻辑保留。实板重新下载仍待验证，原厂启动
+代码仍是依赖项。首次训练失败时无自动回退，保留 DDR-7 或 P10 整包。
+
+`scripts/d213_cold.py` 锁定原厂外层 AIC 摘要，按 PBP 相对偏移将 DDR3
+包装函数的 `0x475a` 调用指向 `0xe20`，辅助代码位于 `0x1de0`。
+链接边界避开 `0x1b58` 的原厂内存检查。两段均占用旧 DDR 算法空间，
+原 DDR2 等路径不再受支持。重算 PBP 校验和、外层 AIC MD5 和校验和。
+沿用原厂栈和 UART，使用 DDR-7 的展频参数，完成训练和双遍读写后
+向原厂调用方返回 128 MiB，失败返回 0。此阶段还未验证温度或频率裕量。
+
+在 P10 固件环境下运行，需已有 P10 完整包备份和对应 SPL。
+
+```sh
+out=$(mktemp -d)
+make -C firmware/d213-ddr OUT="$out" CROSS_COMPILE=riscv64-unknown-elf- cold
+D213_COLD_DIR="$out" .cache/firmware-venv/bin/python scripts/d213-ddr1.py output/d213-fw-p0/u-boot-spl.bin
+.cache/firmware-venv/bin/python scripts/d213_cold_test.py output/p1/qemu/build/qemu-system-riscv64 artifacts/d213ecv-full-brom.img
+```
+
+QEMU `boot-pbp=on` 从整包抽取 NAND 段后执行到首次请求 `0x7f3`，
+[117 次写入](d213-ddrc-trace.md) 与原厂一致，模型返回 `FIRST_TIMEOUT`
+并走原厂失败路径。另用 `D213_COLD_DIR` 指向同一目录运行 `test falcon`，
+跳过 PBP 的后续启动链通过 Linux 登录、FIT、DMA、显示、GE 和 JPEG 检查。
+这两次测试未覆盖首次训练成功后的连续执行。
+
+实板请断电上电，无需按键。保存 `Going to init DDR3` 后的 `DDR-8 cold DDR3`、
+`PLL rc`、`result`、`128 MiB x2 PASS`，继续等 `PBP done` 和 Linux 登录。
+执行 `nand-check --fit`、`kms-check --stress 600`。若停机，保存最后一行，
+使用原有升级键检查能否回到下载模式。不要将仅出现原厂横幅计为通过。
+
+[DDR-8 实板记录](evidence/d213-ddr8-01.txt) 显示入口 `CLK_DDR=0`、
+`GEN=88152900`，自主训练返回 0、`PGSR0=90000f7f`、`STAT=1`。
+两遍 128 MiB 检查通过，原厂 PBP 返回到 NAND 加载流程，SPL FIT 校验通过，
+U-Boot 报告总容量 128 MiB。记录止于 U-Boot 串口初始化。`address` 和
+`inverse` 各自包含整片写入和读回，中间没有进度提示。

@@ -1,0 +1,49 @@
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+DDR-8 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+DDR-8 PLL rc=00000000
+DDR-8 train
+DDR-8 result=00000000 PGSR0=90000f7f STAT=00000001
+DDR-8 address
+DDR-8 inverse
+DDR-8 128 MiB x2 PASS
+DDR3 initialized
+44591 40602910 40640754
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263
+SPL: read 1 MiB
+SPL: read 2 MiB
+SPL: read 3 MiB
+SPL: read 4 MiB
+SPL: read 5 MiB
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  15 devices, 12 uclasses, devicetree: board
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000

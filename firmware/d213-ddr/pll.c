@@ -52,12 +52,20 @@ int restart_pll(int spread)
 	uint32_t sdm = spread ? SPREAD : 0;
 	int rc;
 
+#ifdef DDR_COLD
+	/* PBP has set up the common PLL supply, but not the DDR domain. */
+	if ((reg_read(0x180200a0) & 0x80000007) != 0x80000007)
+		return 1;
+#else
 	if (reg_read(DDR) != 0xfff01 || (reg_read(GEN) & ~LOCK) != RUN ||
 	    reg_read(SDM) != SPREAD || reg_read(CFG))
 		return 1;
+#endif
 	if (!settle())
 		return 0x11;
+#ifndef DDR_COLD
 	reg_write(DDR, 0xaaa01);
+#endif
 	reg_write(DDR, 0);
 	if (reg_read(DDR))
 		return 7;

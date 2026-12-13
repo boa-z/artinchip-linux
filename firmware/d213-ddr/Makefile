@@ -67,3 +67,12 @@ $(OUT)/u-boot-spl.bin: launch.S launch.ld unpack.c pack-spl.py $(P10_SPL) retrai
 	$(CROSS_COMPILE)gcc $(subst sram.ld,launch.ld,$(subst rv64imac,rv64imac_zicsr_zifencei,$(FLAGS))) -DDDR_RETRAIN -DDDR_LAUNCH -I$(OUT) -Wa,-I$(OUT) -o $(OUT)/launch.elf launch.S retrain.c pll.c setup.c handshake.c unpack.c
 	$(CROSS_COMPILE)size $(OUT)/launch.elf
 	$(CROSS_COMPILE)objcopy -O binary $(OUT)/launch.elf $@
+
+.PHONY: cold
+cold: $(OUT)/cold.bin $(OUT)/cold-entry.bin
+
+$(OUT)/cold.bin $(OUT)/cold-entry.bin &: cold.c cold.ld pll.c setup.c handshake.c handshake.h memcheck.h pdat.h Makefile | $(OUT)
+	$(CROSS_COMPILE)gcc $(subst sram.ld,cold.ld,$(subst rv64imac,rv64imac_zicsr,$(FLAGS))) -mcmodel=medany -Wl,-Map=$(OUT)/cold.map -flto -DDDR_COLD -DDDR_RETRAIN -o $(OUT)/cold.elf cold.c pll.c setup.c handshake.c
+	$(CROSS_COMPILE)size $(OUT)/cold.elf
+	$(CROSS_COMPILE)objcopy -O binary -j .entry $(OUT)/cold.elf $(OUT)/cold-entry.bin
+	$(CROSS_COMPILE)objcopy -O binary -j .text $(OUT)/cold.elf $(OUT)/cold.bin

@@ -1,0 +1,95 @@
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+Open Spread Spectrum
+DRAM SIZE = 128 MB
+DDR3 initialized
+44591 59990 87641
+PBP done
+DDR-7 SRAM launcher UART0_before=00000018 MHCR=00000108 CLK_DDR=000fff01
+DDR-7 8s: T=PLL+SSC N=PLL only; retrain/test/boot; default P10
+DDR-7 SRAM BEGIN
+DDR-7 PLL+SSC
+DDR-7 PLL stage=3 ticks=00009c45 GEN=88051800 lock_high=00000000/00000ee2
+DDR-7 PLL stage=4 ticks=00009c45 GEN=88151800 lock_high=00000000/00000ee2
+DDR-7 PLL stage=5 ticks=00009c45 GEN=80151800 lock_high=00000000/00000ee2
+DDR-7 PLL rc=00000000 GEN=80151800 SDM=c5a78000 CLK=000fff01
+DDR-7 SETUP OK
+DDR-7 PIR 000007f3
+DDR-7 PIR 0000f001
+DDR-7 result=00000000 PGSR0=90000f7f STAT=00000001
+DX0 040c5044 000820c2 00000000 00082041 00002041
+DX1 02082041 000c0042 00000000 02081000 00000044
+DDR-7 PORTS CHECK
+DDR-7 PORTS OK
+DDR-7 address write
+DDR-7 verify
+DDR-7 inverse write
+DDR-7 verify
+DDR-7 128 MiB x2 PASS
+DDR-7 reload after training
+DDR-7 SPL CRC OK, jump 42000100
+EHUDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263
+
+随后可以启动进系统
+
+artinchip-linux login: root
+# cat /proc/mtd
+dev:    size   erasesize  name
+mtd0: 00100000 00020000 "spl"
+mtd1: 00100000 00020000 "uboot"
+mtd2: 00040000 00020000 "userid"
+mtd3: 00040000 00020000 "bbt"
+mtd4: 00040000 00020000 "env"
+mtd5: 00040000 00020000 "env_r"
+mtd6: 00040000 00020000 "falcon"
+mtd7: 000c0000 00020000 "logo"
+mtd8: 00c00000 00020000 "kernel"
+mtd9: 01000000 00020000 "recovery"
+mtd10: 04000000 00020000 "ubiroot"
+mtd11: 02000000 00020000 "ubisystem"
+# strings /dev/mtd0 | grep 'SRAM launcher'
+DDR-7 SRAM launcher UART0_before=
+
+重启后测试 N 也正常
+
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+Open Spread Spectrum
+DRAM SIZE = 128 MB
+DDR3 initialized
+44591 59993 87644
+PBP done
+DDR-7 SRAM launcher UART0_before=00000018 MHCR=00000108 CLK_DDR=000fff01
+DDR-7 8s: T=PLL+SSC N=PLL only; retrain/test/boot; default P10
+DDR-7 SRAM BEGIN
+DDR-7 PLL only
+DDR-7 PLL stage=3 ticks=00009c45 GEN=88051800 lock_high=00000000/00000ee2
+DDR-7 PLL stage=4 ticks=00009c45 GEN=88151800 lock_high=00000000/00000ee2
+DDR-7 PLL stage=5 ticks=00009c45 GEN=88151800 lock_high=00000000/00000ee2
+DDR-7 PLL rc=00000000 GEN=88151800 SDM=00000000 CLK=000fff01
+DDR-7 SETUP OK
+DDR-7 PIR 000007f3
+DDR-7 PIR 0000f001
+DDR-7 result=00000000 PGSR0=90000f7f STAT=00000001
+DX0 03084003 00041081 00000000 00081040 00002001
+DX1 04104083 001810c4 00000000 02041000 00000044
+DDR-7 PORTS CHECK
+DDR-7 PORTS OK
+DDR-7 address write
+DDR-7 verify
+DDR-7 inverse write
+DDR-7 verify
+DDR-7 128 MiB x2 PASS
+DDR-7 reload after training
+DDR-7 SPL CRC OK, jump 42000100
+EHUDPF

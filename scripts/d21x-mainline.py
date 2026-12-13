@@ -219,7 +219,7 @@ def import_inputs(image):
         (INPUTS / key).write_bytes(blobs[key])
 
 
-def nand_spl():
+def nand_spl(cold_dir=None):
     # Preserve the vendor PBP and require both headers to agree with the board.
     sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
     import mk_image
@@ -248,7 +248,11 @@ def nand_spl():
     require(ext[private:private + length] == ddr, 'Wrong DDR data')
     # Stay within the first 100 AICP data pages, including both headers.
     require(offset + len(ext) <= 100 * 2048, 'SPL exceeds the primary AICP page table')
-    return usb[:offset] + ext
+    spl = usb[:offset] + ext
+    if cold_dir:
+        from d213_cold import cold_image
+        return cold_image(spl, cold_dir)
+    return spl
 
 
 ROOTFS = Path(os.getenv('ROOTFS_UBIFS', INPUTS / 'image.target.rootfs')).resolve()
@@ -264,7 +268,7 @@ def check_brom(image):
             require(hashlib.sha256(blobs[key]).hexdigest() == digest, f'Wrong {key}')
     for key, path in [('kernel', FALCON_FIT), ('falcon', FALCON / 'spl.dtb'), ('env', FALCON / 'falcon.env')]:
         require(blobs['image.target.' + key] == path.read_bytes(), f'Wrong {key}')
-    require(blobs['image.target.spl'] == nand_spl(), 'Wrong SPL payload')
+    require(blobs['image.target.spl'] == nand_spl(os.getenv('D213_COLD_DIR')), 'Wrong SPL payload')
     check_env(FALCON / 'falcon.env')
     require(blobs['image.target.env'].count(b'\0boot_os=yes\0') == 1, 'Falcon disabled')
     return blobs
