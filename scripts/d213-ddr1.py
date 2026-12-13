@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Build a diagnostic SPL variant of the local P10 package."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+from brom import TARGETS, UPDATER, read_components
+from firmware import ROOT, nand_config, require, sha256, verify_image, write_image
+
+P10 = '3b01f53829e3736ea373c255e5363dd534d3132ad30c0748952306325a8cad60'
+
+
+def components(path):
+    verified = verify_image(path, allow_system_update=True, full_falcon=True)
+    return read_components(path, verified, 'artinchip-flash', falcon=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('spl', type=Path, help='DDR-1 u-boot-spl.bin')
+    args = parser.parse_args()
+    base = ROOT / 'artifacts/d213ecv-full-brom.img'
+    fallback = ROOT / 'output/d213-ddr/p10' / base.name
+    if sha256(base) == P10:
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        for suffix in ('.img', '.json', '.sha256'):
+            shutil.copyfile(base.with_suffix(suffix), fallback.with_suffix(suffix))
+    require(sha256(fallback) == P10, 'Missing P10 fallback')
+    parts = components(fallback)
+    program = args.spl.read_bytes()
+    require(b'DDR-1' in program, 'Missing DDR-1 diagnostic')
+    with tempfile.TemporaryDirectory(dir=base.parent.resolve()) as folder:
+        stage = Path(folder)
+        (stage / 'u-boot-spl.bin').write_bytes(program)
+        os.environ['FIRMWARE_OUT'] = folder
+        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl']()
+        require(spl[:32256] == parts['image.target.spl'][:32256], 'P10 PBP changed')
+        parts['image.target.spl'] = spl
+        cfg = nand_config({}, '7.4.0-rc6')
+        for key, addr in UPDATER.items():
+            name = key + '.bin'
+            (stage / name).write_bytes(parts['image.updater.' + key])
+            attrs = ['required', 'run'] if key in ('ddr', 'spl') else ['required']
+            cfg['image']['updater'][key] = dict(file=name, ram=f'0x{addr:08x}', attr=attrs)
+        for key, part in dict(TARGETS, falcon='falcon').items():
+            root = key == 'rootfs'
+            name = 'rootfs_page_2k_block_128k.ubifs' if root else 'target-' + key + '.bin'
+            (stage / name).write_bytes(parts['image.target.' + key])
+            cfg['image']['target'][key] = dict(file='rootfs*.ubifs' if root else name,
+                                               part=part.split(';'), attr=['ubi' if root else 'mtd', 'required'])
+        image, _ = write_image(stage, cfg, system_update=True, full_falcon=True)
+        actual = components(image)
+        for key in parts:
+            if key != 'image.info':
+                require(actual[key] == parts[key], f'Unexpected change to {key}')
+        plan = json.loads(subprocess.check_output(['artinchip-flash', 'burn', image, '--plan', '--json']))
+        require(plan['mode'] == 0 and len(plan['components']) == len(parts) and
+                all(c['selected'] for c in plan['components']) and
+                {c['name'] for c in plan['components']} == set(parts), 'Expected complete BROM plan')
+        digest = sha256(image)
+        info = json.loads(fallback.with_suffix('.json').read_text())
+        info.update(version='DDR-1', base='P10', image_sha256=digest,
+                    spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))
+        (stage / 'current.json').write_text(json.dumps(info, indent=2) + '\n')
+        (stage / 'current.sha256').write_text(f'{digest}  {base.name}\n')
+        for suffix in ('.json', '.sha256'):
+            (stage / ('current' + suffix)).replace(base.with_suffix(suffix))
+        image.replace(base)
+    print('DDR-1 image', digest, base)
+
+
+if __name__ == '__main__':
+    main()

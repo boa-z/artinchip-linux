@@ -124,3 +124,25 @@ python3 firmware/d213-ddr/tests/mr0.py /path/to/qemu-system-riscv64 /path/to/lin
 与基值按位或得到 `0x1a70`。第一次训练请求后在 `0x10551c` 读回确认。
 这些值限定于匹配的 PBP 和板型。后续需要独立验证其他时序字段、PLL、
 扩频和训练完成后的补偿。不能把 PDAT 记录直接复制为 PHY 寄存器表。
+
+## DDR-1 整包实板采样
+
+使用 [BROM 整包流程](m3-nandfit.md) 写入固定位置的 `artifacts/d213ecv-full-brom.img`。
+从断电上电开始保存 UART0 115200 8N1，回传 `DDR-1 BEGIN` 至 `DDR-1 END`
+以及能否到达 `artinchip-linux login:`。若打印 `SKIP`，请保留相应行。
+若启动中断，请保留最后一行。P10 回退整包保存在 `output/d213-ddr/p10/`。
+
+原厂 PBP 训练后，SPL 在 NAND FIT 读取前记录 CLK_DDR 和三个 PLL 寄存器，
+仅在对应 APB 已开钟且解除复位时读取 45 个 DDRC 和 36 个 PHY 寄存器。
+这是交接后的快照，不能分离训练结果与软件补偿。常规 QEMU NAND 启动下
+两组 APB 都关闭，验证了跳过路径和只读 UBIFS 登录。实板采样仍待验证。
+
+使用 P10 固件源码缓存、工具链、固件 Python 环境和 PATH 中的 `artinchip-flash`
+重建。提供新的临时构建目录。打包脚本验证 P10 基线、比较各组件并检查
+整包计划，成功后替换固定位置的镜像及元数据。
+
+```sh
+out=$(mktemp -d)
+firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+```

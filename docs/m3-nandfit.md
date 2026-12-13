@@ -20,19 +20,17 @@ returns to the prompt. The command never writes or erases a NAND page.
 Linux 7.4-rc6 和 initramfs 的 FIT，以及 V7 UBIFS 根文件系统。
 原厂 PBP 和 SPL 的参数来源、复现命令及训练证据见 [D213 DDR 启动研究复核](d213-ddr.md)。
 
-在项目根目录执行。当前实板已有根卷，以下选择保留 `ubiroot`。如果要在新板写入
-包内根文件系统，将 `parts` 追加 `,ubiroot:rootfs`，这会覆盖对应的根卷。
-两种选择都保留 `userid`、`bbt`、`recovery` 和 `ubisystem`。此包不含出厂恢复数据。
+DDR-1 基于 P10，保留原厂 PBP。整包包含根文件系统和环境，会覆盖对应内容。
+在项目根目录执行。让板卡进入 Boot ROM 下载模式，用 `scan` 的实际端口替换 `PORT-PATH`。
+离线计划应为模式 `0x00`，13 个组件全部选中。
 
 ```sh
 cat artifacts/d213ecv-full-brom.json
 (cd artifacts && sha256sum -c d213ecv-full-brom.sha256) || exit 1
 img=artifacts/d213ecv-full-brom.img
-parts=spl,uboot,env,logo,kernel,falcon
 artinchip-flash scan
-artinchip-flash burn "$img" --partition "$parts" --plan --json
-# 核对分区后用扫描结果替换 PORT-PATH
-artinchip-flash burn "$img" --device PORT-PATH --partition "$parts"
+artinchip-flash burn "$img" --plan --json
+artinchip-flash burn "$img" --device PORT-PATH
 ```
 
 当前 NAND SPL 使用 U-Boot 2026.10。USB 下载端仍用原厂 2021.10 SPL。
