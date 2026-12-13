@@ -21,9 +21,10 @@ from riscv_image import check_layout, parse_image
 
 DMA = os.environ.get('D21X_SPI_DMA') == '1'
 DISPLAY = os.environ.get('D21X_DISPLAY_TEST') == '1'
+PM = os.environ.get('D21X_PM') == '1'
 LVDS = os.environ.get('D21X_LVDS') == '1'
 require(not LVDS or not (DISPLAY or DMA), 'LVDS requires PIO without QEMU fixtures')
-PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-dma' if DMA else '')
+PROFILE = ('d213-p1-display' if DISPLAY else 'd213-lvds' if LVDS else 'd213-p0') + ('-pm' if PM else '') + ('-dma' if DMA else '')
 BSP = Path(os.getenv('BSP_OUT', ROOT / 'output')).resolve()
 BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
@@ -31,7 +32,8 @@ BUILD = BSP / 'd213-p0' / ('build-' + revision('linux'))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-IMG = Path(os.getenv('BROM_IMAGE', BSP / 'd213-lvds.img' if LVDS else ROOT / 'artifacts/d213ecv-full-brom.img')).absolute()
+DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
+IMG = Path(os.getenv('BROM_IMAGE', DEFAULT_IMG)).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
 IMAGE = OUT / 'Image'
@@ -49,6 +51,20 @@ def bundle():
     require(manifest['profile'] == PROFILE and all(manifest[k] == v for k, v in IDENTITY.items()) and
             manifest['fit_sha256'] == sha256(FIT), 'Mismatched Linux bundle')
     return manifest
+
+
+def check_board_options(tree):
+    if LVDS:
+        require(fdtget(tree, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
+                'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
+    if PM:
+        require({'CONFIG_NVMEM_ARTINCHIP_D21X=y', 'CONFIG_ARTINCHIP_D213_THERMAL=y'} <=
+                set(CONFIG.read_text().splitlines()), 'Missing thermal calibration support')
+    devices = output('fdtget', '-l', tree, '/soc').splitlines()
+    for node in ('efuse@19010000', 'thermal-sensor@19253000'):
+        if PM or node in devices:
+            require(fdtget(tree, '/soc/' + node, 'status') == ('okay' if PM else 'disabled'),
+                    'Unexpected PM profile')
 
 
 def validate(release=None):
@@ -70,9 +86,7 @@ def validate(release=None):
     dt = check_dtb(DTB)
     require(('panel' in output('fdtget', '-l', DTB, '/').splitlines()) == (DISPLAY or LVDS),
             'Wrong display fixture for this profile')
-    if LVDS:
-        require(fdtget(DTB, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
-                'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
+    check_board_options(DTB)
     spi = '/soc/spi@10400000'
     dma = '/soc/dma-controller@10000000'
     sd = '/soc/mmc@10450000'
@@ -117,6 +131,7 @@ def pack(rev):
         for name, part in partitions().items()))
     dts = subprocess.check_output(['cpp', '-nostdinc', '-undef', '-D__DTS__', *(['-DD21X_SPI_DMA'] if DMA else []),
                                    *(['-DD21X_DISPLAY_TEST'] if DISPLAY else []),
+                                   *(['-DD21X_PM'] if PM else []),
                                    *(['-DD21X_LVDS'] if LVDS else []), '-x', 'assembler-with-cpp',
                                    '-I', OUT, '-I', src / 'include', '-I', src / 'arch/riscv/boot/dts/artinchip',
                                    BOARD / 'mainline/d213ecv.dts'])
@@ -649,9 +664,7 @@ def check_falcon():
             'Unexpected flash commands')
     slot = partitions()['kernel']
     require((slot['offset'], slot['size']) == (0x400000, 0xc00000), 'Unexpected nandfit slot')
-    if LVDS:
-        require(fdtget(DTB, '/panel', 'compatible') == 'artinchip,d213ecv-demo-v4-0-panel' and
-                'CONFIG_DRM_PANEL_SIMPLE=y' in CONFIG.read_text().splitlines(), 'Wrong LVDS module')
+    check_board_options(FALCON / 'd213ecv.dtb')
     spi = '/soc/spi@10400000'
     cmu = fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'phandle', 'u')
     require(fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'compatible') == 'artinchip,d213-cmu' and

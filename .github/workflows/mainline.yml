@@ -1,7 +1,7 @@
 name: Mainline RISC-V and D213ECV
 on:
   push:
-    branches: [main, d21x/p1, d21x/p2, d21x/lvds-p3, d21x/storage-p3]
+    branches: [main, d21x/p1, d21x/p2, d21x/lvds-p3, d21x/storage-p3, d21x/pm-p3]
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   pull_request:
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
@@ -70,7 +70,7 @@ jobs:
           "$MAINLINE" test virt qemu-system-riscv64
       - name: Build D21x with the board's C906 IDs
         run: |
-          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git c9ad0e3f814a672811441ed3c08f13c4d77e3e70 .cache/qemu
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git 2d24b52381a75611cb33f360d645fb3e72623066 .cache/qemu
           patch --batch --fuzz=0 -d .cache/qemu -p1 < "board/artinchip/$TARGET/qemu-c906-id.patch"
           mkdir .cache/emulator
           cd .cache/emulator
@@ -99,6 +99,16 @@ jobs:
           "$MAINLINE" falcon-fit
           PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
           "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Verify D213 CPU selection, SID filtering and thermal calibration
+        if: matrix.mode == 'pio'
+        env:
+          D21X_PM: '1'
+        run: |
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          "$MAINLINE" test-pm .cache/emulator/qemu-system-riscv64
       - name: Check D213 graphics, codecs, audio and peripheral I/O in QEMU
         if: matrix.mode == 'pio'
         env:

@@ -115,3 +115,29 @@
 #ifdef D21X_DISPLAY_TEST
 #include "display-test.dtsi"
 #endif
+
+#ifdef D21X_PM
+&sid {
+	status = "okay";
+};
+
+&tsen {
+	status = "okay";
+};
+
+/ {
+	thermal-zones {
+		cpu-thermal {
+			polling-delay = <0>;
+			polling-delay-passive = <0>;
+			thermal-sensors = <&tsen 0>;
+		};
+
+		gpai-thermal {
+			polling-delay = <0>;
+			polling-delay-passive = <0>;
+			thermal-sensors = <&tsen 1>;
+		};
+	};
+};
+#endif

@@ -30,6 +30,7 @@ if [[ ${D21X_DISPLAY_TEST:-0} == 1 ]]; then
         exit 2
     fi
 fi
+if [[ ${D21X_PM:-0} == 1 ]]; then profile+=-pm; fi
 if [[ ${D21X_SPI_DMA:-0} == 1 ]]; then profile+=-dma; fi
 out=$BSP_OUT/d21x-$profile-initramfs
 board=$PWD/board/artinchip/d213ecv-demo128-nand/mainline
@@ -76,6 +77,10 @@ case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
     falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    test-pm)
+        [[ ${D21X_PM:-0} == 1 ]]
+        .cache/firmware-venv/bin/python scripts/d21x_pm.py "${2:?specify the D21x QEMU binary}" \
+            "$BSP_OUT/d21x-$profile-falcon" "$out/Image" ;;
     test-spi)
         [[ ${D21X_SPI_DMA:-0} == 1 ]]
         python3 tests/d21x-spi/run.py --linux "$src" --build "$build" \
@@ -88,7 +93,7 @@ case ${1:-build} in
     build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
     schema)
         make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
-            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml' \
+            DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml:thermal-zones.yaml' \
             dt_binding_check dtbs_check
         trees=("$build/arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb" "$out/d213ecv.dtb")
         if [[ ${2:-} == falcon ]]; then
