@@ -12,7 +12,21 @@ concurrency:
   group: mainline-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .cache/dl/linux
+          key: d21x-linux-${{ hashFiles('components.lock.json') }}
+      - name: Download and verify Linux once for both boot jobs
+        run: python3 scripts/components.py fetch linux
   boot:
+    needs: sources
     name: ${{ matrix.board }} ${{ matrix.mode }}
     strategy:
       fail-fast: false
@@ -41,9 +55,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .cache/dl/linux
+          key: d21x-linux-${{ hashFiles('components.lock.json') }}
       - name: Prepare host tools
         run: |
           scripts/host-deps.sh --install
