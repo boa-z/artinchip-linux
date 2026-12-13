@@ -357,6 +357,8 @@ def check_persistence(cmd, raw):
             expect(b'Image')
             expect(b'D213ECV writable UBIFS boot')
             expect(b'BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0')
+            if boot:
+                expect(b'UBIFS (ubi0:0): deferred recovery completed')
             expect(b'artinchip-linux login: ')
             serial.write(b'root\r')
             expect(b'# ')
@@ -364,13 +366,27 @@ def check_persistence(cmd, raw):
             expect(b'ubi0:rootfs / ubifs rw,')
             expect(b'# ')
             if not boot:
-                serial.write(b'echo d213ecv-spl-test > /root/spl-test && sync\r')
-                expect(b'&& sync\r')
+                serial.write(b'cd /root && echo d213ecv-spl-test > spl-test && '
+                             b'echo old > current && echo new > next && sync && echo stable-$?\r')
+                expect(b'\nstable-0\r')
                 expect(b'# ')
+                # Both payloads are durable. Interrupt metadata churn after an
+                # unsynced rename, without a guest shutdown or clean unmount.
+                serial.write(b'mv next current && echo renamed-$?; i=0; '
+                             b'while [ $i -lt 128 ]; do mkdir d$i || break; '
+                             b'i=$((i+1)); echo churn-$i; done\r')
+                expect(b'\nrenamed-0\r')
+                expect(b'\nchurn-8\r')
             else:
                 serial.write(b'cat /root/spl-test\r')
                 expect(b'\nd213ecv-spl-test\r')
                 expect(b'# ')
+                serial.write(b'cd /root; cat current; '
+                             b'case $(cat current) in old) [ "$(cat next)" = new ];; '
+                             b'new) [ ! -e next ];; *) false;; esac && echo atomic-$?\r')
+                expect(b'\natomic-0\r')
+                expect(b'# ')
+                print('UBIFS replay preserved the synced marker and an atomic rename state')
         require(protected() == before, 'Write outside ubiroot')
     print('Writable root survived a second cold start, protected partitions unchanged')
 
@@ -386,7 +402,7 @@ def sd_pattern(start, count):
                     for sector in range(start, start + count))
 
 
-def check_sd_writes(cmd, card):
+def check_sd_writes(cmd, card, trace):
     from d21x_console import console
     expected = bytearray(card.read_bytes())
     with console(cmd, timeout=150, reject=(b'Kernel panic', b'I/O error', b'WARNING:',
@@ -400,13 +416,20 @@ def check_sd_writes(cmd, card):
         # Copy deterministic sectors from the head. Check the host backing file
         # after exit, including every byte outside the target ranges.
         for start, count in ((65533, 8), (SD_SECTORS - 1, 1)):
+            # BusyBox only aligns buffers of at least one page. The short
+            # input file makes the final direct write exactly one sector.
             serial.write((f'dd if=/dev/mmcblk0 of=/tmp/data bs=512 count={count} && '
-                          f'dd if=/tmp/data of=/dev/mmcblk0 bs=512 seek={start} && '
+                          f'dd if=/tmp/data of=/dev/mmcblk0 bs=4096 seek={start * 512} oflag=seek_bytes,direct && '
                           'sync && echo sd-$?\r').encode())
             expect(b'\nsd-0\r')
             expect(b'# ')
             expected[start * 512:(start + count) * 512] = sd_pattern(0, count)
     require(card.read_bytes() == expected, 'SD write data or guard mismatch')
+    with trace.open() as log:
+        commands = {int(line.split(' value ')[1].split()[0], 16) & 0x3f
+                    for line in log if 'addr 0x1045000c value ' in line}
+    require({24, 25} <= commands, f'Missing SD write command, observed {sorted(commands)}')
+    print('SDMC1 CMD24 and CMD25 observed')
     print('SDMC1 disposable card writes and full-card guard comparison passed')
 
 
@@ -608,7 +631,7 @@ def smoke(mode, qemu, rom=None):
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(d)
         if SD_WRITE:
-            check_sd_writes(cmd, card)
+            check_sd_writes(cmd, card, trace)
             require(sha256(raw) == before, 'SD test modified NAND')
             return
         if os.getenv('D21X_TEST_AUTO') == '1':
