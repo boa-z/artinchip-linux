@@ -27,7 +27,10 @@ def components(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('spl', type=Path, help='diagnostic u-boot-spl.bin')
+    parser.add_argument('--tpl', type=Path, help='D213ECV P10 u-boot-tpl.bin')
     args = parser.parse_args()
+    tpl = args.tpl.read_bytes() if args.tpl else None
+    require(tpl is None or os.getenv('D213_COLD_DIR'), 'TPL requires D213_COLD_DIR')
     base = ROOT / 'artifacts/d213ecv-full-brom.img'
     fallback = ROOT / 'output/d213-ddr/p10' / base.name
     if sha256(base) == P10:
@@ -60,7 +63,7 @@ def main():
         stage = Path(folder)
         (stage / 'u-boot-spl.bin').write_bytes(program)
         os.environ['FIRMWARE_OUT'] = folder
-        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'))
+        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'), tpl)
         if version == 'DDR-19':
             require(spl[32256:] == parts['image.target.spl'][32256:] and
                     b'DDR-19 cold DDR3' in spl[:32256], 'Expected DDR-19 PBP and stock SPL')
@@ -96,6 +99,10 @@ def main():
             info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
         if version == 'DDR-19':
             info['pbp_sha256'] = hashlib.sha256(spl[256:0x7aa0]).hexdigest()
+        if tpl is not None:
+            from d213_cold import TPL_REVISION, TPL_SHA256
+            version = 'TPL-01'
+            info.update(tpl_revision=TPL_REVISION, tpl_sha256=TPL_SHA256, ddr='DDR-19')
         info.update(version=version, base='P10', image_sha256=digest,
                     spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))
         (stage / 'current.json').write_text(json.dumps(info, indent=2) + '\n')

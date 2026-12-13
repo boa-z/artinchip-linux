@@ -219,7 +219,7 @@ def import_inputs(image):
         (INPUTS / key).write_bytes(blobs[key])
 
 
-def nand_spl(cold_dir=None):
+def nand_spl(cold_dir=None, tpl=None):
     # Preserve the vendor PBP and require both headers to agree with the board.
     sys.path.insert(0, str(ROOT / 'tools/vendor/aic'))
     import mk_image
@@ -251,7 +251,7 @@ def nand_spl(cold_dir=None):
     spl = usb[:offset] + ext
     if cold_dir:
         from d213_cold import cold_image
-        return cold_image(spl, cold_dir)
+        return cold_image(spl, cold_dir, tpl)
     return spl
 
 

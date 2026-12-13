@@ -14,7 +14,11 @@ def checksum(data):
     struct.pack_into('<I', data, 4, ~total & 0xffffffff)
 
 
-def cold_image(spl, folder):
+TPL_REVISION = 'b19eb36ebd24553d114118d9e3a93bafb7ff5ad7'
+TPL_SHA256 = 'aa7a326aab43016bc787250139298524ed4a3969bdceb1d38c4f3f49ccf9c229'
+
+
+def cold_image(spl, folder, tpl=None):
     # PBP-relative offsets. Keep upgrade checks and ROM callbacks.
     length = check_aic(spl)
     require(length == 0x7d10 and hashlib.sha256(spl[:length]).hexdigest() ==
@@ -45,6 +49,12 @@ def cold_image(spl, folder):
         jal = (delta >> 20 & 1) << 31 | (delta >> 1 & 1023) << 21
         jal |= (delta >> 11 & 1) << 20 | (delta & 0xff000) | rd << 7 | 0x6f
         struct.pack_into('<I', pbp, pc, jal)
+    if tpl is not None:
+        require(len(tpl) <= 0xc0 and hashlib.sha256(tpl).hexdigest() == TPL_SHA256,
+                'Expected the pinned D213ECV TPL entry')
+        require(pbp[0x56f1:0x5701] == b'Pre-Boot Program', 'Unexpected P10 banner')
+        pbp[0x20:0x20 + len(tpl)] = tpl
+        pbp[0x56f1:0x5701] = b'TPL-01 + P10 PBP'
     checksum(pbp)
     image[length-16:length] = hashlib.md5(image[8:length-16], usedforsecurity=False).digest()
     checksum(memoryview(image)[:length])

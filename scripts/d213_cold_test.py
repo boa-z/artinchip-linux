@@ -172,6 +172,8 @@ def run(qemu, image, full=False, case=None):
                     expect(b'SPL: NAND ready, reading kernel slot')
             return
         with console(cmd, timeout=8) as (expect, serial):
+            if b'TPL-01 + P10 PBP' in data[:32256]:
+                expect(b'TPL-01 + P10 PBP')
             expect(b'DDR-19 cold DDR3')
             expect(b'DDR-19 SID DDR=0000000c')
             expect(b'DDR-19 PDAT OK 600 MHz 128 MiB')

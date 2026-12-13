@@ -842,3 +842,31 @@ XPL 路径操作早期 UART，并可能以 hart ID 替换 a0。移植时先保�
 PDAT、AICP 与装载代码，保留完整镜像验证，验证独立冷启动、全内存测试、
 SPL 跳转、Linux 登录及 BROM 整包重刷。若标准 TPL 引入的启动代码超出预算
 或要求维护大量架构特例，保留独立开源 PBP，复用同一套底层实现。
+
+## TPL-01 从 U-Boot 构建 SRAM 入口
+
+U-Boot `d21x/mainline` 的 `b19eb36ebd24553d114118d9e3a93bafb7ff5ad7` 在
+`34608d67` 上增加可选板级入口。标准 `d213ecv_defconfig` 继续单独构建 SPL。
+TPL-01 使用 U-Boot TPL 构建阶段和专用链接脚本，关闭通用 TPL framework。
+180 字节的入口从 `0x103120` 开始，向量表起点 `0x1031e0` 限制本阶段为
+192 字节。保存 ROM 参数和现场、初始化 C906 陷阱状态、调用 P10 重定位、
+清零 BSS、切栈进入 P10 main 并保留返回 ROM 的路径。DDR-19 仍由本仓库构建。
+P10 仍负责早期平台、升级判断和完整 AIC 验证。这是过渡包。
+
+使用 DDR-8 节的构建环境，`UBOOT_SRC` 指向上述 U-Boot 版本，`TPL_OUT` 为独立
+绝对路径。先按原方式构建 `D213_COLD_DIR`，随后执行以下命令。
+
+```sh
+make -C "$UBOOT_SRC" O="$TPL_OUT" ARCH=riscv CROSS_COMPILE=riscv64-linux- d213ecv_defconfig
+make -C "$UBOOT_SRC" O="$TPL_OUT" ARCH=riscv CROSS_COMPILE=riscv64-linux- d213ecv_tpl.config olddefconfig
+make -C "$UBOOT_SRC" O="$TPL_OUT" ARCH=riscv CROSS_COMPILE=riscv64-linux- tpl/u-boot-tpl.bin
+.cache/firmware-venv/bin/python scripts/d213-ddr1.py output/d213-fw-p0/u-boot-spl.bin --tpl "$TPL_OUT/tpl/u-boot-tpl.bin"
+.cache/firmware-venv/bin/python scripts/d213_cold_test.py output/p1/qemu/build/qemu-system-riscv64 artifacts/d213ecv-full-brom.img
+```
+
+完整 BROM 整包 SHA256 `cfe41f0fd20f6eb4223619b8faae09d2af129775dec7bdf6bc686493e5e719f2`。
+镜像清单记录 TPL 提交和二进制摘要。默认 SPL 使用相同的 `UBOOTRELEASE=2026.10-d213ecv`
+和时间戳后与 P10 字节一致。模型两种模式到第一次 PHY 请求共各 117 次写入；
+装载和交接用例使用独立桩。实板待验证。先不按 T，检查 `TPL-01 + P10 PBP`、
+`DDR-19 cold DDR3`、`load_us`、`CLK_CE`、CRC、登录和升级键。DDR-19 本身也尚未
+收到实板结果。如失败先用 DDR-19 整包区分入口差异，再用 DDR-18 恢复。
