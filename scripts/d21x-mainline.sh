@@ -95,7 +95,7 @@ prepare() {
 case ${1:-build} in
     pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
     falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
-    falcon|brom|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    falcon|brom|publish|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
     test-watchdog)
         .cache/firmware-venv/bin/python scripts/d21x_watchdog.py "${2:?specify the D21x QEMU binary}" \
             "$BSP_OUT/d21x-$profile-falcon" "$out/Image" ;;

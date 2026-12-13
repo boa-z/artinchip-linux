@@ -42,7 +42,8 @@ BUILD = BSP / 'd213-p0' / ('build-' + revision('linux') + ('-touch' if TOUCH els
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
 IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
 FIT = OUT / 'mainline.itb'
-DEFAULT_IMG = BSP / f'{PROFILE}.img' if LVDS or VE or GE or PM else ROOT / 'artifacts/d213ecv-full-brom.img'
+CURRENT = ROOT / 'artifacts/d213ecv-full-brom.img'
+DEFAULT_IMG = BSP / f'{PROFILE}.img'
 IMG = Path(os.getenv('BROM_IMAGE', DEFAULT_IMG)).absolute()
 DTB = OUT / 'd213ecv.dtb'
 CONFIG = OUT / 'linux.config'
@@ -264,7 +265,33 @@ def check_brom(image):
     return blobs
 
 
+def publish(label):
+    require(label.isascii() and label.replace('.', '').replace('-', '').isalnum(), 'Invalid release label')
+    require(not SD_WRITE and not DISPLAY, 'Cannot publish a QEMU fixture')
+    manifest = json.loads((FALCON / 'manifest.json').read_text())
+    require(manifest['profile'] == PROFILE and manifest['linux_commit'] == revision('linux'),
+            'Rebuild with the selected profile and locked kernel')
+    CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CURRENT.parent) as tmp:
+        staged = Path(tmp) / CURRENT.name
+        shutil.copyfile(IMG, staged)
+        digest = sha256(staged)
+        require(digest == manifest['image_sha256'], 'Image differs from the verified build')
+        fit = check_brom(staged)['image.target.kernel']
+        info = dict(version=label, profile=PROFILE, linux=revision('linux'), image_sha256=digest,
+                    fit_bytes=len(fit), fit_sha256=hashlib.sha256(fit).hexdigest())
+        details = staged.with_suffix('.json')
+        details.write_text(json.dumps(info, indent=2) + '\n')
+        checksum = staged.with_suffix('.sha256')
+        checksum.write_text(f'{digest}  {CURRENT.name}\n')
+        details.replace(CURRENT.with_suffix('.json'))
+        checksum.replace(CURRENT.with_suffix('.sha256'))
+        staged.replace(CURRENT)
+    print(label, digest, CURRENT)
+
+
 def full_image():
+    require(IMG.resolve() != CURRENT.resolve(), 'Build in staging and use publish for the current image')
     require(not SD_WRITE and not DISPLAY, 'QEMU peripherals cannot be packed into a board image')
     for key, digest in INPUT_SHA256.items():
         if key == 'image.target.rootfs' and 'ROOTFS_UBIFS' in os.environ:
@@ -972,6 +999,9 @@ def falcon(package):
 if __name__ == '__main__':
     if sys.argv[1] in ('falcon', 'falcon-fit', 'brom'):
         falcon(sys.argv[1] != 'falcon-fit')
+    elif sys.argv[1] == 'publish':
+        require(len(sys.argv) == 3, 'Usage: publish VERSION')
+        publish(sys.argv[2])
     elif sys.argv[1] == 'import-inputs':
         import_inputs(Path(sys.argv[2]))
     elif sys.argv[1] == 'pack':

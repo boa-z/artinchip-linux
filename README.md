@@ -1,6 +1,9 @@
 # artinchip-linux
 
-The [P8 validation image](docs/d213-p8.md) adds NV12 scanout from VE directly to DRM and optional GT911 testing. Use `p8.img` for P8. The artifact path below refers to P7.
+The [P8 validation image](docs/d213-p8.md) adds NV12 scanout from VE directly to DRM and optional GT911 testing. The current test image always lives at `artifacts/d213ecv-full-brom.img`.
+Read `artifacts/d213ecv-full-brom.json` for the release and expected FIT digest.
+Run `(cd artifacts && sha256sum -c d213ecv-full-brom.sha256)` before use.
+Builds stay in the profile output directory until explicitly published.
 
 The [P7 D213ECV-DEMO-V4-0 candidate](docs/d213-p7.md) enables USB1 and dual CAN, and extends the [P6](docs/d213-p6.md) JPEG display
 test using VE, GE and DRM through DMA-BUF. It automatically starts
