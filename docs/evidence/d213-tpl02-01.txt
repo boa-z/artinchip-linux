@@ -1,0 +1,29 @@
+TPL-02 SRAM
+TPL-02 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+TPL-02 SID DDR=0000000c
+TPL-02 PDAT OK 600 MHz 128 MiB
+TPL-02 2s: T=full test, default sample
+TPL-02 sample
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+TPL-02 PLL rc=00000000
+TPL-02 train
+TPL-02 result=00000000 PGSR0=90000f7f STAT=00000001
+TPL-02 address write verify OK
+TPL-02 inverse write verify OK
+TPL-02 sample x2 PASS
+TPL-02 RTC info=000000c4
+TPL-02 handoff
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=0000003d
+TPL AIC OK bytes=0001a310
+TPL-02 jump SPL 42000100
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot
+SPL: FIT magic d00dfeed, size 5525263

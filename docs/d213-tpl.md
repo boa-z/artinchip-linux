@@ -1,6 +1,12 @@
 # D213ECV-DEMO-V4-0 独立 NAND TPL
 
-[TPL-01 串口记录](evidence/d213-tpl01-01.txt)到 SPL 读取第一个 MiB，操作者另行确认正常进入 Linux。该版本仍使用 P10 的早期环境。TPL-02 已完成交叉编译和模型回归，尚未上板。[镜像清单](evidence/d213-tpl02.json)和[模型记录](evidence/d213-tpl02-qemu.txt)分别记录二进制和运行结果。
+[TPL-01 串口记录](evidence/d213-tpl01-01.txt)到 SPL 读取第一个 MiB，操作者另行确认正常进入 Linux。该版本仍使用 P10 的早期环境。TPL-02 已在 D213ECV-DEMO-V4-0 完成一次默认模式 NAND 冷启动，操作者确认进入 Linux。[镜像清单](evidence/d213-tpl02.json)和[模型记录](evidence/d213-tpl02-qemu.txt)分别记录二进制和运行结果。
+
+## TPL-02 首次实板结果
+
+[串口原文](evidence/d213-tpl02-01.txt)从 SRAM 入口记录至 SPL 识别 5,525,263 字节的 FIT 头。Linux 启动成功由操作者另行确认。DDR3 600 MHz 训练返回 0，`PGSR0=90000f7f`、`STAT=00000001`，地址和反相两轮抽样均通过，RTC 读回 `0xc4`。SPI0 使用 ROM 列表 `0x73b8`，在块 0 找到 61 项 AICP 表，通过 107,280 字节内层 AIC 校验后跳至 `0x42000100`。
+
+完整 128 MiB 双轮测试、连续三次断电启动、升级键进入 BROM、Linux 下 FIT 回读及显示回归仍待本版本实测。此前 DDR-9 的按键结果只适用于当时的固件。
 
 ## 源码及边界
 
