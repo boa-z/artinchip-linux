@@ -16,6 +16,6 @@ trap 'rm -rf "$tmp"' EXIT
 "$tmp/test_upgrade"
 if [ -n "${P10_PDAT:-}" ]; then
     "${HOSTCC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror \
-        "$src/test_setup.c" "$src/setup.c" "$src/../pdat.c" -o "$tmp/test_setup"
+        "$src/test_setup.c" "$src/../setup.c" "$src/../pdat.c" -o "$tmp/test_setup"
     "$tmp/test_setup" "$P10_PDAT"
 fi

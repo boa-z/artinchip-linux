@@ -27,10 +27,31 @@ compile=(make -C "$work/src" O="$work/build" -j"${JOBS:-4}")
 "${compile[@]}" spl/u-boot-spl.bin
 spl=$work/build/spl/u-boot-spl.bin
 echo "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08  $spl" | sha256sum -c -
-patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
+if [[ ${DDR_VERSION:-1} == 2 ]]; then
+    make -C "$dir" OUT="$out" CROSS_COMPILE=riscv64-unknown-elf- retrain
+    board=$work/src/board/artinchip/d213ecv
+    cp "$dir/spl-retrain.h" "$board/"
+    python3 - "$out/retrain.bin" "$board" <<'PY'
+from pathlib import Path
+import sys
+blob = Path(sys.argv[1]).read_bytes()
+board = Path(sys.argv[2])
+(board / 'retrain-bytes.h').write_text('static const unsigned char retrain_bytes[] = {' +
+                                      ','.join(map(str, blob)) + '};\n')
+p = board / 'spl.c'
+s = p.read_text().replace('static int spl_nandfit(', '#include <linux/delay.h>\n#include <hang.h>\n#include "spl-retrain.h"\n\nstatic int spl_nandfit(')
+p.write_text(s.replace('/* Enable the C906', 'ddr_retrain();\n\t/* Enable the C906'))
+PY
+else
+    patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
+fi
 "${compile[@]}" spl/u-boot-spl.bin
-grep -aq 'DDR-1 BEGIN' "$spl"
-grep -aq 'DDR-1 END' "$spl"
+if [[ ${DDR_VERSION:-1} == 2 ]]; then
+    grep -aq 'DDR-2 SRAM BEGIN' "$spl"
+else
+    grep -aq 'DDR-1 BEGIN' "$spl"
+    grep -aq 'DDR-1 END' "$spl"
+fi
 test "$(stat -c %s "$spl")" -le 131072
 cp "$spl" "$out/u-boot-spl.bin"
 sha256sum "$out/u-boot-spl.bin"

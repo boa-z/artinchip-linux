@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/* D213ECV P10 model only. Fixed 128 MiB DDR3 profile, no trained values. */
-#include "../handshake.h"
-#include "../pdat.h"
+/* D213ECV P10 experimental setup. Fixed 128 MiB DDR3 profile, no trained values. */
+#include "handshake.h"
+#include "pdat.h"
 
 #define PLL_GEN		0x18020020U
 #define PLL_LOCK	(1U << 17)
@@ -34,6 +34,7 @@ static int commit(void)
 	return wait_set(SWSTAT, 1);
 }
 
+#ifndef DDR_RETRAIN
 static int clocks(uint32_t hz)
 {
 	uint32_t n = hz / 24000000 - 1;
@@ -52,6 +53,23 @@ static int clocks(uint32_t hz)
 	reg_write(CLK_DDR, 0xfff01);
 	return 1;
 }
+
+#else
+/* Already running from SRAM. Keep the PBP-trained clock source and SDM. */
+static int clocks(uint32_t hz)
+{
+	if (hz != 600000000 || reg_read(CLK_DDR) != 0xfff01 ||
+	    (reg_read(PLL_GEN) & ~PLL_LOCK) != 0x80151800 ||
+	    reg_read(PLL_SDM) != 0xc5a78000 || reg_read(0x18020060))
+		return 0;
+	/* Gate, assert reset, ungate and release as in PBP +0xc66/+0xc3a. */
+	update(CLK_DDR, 0x55500, 0);
+	update(CLK_DDR, 0xaaa00, 0);
+	update(CLK_DDR, 0, 0x55500);
+	update(CLK_DDR, 0, 0xaaa00);
+	return 1;
+}
+#endif
 
 static int ports(void)
 {
@@ -171,7 +189,11 @@ static void phy(const struct ddr_param *p)
 	update(PHY(0x18), 0x40000, 0);
 }
 
+#ifndef DDR_RETRAIN
 int model_setup(const struct ddr_param *p)
+#else
+int retrain_setup(void)
+#endif
 {
 	/* Reject other profiles before touching clocks or resetting DDR. */
 	static const struct ddr_param p10 = {
@@ -181,6 +203,9 @@ int model_setup(const struct ddr_param *p)
 		.tpr = { 0x0048a192, 0x01b1a94b, 0x00061043, 0x78787896,
 			 [8] = 0x06060000, [9] = 0x06060000, [13] = 0x1fc01 },
 	};
+#ifdef DDR_RETRAIN
+	const struct ddr_param *p = &p10;
+#else
 	const unsigned char *expected = (const unsigned char *)&p10;
 	const unsigned char *actual = (const unsigned char *)p;
 
@@ -188,6 +213,7 @@ int model_setup(const struct ddr_param *p)
 	for (unsigned int i = 0; i < sizeof(p10); i++)
 		if (actual[i] != expected[i])
 			return 0;
+#endif
 	if (!clocks(p->freq) || !controller())
 		return 0;
 	phy(p);

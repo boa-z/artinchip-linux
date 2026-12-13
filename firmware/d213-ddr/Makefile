@@ -23,8 +23,8 @@ $(OUT)/probe.elf: start.S probe.c pdat.c pdat.h sram.ld Makefile | $(OUT)
 $(OUT)/probe.bin: $(OUT)/probe.elf
 	$(CROSS_COMPILE)objcopy -O binary $< $@
 
-$(OUT)/pending.bin: start.S probe.c pdat.c pdat.h handshake.c handshake.h upgrade.c upgrade.h tests/model.c tests/setup.c sram.ld Makefile | $(OUT)
-	$(CROSS_COMPILE)gcc $(FLAGS) -DQEMU_PENDING_TEST -o $(OUT)/pending.elf start.S probe.c pdat.c handshake.c upgrade.c tests/model.c tests/setup.c
+$(OUT)/pending.bin: start.S probe.c pdat.c pdat.h handshake.c handshake.h upgrade.c upgrade.h tests/model.c setup.c sram.ld Makefile | $(OUT)
+	$(CROSS_COMPILE)gcc $(FLAGS) -DQEMU_PENDING_TEST -o $(OUT)/pending.elf start.S probe.c pdat.c handshake.c upgrade.c tests/model.c setup.c
 	$(CROSS_COMPILE)objcopy -O binary $(OUT)/pending.elf $@
 
 $(OUT)/pdat.bin: $(ROOT)/scripts/d213_pdat.py $(ROOT)/board/artinchip/d213ecv-demo128-nand/pdat.json | $(OUT)
@@ -33,6 +33,18 @@ $(OUT)/pdat.bin: $(ROOT)/scripts/d213_pdat.py $(ROOT)/board/artinchip/d213ecv-de
 rom: | $(OUT)
 	$(MAKE) -C $(QEMU_SRC)/roms/artinchip BUILD_DIR=$(OUT) $(ROM)
 
-check: all rom $(OUT)/pending.bin
+check: all rom $(OUT)/pending.bin $(OUT)/retrain-test.bin
 	P10_PDAT=$(OUT)/pdat.bin tests/run.sh $(OUT)/pdat.bin
 	$(PYTHON) $(ROOT)/scripts/d213_sram_test.py $(QEMU) $(OUT)
+
+.PHONY: retrain
+retrain: $(OUT)/retrain.bin
+
+$(OUT)/retrain.bin: retrain.S retrain.c retrain.ld setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
+	$(CROSS_COMPILE)gcc $(subst sram.ld,retrain.ld,$(subst rv64imac,rv64imac_zicsr,$(FLAGS))) -DDDR_RETRAIN -o $(OUT)/retrain.elf retrain.S retrain.c setup.c handshake.c
+	$(CROSS_COMPILE)size $(OUT)/retrain.elf
+	$(CROSS_COMPILE)objcopy -O binary $(OUT)/retrain.elf $@
+
+$(OUT)/retrain-test.bin: tests/retrain.S $(OUT)/retrain.bin
+	cd $(OUT) && $(CROSS_COMPILE)gcc -march=rv64imac_zifencei -mabi=lp64 -nostdlib -fno-pic -Wl,--no-relax,--build-id=none,-Ttext=0x103120 -o retrain-test.elf $(abspath $<)
+	$(CROSS_COMPILE)objcopy -O binary $(OUT)/retrain-test.elf $@

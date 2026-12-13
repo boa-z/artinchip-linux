@@ -24,7 +24,7 @@ def components(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('spl', type=Path, help='DDR-1 u-boot-spl.bin')
+    parser.add_argument('spl', type=Path, help='diagnostic u-boot-spl.bin')
     args = parser.parse_args()
     base = ROOT / 'artifacts/d213ecv-full-brom.img'
     fallback = ROOT / 'output/d213-ddr/p10' / base.name
@@ -35,7 +35,12 @@ def main():
     require(sha256(fallback) == P10, 'Missing P10 fallback')
     parts = components(fallback)
     program = args.spl.read_bytes()
-    require(b'DDR-1' in program, 'Missing DDR-1 diagnostic')
+    version = 'DDR-2' if b'DDR-2 SRAM BEGIN' in program else 'DDR-1'
+    require(version.encode() in program, 'Missing DDR diagnostic')
+    if version == 'DDR-2':
+        payload = args.spl.with_name('retrain.bin').read_bytes()
+        require(0 < len(payload) <= 16384 and program.count(payload) == 1,
+                'Expected one matching SRAM payload')
     with tempfile.TemporaryDirectory(dir=base.parent.resolve()) as folder:
         stage = Path(folder)
         (stage / 'u-boot-spl.bin').write_bytes(program)
@@ -66,14 +71,16 @@ def main():
                 {c['name'] for c in plan['components']} == set(parts), 'Expected complete BROM plan')
         digest = sha256(image)
         info = json.loads(fallback.with_suffix('.json').read_text())
-        info.update(version='DDR-1', base='P10', image_sha256=digest,
+        if version == 'DDR-2':
+            info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
+        info.update(version=version, base='P10', image_sha256=digest,
                     spl_sha256=hashlib.sha256(program).hexdigest(), brom_components=len(parts))
         (stage / 'current.json').write_text(json.dumps(info, indent=2) + '\n')
         (stage / 'current.sha256').write_text(f'{digest}  {base.name}\n')
         for suffix in ('.json', '.sha256'):
             (stage / ('current' + suffix)).replace(base.with_suffix(suffix))
         image.replace(base)
-    print('DDR-1 image', digest, base)
+    print(version, 'image', digest, base)
 
 
 if __name__ == '__main__':

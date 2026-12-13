@@ -93,7 +93,7 @@ make -C firmware/d213-ddr check QEMU_SRC=/path/to/qemu-artinchip
 默认 `QEMU_SRC=output/p1/qemu`，可用 `QEMU` 指定模拟器程序、`PYTHON`
 指定安装了固件打包依赖的解释器。`all` 只生成 SRAM 诊断程序和 PDAT。
 `check` 在临时目录封装合成 NAND，使用主机 ROM 模型和可执行客体 ROM
-各运行以下三项。产物仅供模型使用，没有可执行的内层 SPL，不可烧录。
+各运行以下四项。产物仅供模型使用，没有可执行的内层 SPL，不可烧录。
 
 1. 从 `0x103120` 进入 `probe.bin`，栈顶 `0x118000`，检查 `a0..a2`
    和 SRAM 范围，选取唯一匹配记录，输出 `PDAT OK`。UART0 由模型提供。
@@ -107,6 +107,9 @@ make -C firmware/d213-ddr check QEMU_SRC=/path/to/qemu-artinchip
    主机还验证了参数不符时零写入、PLL 未锁定时不进入 DDRC、SWSTAT 未就绪时不进入 PHY。
 3. 将 DDR3 频率改成 504 MHz 后重新计算容器校验值，验证程序输出
    `PDAT rejected`，避免将 ROM 拒绝错误容器误记为参数选择测试通过。
+
+4. `retrain-test.bin` 在 SRAM 内设置模型时钟条件，复制并执行整包内相同的
+   `retrain.bin`，检查 SRAM 返回、首轮触发、模型超时及写序列摘要。
 
 主机 `tests/run.sh` 还使用脚本化输入检查两轮 PIR、DFI 提交、六个等待点
 的超时、最终错误位 20–27 和刷新恢复。第二阶段完成只在主机模拟输入下
@@ -244,3 +247,40 @@ python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt docs/evidenc
 `make -C firmware/d213-ddr check QEMU_SRC=/tmp/qemu-wdt-p7` 在两条模型路径
 验证未按键时恢复 UART0 并继续进入 PHY 等待测试。仅 `pending.bin` 包含此检测，
 不可将其作为实板固件。DDR-1 整包仍使用原厂 PBP。
+
+## DDR-2 实板重新训练实验
+
+使用 `artifacts/d213ecv-full-brom.img` 完整刷入，包含 rootfs。镜像 SHA256
+`9b44df8dffe8e4ecd4fde764ed53afdf21f2bbb1fbf735957d8e952462b9154b`。
+保留 P10 原厂 PBP、升级组件及 Linux，改变嵌套 NAND SPL。原厂 PBP 先完成
+初始化并将 SPL 放到 DDR。SPL 在开启 I-cache 及读 NAND 之前把独立程序复制到
+`0x110000`，核对字节并验证 SRAM 栈切换及返回。代码上限 16 KiB，栈顶
+`0x116000`，预留 8 KiB 栈。D-cache 已启用时跳过测试。
+
+1. UART0 115200 8N1。第一次不按键，记录 `DDR-2 SRAM OK`、`DDR-2 normal boot`
+   以及能否进入 `artinchip-linux login:`。若出现 `SKIP`，保留该行。
+2. 再次开机，看见 `DDR-2 press T` 后 5 秒内发送大写 `T`，无需回车。
+   该操作会重置 DDR，丢弃本次 SPL 及栈。实验独占 SRAM，沿用已配置的
+   PLL 和展频，检查时钟配置后重置控制器和 PHY，执行两轮握手。
+3. 保存 `DDR-2 SRAM BEGIN` 到 `DDR-2 END`，包括 `PIR`、`result`、`PGSR0`、
+   `STAT`、`DX0`、`DX1`。若异常，保留 `TRAP`（原因、PC、地址低 32 位）、
+   `SETUP FAILED` 或最后一行。断电重新启动，不按键即可走正常流程。
+
+`result` 对应 `handshake.h` 的十六进制枚举。0 为两轮握手返回完成且最终
+错误掩码为零，1 为初始就绪超时，2 为首轮超时，3 为 DFI 使能超时，4 为
+正常状态超时，5 为 DFI 关闭超时，6 为第二轮超时，7 为 PHY 错误。
+两路各五个字为补偿前 BDLR。实验不开放内存端口，不做软件补偿或 DDR 读写，
+不跳回 DDR。即便结果为 0，仍需后续验证可用内存及自主冷启动。
+
+构建沿用 DDR-1 的工具环境，另需 `riscv64-unknown-elf-gcc` 和 objcopy。
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=2 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+```
+
+`make -C firmware/d213-ddr check QEMU_SRC=/tmp/qemu-wdt-p7` 的独立测试
+在两条模型路径均返回预期的 2，写入摘要与原厂一致。整包 QEMU 默认路径
+检查 SRAM 后因 `CLK_DDR=0` 跳过按键窗口，成功登录只读 UBIFS，NAND 含 OOB
+保持不变。实际按键、重新训练结果和复位后恢复需上板验证。
