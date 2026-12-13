@@ -76,7 +76,13 @@ static unsigned int jpeg_quadrants(uint8_t *buf, size_t size, unsigned int frame
 	return pos;
 }
 
-static int jpeg_frame(const char *ve, unsigned int frame, int width, int height)
+struct jpeg_session {
+	int fd, width, height;
+	uint8_t *input;
+	unsigned int length, sequence;
+};
+
+static struct jpeg_session jpeg_open(const char *ve, int width, int height, unsigned int slots)
 {
 	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	struct v4l2_format fmt = { .type = out, .fmt.pix = {
@@ -84,11 +90,8 @@ static int jpeg_frame(const char *ve, unsigned int frame, int width, int height)
 		.pixelformat = V4L2_PIX_FMT_JPEG, .sizeimage = width == JPEG_WIDTH ? 16384 : 65536 } };
 	struct v4l2_requestbuffers req = { .count = 1, .type = out, .memory = V4L2_MEMORY_MMAP };
 	struct v4l2_buffer src = { .type = out, .memory = V4L2_MEMORY_MMAP };
-	struct v4l2_buffer dst = { .type = cap, .memory = V4L2_MEMORY_MMAP };
-	struct v4l2_exportbuffer exp = { .type = cap, .flags = O_CLOEXEC | O_RDWR };
 	struct v4l2_capability info;
 	int fd = open(ve, O_RDWR | O_CLOEXEC);
-	struct pollfd ready = { .fd = fd, .events = POLLIN };
 	uint8_t *buf;
 
 	CHECK(fd >= 0);
@@ -104,26 +107,68 @@ static int jpeg_frame(const char *ve, unsigned int frame, int width, int height)
 	      fmt.fmt.pix.sizeimage == (unsigned int)width * height * 3 / 2);
 	CHECK(!ioctl(fd, VIDIOC_REQBUFS, &req));
 	req.type = cap;
-	CHECK(!ioctl(fd, VIDIOC_REQBUFS, &req));
+	req.count = slots;
+	CHECK(!ioctl(fd, VIDIOC_REQBUFS, &req) && req.count >= slots);
 	CHECK(!ioctl(fd, VIDIOC_QUERYBUF, &src));
 	buf = mmap(NULL, src.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, src.m.offset);
 	CHECK(buf != MAP_FAILED);
-	src.bytesused = jpeg_quadrants(buf, src.length, frame, width, height);
-	CHECK(!munmap(buf, src.length));
+	return (struct jpeg_session){ .fd = fd, .width = width, .height = height,
+		.input = buf, .length = src.length };
+}
+
+static void jpeg_decode(struct jpeg_session *s, unsigned int frame, unsigned int slot)
+{
+	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	struct v4l2_buffer src = { .type = out, .memory = V4L2_MEMORY_MMAP };
+	struct v4l2_buffer dst = { .type = cap, .memory = V4L2_MEMORY_MMAP, .index = slot };
+	int fd = s->fd;
+	struct pollfd ready = { .fd = fd, .events = POLLIN };
+
+	src.bytesused = jpeg_quadrants(s->input, s->length, frame, s->width, s->height);
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &src));
 	CHECK(!ioctl(fd, VIDIOC_QBUF, &dst));
-	CHECK(!ioctl(fd, VIDIOC_STREAMON, &out));
-	CHECK(!ioctl(fd, VIDIOC_STREAMON, &cap));
+	if (!s->sequence) {
+		CHECK(!ioctl(fd, VIDIOC_STREAMON, &out));
+		CHECK(!ioctl(fd, VIDIOC_STREAMON, &cap));
+	}
 	CHECK(poll(&ready, 1, 3000) == 1 && (ready.revents & POLLIN));
 	CHECK(!ioctl(fd, VIDIOC_DQBUF, &dst));
 	CHECK(!ioctl(fd, VIDIOC_DQBUF, &src));
 	CHECK(!((src.flags | dst.flags) & V4L2_BUF_FLAG_ERROR));
-	CHECK(dst.bytesused == fmt.fmt.pix.sizeimage);
-	CHECK(!ioctl(fd, VIDIOC_EXPBUF, &exp));
-	CHECK(!ioctl(fd, VIDIOC_STREAMOFF, &out));
-	CHECK(!ioctl(fd, VIDIOC_STREAMOFF, &cap));
-	CHECK(!close(fd));
+	CHECK(!src.index && dst.index == slot);
+	CHECK(src.sequence == s->sequence && dst.sequence == s->sequence);
+	CHECK(dst.bytesused == (unsigned int)s->width * s->height * 3 / 2);
+	s->sequence++;
+}
+
+static int jpeg_export(struct jpeg_session *s, unsigned int slot)
+{
+	struct v4l2_exportbuffer exp = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+		.index = slot, .flags = O_CLOEXEC | O_RDWR };
+
+	CHECK(!ioctl(s->fd, VIDIOC_EXPBUF, &exp));
 	return exp.fd;
+}
+
+static void jpeg_close(struct jpeg_session *s)
+{
+	unsigned int out = V4L2_BUF_TYPE_VIDEO_OUTPUT, cap = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+
+	CHECK(!ioctl(s->fd, VIDIOC_STREAMOFF, &out));
+	CHECK(!ioctl(s->fd, VIDIOC_STREAMOFF, &cap));
+	CHECK(!munmap(s->input, s->length));
+	CHECK(!close(s->fd));
+}
+
+static int jpeg_frame(const char *ve, unsigned int frame, int width, int height)
+{
+	struct jpeg_session s = jpeg_open(ve, width, height, 1);
+	int fd;
+
+	jpeg_decode(&s, frame, 0);
+	fd = jpeg_export(&s, 0);
+	jpeg_close(&s);
+	return fd;
 }
 
 #endif

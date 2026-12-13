@@ -391,9 +391,9 @@ static void atomic_flip(int fd, struct primary *primary, uint64_t fb, uint64_t c
 }
 
 /* Import a single NV12 DMA-BUF. Keep only the KMS FB reference. */
-static uint32_t direct_fb(int fd, const char *ve, unsigned int frame)
+static uint32_t direct_fb(int fd, int dma_fd)
 {
-	struct drm_prime_handle prime = { .fd = jpeg_frame(ve, frame, WIDTH, 608) };
+	struct drm_prime_handle prime = { .fd = dma_fd };
 	struct drm_mode_fb_cmd2 fb = {
 		.width = WIDTH, .height = 608, .pixel_format = DRM_FORMAT_NV12,
 		.pitches = { WIDTH, WIDTH }, .offsets = { 0, WIDTH * 608 },
@@ -463,8 +463,26 @@ static int identify_touch(const char *address)
 	return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
 }
 
+/* D213 has a single CPU. Match platform device names, not Linux IRQ numbers. */
+static uint32_t irq_count(const char *device)
+{
+	FILE *f = fopen("/proc/interrupts", "r");
+	char line[512];
+	unsigned int count = 0;
+
+	CHECK(f);
+	while (fgets(line, sizeof(line), f)) {
+		if (strstr(line, device) && sscanf(line, "%*u: %u", &count) == 1) {
+			fclose(f);
+			return count;
+		}
+	}
+	fprintf(stderr, "Missing IRQ for %s\n", device);
+	exit(1);
+}
+
 static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const char *ve, int step,
-			   unsigned int stress, int functional)
+			   unsigned int stress, int functional, int stream)
 {
 	struct flip_stats stats = {0};
 	static const char *const names[] = {
@@ -481,13 +499,34 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 	};
 	struct pollfd ready = { .fd = fd, .events = POLLIN };
 
+	struct jpeg_session session = {0};
+	uint32_t buffers[2] = {0}, ve_irq = 0, de_irq = 0;
+
+	if (stream) {
+		session = jpeg_open(ve, WIDTH, 608, 2);
+		ve_irq = irq_count("18c00000.video-codec");
+		de_irq = irq_count("18a00000.display-controller");
+	}
 	for (unsigned int i = 0; i < 13; i++)
 		props[i] = property(fd, ids[i >= 2], DRM_MODE_OBJECT_PLANE, names[i < 2 ? i : i - 2]);
 	for (unsigned int i = 1; i <= (stress ? stress : 4); i++) {
 		struct drm_event_vblank event;
 		struct drm_mode_get_plane plane = { .plane_id = ids[1] };
 
-		vals[2] = direct_fb(fd, ve, i);
+		if (stream) {
+			unsigned int slot = (i - 1) & 1;
+
+			/* The previous flip event retired this slot. Never queue
+			 * the buffer still being scanned by the video plane.
+			 */
+			CHECK(!buffers[slot] || buffers[slot] != last);
+			jpeg_decode(&session, i, slot);
+			if (!buffers[slot])
+				buffers[slot] = direct_fb(fd, jpeg_export(&session, slot));
+			vals[2] = buffers[slot];
+		} else {
+			vals[2] = direct_fb(fd, jpeg_frame(ve, i, WIDTH, 608));
+		}
 		if (i == 1) {
 			req.flags = DRM_MODE_ATOMIC_TEST_ONLY;
 			/* An odd crop origin would split a chroma sample. */
@@ -499,13 +538,14 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 		req.flags = DRM_MODE_ATOMIC_NONBLOCK | DRM_MODE_PAGE_FLIP_EVENT;
 		req.user_data = i;
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_ATOMIC, &req));
-		CHECK(poll(&ready, 1, 3000) == 1);
+		CHECK(poll(&ready, 1, 3000) == 1 && (ready.revents & POLLIN));
 		CHECK(read(fd, &event, sizeof(event)) == sizeof(event));
+		CHECK(event.base.length == sizeof(event));
 		CHECK(event.base.type == DRM_EVENT_FLIP_COMPLETE && event.user_data == i);
 		CHECK(event.crtc_id == crtc && (!last || (int32_t)(event.sequence - sequence) > 0));
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &plane));
 		CHECK(plane.fb_id == vals[2] && plane.crtc_id == crtc);
-		if (last)
+		if (last && !stream)
 			CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &last));
 		last = vals[2];
 		sequence = event.sequence;
@@ -528,6 +568,17 @@ static void direct_scanout(int fd, struct primary primary, uint32_t crtc, const 
 
 	CHECK(!ioctl(fd, DRM_IOCTL_MODE_GETPLANE, &video) && !video.fb_id && !video.crtc_id);
 	modeset(fd, &disable);
+	if (stream) {
+		uint32_t retired = buffers[stress & 1];
+
+		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &retired));
+		jpeg_close(&session);
+		ve_irq = irq_count("18c00000.video-codec") - ve_irq;
+		de_irq = irq_count("18a00000.display-controller") - de_irq;
+		printf("NV12 stream frames=%u buffers=2 VE IRQs=%u DE IRQs=%u\n",
+		       stress, ve_irq, de_irq);
+		CHECK(ve_irq == stress && de_irq >= stress);
+	}
 	if (stress)
 		CHECK(!report_flips(&stats, stress, functional));
 	puts("VE NV12 direct KMS scanout OK");
@@ -581,8 +632,10 @@ int main(int argc, char **argv)
 	uint64_t last_us = 0;
 	int slow = 0;
 	int touch = (argc == 2 || (argc == 3 && !strcmp(argv[2], "0x14"))) && !strcmp(argv[1], "--touch-id");
-	int direct_test = argc == 4 && !strcmp(argv[1], "--nv12-functional");
-	int direct_stress = direct_test || (argc == 4 && !strcmp(argv[1], "--nv12-stress"));
+	int stream_test = argc == 4 && !strcmp(argv[1], "--nv12-stream-functional");
+	int stream = stream_test || (argc == 4 && !strcmp(argv[1], "--nv12-stream"));
+	int direct_test = stream_test || (argc == 4 && !strcmp(argv[1], "--nv12-functional"));
+	int direct_stress = stream || direct_test || (argc == 4 && !strcmp(argv[1], "--nv12-stress"));
 	int direct = direct_stress || (argc == 3 && (!strcmp(argv[1], "--nv12") || !strcmp(argv[1], "--nv12-step")));
 	int functional = argc == 5 && !strcmp(argv[1], "--jpeg-functional");
 	int pipeline = functional || (argc == 5 && !strcmp(argv[1], "--jpeg-stress"));
@@ -597,7 +650,7 @@ int main(int argc, char **argv)
 	else if (pipeline || direct_stress)
 		stress = stress_count(argv[2], 2);
 	else if (!touch && !direct && !jpeg && argc != 1 && !(step && argc <= 3)) {
-		fputs("Usage: kms-check [--touch-id [0x14]|--nv12[-step] VE|--nv12-{stress,functional} N VE|--step [GE]|--stress N|--jpeg[-step] VE GE|"
+		fputs("Usage: kms-check [--touch-id [0x14]|--nv12[-step] VE|--nv12-{stress,functional,stream,stream-functional} N VE|--step [GE]|--stress N|--jpeg[-step] VE GE|"
 		      "--jpeg-{stress,functional} N VE GE]\n", stderr);
 		return 2;
 	}
@@ -631,7 +684,7 @@ int main(int argc, char **argv)
 	if (direct) {
 		primary = atomic_modeset(fd, connector, &set);
 		direct_scanout(fd, primary, crtc, argv[argc - 1], !strcmp(argv[1], "--nv12-step"),
-			       stress, direct_test);
+			       stress, direct_test, stream);
 		CHECK(!ioctl(fd, DRM_IOCTL_MODE_RMFB, &fb[0]));
 		CHECK(!close(fd));
 		return 0;
