@@ -3,8 +3,8 @@
 # Build only the D213ECV diagnostic SPL from an isolated copy of P10 U-Boot.
 set -euo pipefail
 case ${DDR_VERSION:-1} in
-    1|4) ;;
-    *) echo "Use DDR_VERSION=1 or 4. DDR-3 is archived at 2fe988a." >&2; exit 2 ;;
+    1|5) ;;
+    *) echo "Use DDR_VERSION=1 or 5. DDR-4 is archived at 157f464." >&2; exit 2 ;;
 esac
 if [[ $# != 1 ]]; then
     echo "Usage: $0 OUTPUT_DIRECTORY" >&2
@@ -31,7 +31,7 @@ compile=(make -C "$work/src" O="$work/build" -j"${JOBS:-4}")
 "${compile[@]}" spl/u-boot-spl.bin
 spl=$work/build/spl/u-boot-spl.bin
 echo "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08  $spl" | sha256sum -c -
-if [[ ${DDR_VERSION:-1} == 4 ]]; then
+if [[ ${DDR_VERSION:-1} == 5 ]]; then
     make -C "$dir" OUT="$out" CROSS_COMPILE=riscv64-unknown-elf- retrain
     board=$work/src/board/artinchip/d213ecv
     cp "$dir/spl-retrain.h" "$board/"
@@ -50,8 +50,8 @@ else
     patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
 fi
 "${compile[@]}" spl/u-boot-spl.bin
-if [[ ${DDR_VERSION:-1} == 4 ]]; then
-    grep -aq 'DDR-4 SRAM BEGIN' "$spl"
+if [[ ${DDR_VERSION:-1} == 5 ]]; then
+    grep -aq 'DDR-5 SRAM BEGIN' "$spl"
 else
     grep -aq 'DDR-1 BEGIN' "$spl"
     grep -aq 'DDR-1 END' "$spl"

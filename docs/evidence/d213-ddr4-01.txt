@@ -1,0 +1,35 @@
+Going to init DDR3. freq: 600MHz
+Open Spread Spectrum
+DRAM SIZE = 128 MB
+DDR3 initialized
+44575 59966 99840
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+DDR-4 SRAM OK
+DDR-4 5s: T=PLL+SSC N=PLL only; both retrain/test/halt; default Linux
+DDR-4 SRAM BEGIN
+DDR-4 PLL+SSC
+DDR-4 PLL rc=00000003 GEN=88051800 SDM=00000000 CLK=00000000
+DDR-4 SETUP FAILED, power cycle
+
+
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+Open Spread Spectrum
+DRAM SIZE = 128 MB
+DDR3 initialized
+44591 59986 99862
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+DDR-4 SRAM OK
+DDR-4 5s: T=PLL+SSC N=PLL only; both retrain/test/halt; default Linux
+DDR-4 SRAM BEGIN
+DDR-4 PLL only
+DDR-4 PLL rc=00000003 GEN=88051800 SDM=00000000 CLK=00000000
+DDR-4 SETUP FAILED, power cycle

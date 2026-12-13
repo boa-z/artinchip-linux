@@ -19,6 +19,8 @@ enum training_result {
 uint32_t reg_read(uintptr_t addr);
 void reg_write(uintptr_t addr, uint32_t word);
 enum training_result training_handshake(unsigned int polls);
+void pll_sample(unsigned int stage, uint32_t ticks, uint32_t gen,
+		unsigned int high, unsigned int samples);
 int restart_pll(int spread);
 int open_ports(unsigned int polls);
 

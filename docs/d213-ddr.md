@@ -327,7 +327,7 @@ make -C firmware/d213-ddr check
 地址模式与反码两次全容量写入回读，串口打印 `DDR-3 128 MiB x2 PASS`。
 测试沿用了原厂建立的 PLL，未从这次重训后的内存启动 Linux。
 
-## DDR-4 实板 DDR PLL 重启
+## DDR-4 实板 DDR PLL 重启（历史版本 `157f464`）
 
 固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
 `8cf2e9397b89255530dcb84c2afb35370aa71e2b9b56b34f418c057b348c810e`。
@@ -369,3 +369,41 @@ make -C firmware/d213-ddr check
 SRAM 路径分别运行 T/N 对应参数，均通过 PLL 读回和原厂 117 次写入摘要，
 在模型未提供的首轮训练完成处按预期超时。整包 QEMU 默认路径通过只读 UBIFS
 登录、FIT 回读与多媒体回归。实板锁定、展频波形与重训后内存仍待验证。
+
+[DDR-4 实板记录](evidence/d213-ddr4-01.txt)中 T 和 N 均在切换输出前返回 3，
+`GEN=88051800 SDM=00000000 CLK=00000000`。此时两条路径仍相同。使能位为 1，
+锁定位在打印时为 0。旧版将计时超时和一次锁定采样为零合并为 3，无法确定
+触发分支。两次都没有运行到训练，也无法据此判断展频的影响。
+
+## DDR-5 PLL 定时及锁定采样
+
+固定整包 `artifacts/d213ecv-full-brom.img` 的 SHA256 为
+`e15e093225ef4084575faa34aa19f28da0e74245f4627b799b6d484ca4f63502`。
+完整刷入会覆盖 rootfs。UART0 115200 8N1，在 `DDR-5 5s` 后按大写 `T`，
+断电后再开机按 `N`。两次分别保存 `SRAM BEGIN` 至 `END` 或最后一行。
+实验重置 DDR 并覆写易失内存，结束后断电。不按键仍默认启动 Linux。
+
+原厂 Linux PBP 的 `linux.dis` 文件偏移 `0x2ff4..0x300c` 在使能后使用延时循环，
+再跳转到 `0x2f8e` 选择输出。DDR-5 以固定等待和配置读回为实验条件。
+阶段 3 是使能后保留旁路，4 是切换输出后，5 是应用 T 或 N 设置后。
+各阶段按 4 MHz GTC 等待至少 40000 ticks（约 10 ms），最多轮询一百万次。
+`ticks`、`GEN` 和 `lock_high=高电平次数/总采样次数` 均为十六进制。
+即使全部采样为低电平，配置和计时通过后也尝试训练。PLL rc=0 仅表示完成
+配置和等待，无法证明物理锁定、实际频率或展频波形。若时钟不可用，访问 DDR
+外设时仍可能停止。成功判据为 `DDR-5 128 MiB x2 PASS`。
+
+`PLL rc` 按十六进制输出。`01` 是入口配置不符，`02` 是关闭后读回异常，
+`03/04/05` 是对应阶段配置不符，`06` 是恢复时钟读回失败，`07` 是关闭 DDR
+时钟读回失败。`11..15` 是对应阶段 GTC 等待超时。T 同时设置 ICP=0 和展频，
+N 保持 ICP=8 且关闭展频，试验条件并非单变量。
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=5 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+make -C firmware/d213-ddr check
+```
+
+主机覆盖持续低锁定位、计时停止、回绕、配置错误及 T/N。两条 QEMU 路径均
+运行 T/N，校验三段采样、原厂 117 次写入摘要和预期首轮训练超时。实际训练
+和内存回读待实板验证。
