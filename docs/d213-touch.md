@@ -7,7 +7,11 @@ fitted module is a GT911. Only use `D21X_TOUCH` with an identified GT911
 module whose single 3.3 V input supplies both analog and I/O power. Leave
 the option off for other modules or an unpopulated connector.
 
-## Before selecting the option
+The operator identified the fitted module at 0x14 with version `1060` on
+P8. The [P9 candidate](d213-p9.md) selects that address. Use `touch-test`
+without arguments after the kernel binds the device.
+
+## Before selecting the option on a different panel
 
 Check the module marking or capture the product ID from the Luban boot
 log. The P8 LVDS image includes `touch-test` with the driver disabled by default.
@@ -46,7 +50,7 @@ to the existing I2C3 bus frequency or PC7 backlight.
 
 The Linux GPIO driver requests mux 1 for PA8/9 and supports falling-edge
 interrupts on bank A. Upstream `goodix_reset_no_int_sync()` drives reset
-as logical 0 then 1 and drives INT low for 0x5d. Use non-inverting GPIO
+as logical 0 then 1 and drives INT high for 0x14 (low for 0x5d). Use non-inverting GPIO
 descriptors on both pins even though Luban's private driver declares
 active-low reset. Verify the pulses and the controller's configured IRQ
 edge on a logic analyzer. Both supplies reference the existing LVDS rail,
@@ -55,7 +59,7 @@ blanking and repeated modesets for that change in power sequencing.
 
 ## Test the identified module
 
-Set `D21X_TOUCH=1` alongside `D21X_LVDS=1` before the [P8 build](d213-p8.md).
+Set `D21X_TOUCH=1` alongside `D21X_LVDS=1` before the [P9 build](d213-p9.md).
 The build uses its own kernel output, merges `touch.config` and includes
 `touch.dtsi`. The board kernel
 already enables evdev and I2C character devices. Use the upstream Goodix
@@ -66,11 +70,11 @@ match the event number to `Goodix Capacitive TouchScreen`.
 dmesg | grep -i goodix
 cat /proc/bus/input/devices
 cat /proc/interrupts
-touch-test /dev/input/event1
+touch-test
 cat /proc/interrupts
 ```
 
-Substitute the actual event node. With no fingers initially touching, drag
+The tool finds the event node by input ID. With no fingers initially touching, drag
 one finger and release within 30 seconds. Require in-range movement and
 release on slot 0, growing touch IRQ counts and no IRQ storm when idle.
 Repeat towards all four corners to check orientation manually, then repeat

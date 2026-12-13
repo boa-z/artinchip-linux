@@ -11,7 +11,7 @@ returns to the prompt. The command never writes or erases a NAND page.
 
 ## D213ECV-DEMO-V4-0 实板操作
 
-当前测试镜像版本和 FIT 校验值见 `artifacts/d213ecv-full-brom.json`。[P8](d213-p8.md) 的外层 FIT 为 5,515,363 字节，[P7](d213-p7.md) 为 5,506,767 字节。[P6 候选镜像](d213-p6.md)的外层 FIT 为 5,485,327 字节，[P5.1](d213-p5.md) 为 5,481,043 字节，P5 实板版本为 5,481,127 字节。正常启动等待 `artinchip-linux login:`，输入 `root`。要进入 `m3-ram#`，在提示后的两秒内输入 `r` 并回车。
+当前测试镜像版本和 FIT 校验值见 `artifacts/d213ecv-full-brom.json`。[P9](d213-p9.md) 的外层 FIT 为 5,524,715 字节，[P8](d213-p8.md) 的外层 FIT 为 5,515,363 字节，[P7](d213-p7.md) 为 5,506,767 字节。[P6 候选镜像](d213-p6.md)的外层 FIT 为 5,485,327 字节，[P5.1](d213-p5.md) 为 5,481,043 字节，P5 实板版本为 5,481,127 字节。正常启动等待 `artinchip-linux login:`，输入 `root`。要进入 `m3-ram#`，在提示后的两秒内输入 `r` 并回车。
 
 [P4.2 实板镜像](d213-p4.md)的外层 FIT 为 5,479,711 字节。[P0 实板记录和镜像摘要](d213-p0.md)对应 4,590,187 字节外层 FIT。下文 4,588,979 字节为上一版。
 
