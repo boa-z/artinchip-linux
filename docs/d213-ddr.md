@@ -135,7 +135,7 @@ python3 firmware/d213-ddr/tests/mr0.py /path/to/qemu-system-riscv64 /path/to/lin
 原厂 PBP 训练后，SPL 在 NAND FIT 读取前记录 CLK_DDR 和三个 PLL 寄存器，
 仅在对应 APB 已开钟且解除复位时读取 45 个 DDRC 和 36 个 PHY 寄存器。
 这是交接后的快照，不能分离训练结果与软件补偿。常规 QEMU NAND 启动下
-两组 APB 都关闭，验证了跳过路径和只读 UBIFS 登录。实板采样仍待验证。
+两组 APB 都关闭，验证了跳过路径和只读 UBIFS 登录。实板首次采样见下文。
 
 使用 P10 固件源码缓存、工具链、固件 Python 环境和 PATH 中的 `artinchip-flash`
 重建。提供新的临时构建目录。打包脚本验证 P10 基线、比较各组件并检查
@@ -146,3 +146,54 @@ out=$(mktemp -d)
 firmware/d213-ddr/build-snapshot.sh "$out" &&
     .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
 ```
+
+## DDR-1 首次实板记录
+
+[用户提供的串口原文](evidence/d213-ddr1-01.txt)包含 85 个不同地址的值。
+原厂 PBP `164db11` 报告 DDR3 128 MiB、600 MHz。`CLK_DDR=000fff01`，
+两个 APB 均可读。`STAT=1`，`RFSHCTL3=0`，五个 PCTRL 均为 1。
+`PGSR0=90000f7f` 的位 0 为 1，原厂最终检查的位 27–20 为零。
+串口最后记录到 5525263 字节 FIT 的 2 MiB 读取进度，未见本次 FIT 校验或 Linux 登录结果。
+
+按 D21x CMU `+0x020`，`PLL_FRA0_GEN=80151800` 的 N=24、M=P=0，
+`PLL_FRA0_CFG=0`，整数配置对应 24 × (24 + 1) = 600 MHz。
+模型跟踪末次写值 `80171800` 与实板读值仅差只读位 17 `PLL_LOCK`。
+实板采样时该位为 0。模型写值不能作为锁定证据，需对比多次冷启动，
+单次交接读数无法判定训练时的锁定状态。
+
+`PLL_FRA0_SDM=c5a78000` 与原厂模型跟踪一致。按 D21x CMU `+0x080`
+定义，展频使能、模式 2（三角波）、步进 90、频率档 3（33 kHz）、
+底线 `0x18000`。这是寄存器设置，实际波形和频偏尚未测量。
+
+以原厂模型首轮 PIR 触发为截止点，对每个地址取最后一次写入，与实板
+交接值比较。DDRC 交集 43 项中 25 项相同，PHY 交集 23 项中 11 项相同。
+7 个 DRAMTMG、DTPR0–2 和 MR0–3 全部相符，包含 `MR0=1a70`。
+五组 PCFGR/PCFGW 均相差位 14，五个 PCTRL 在训练前为零。另有复位默认值、
+读改写及训练后状态差异，不能将差异直接判为模型错误或当作初始化写入表。
+
+## DDR-1 同固件重启
+
+[第二次串口记录](evidence/d213-ddr1-02.txt)未注明是否完全断电。85 项中 79 项相同，
+包括全部 4 项 CMU、45 项 DDRC 以及 PHY 的 PGSR0、DTPR 和 MR。
+两次交接时 `PLL_LOCK` 均读为 0。全部 6 项差异位于 PHY 的两个数据通道。
+
+| 地址 | 寄存器 | 首次 | 重启 |
+| --- | --- | --- | --- |
+| `185001cc` | DX0BDLR0 | `03083003` | `02082002` |
+| `185001d0` | DX0BDLR1 | `00041081` | `00000041` |
+| `185001e4` | DX0LCDLR1 | `00001d21` | `00001d22` |
+| `18500210` | DX1BDLR1 | `00140083` | `00141083` |
+| `18500218` | DX1BDLR3 | `02081040` | `02081000` |
+| `1850021c` | DX1BDLR4 | `00000045` | `00000044` |
+
+因此自主 PBP 不能把首次延迟快照作为固定参数。现有采样无法区分 PHY 自主训练值与
+原厂软件补偿。第二次串口截至 FIT 头，长度与首次相同，后续读取和登录结果待确认。
+
+```sh
+python3 scripts/d213_ddr_snapshot.py --trace /mnt/data/d21x-dev/ddrc-verify/linux.log
+python3 scripts/d213_ddr_snapshot.py docs/evidence/d213-ddr1-02.txt
+```
+
+前一个命令校验首轮训练触发为止的 DDRC/PHY 写序列摘要。后一个命令只需串口记录，
+每个文件保留一次完整采样。完全断电上电后，比较 `PLL_LOCK` 和两路延迟值，
+并分别记录能否到达登录提示或最后一行输出。

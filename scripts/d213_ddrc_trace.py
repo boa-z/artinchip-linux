@@ -45,6 +45,7 @@ def check(path, dump):
           f'sha256={digest}', file=sys.stderr)
     if digest != REFERENCE:
         raise ValueError('differs from the reference DDR3 600 MHz QEMU trace')
+    return writes
 
 
 def main():
