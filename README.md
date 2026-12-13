@@ -7,8 +7,9 @@ payloads. Linux mounted the Winbond NAND root volume read-only at `/mnt`.
 After `exit 33`, the BusyBox shell ran with `ubi0:rootfs` at `/` and the
 BusyBox SHA256 digest matched the one recorded before `switch_root`.
 
-The [BROM procedure](docs/m3-nandfit.md) and [P0 board results](docs/d213-p0.md) cover one local
-image, `artifacts/d213ecv-full-brom.img`. It retains the vendor DDR PBP and
+The [P3 RX DMA candidate](docs/d213-p3.md) uses the [BROM procedure](docs/m3-nandfit.md)
+with `artifacts/d213ecv-full-brom.img`. The [P0 board results](docs/d213-p0.md)
+apply to the earlier PIO image. The candidate retains the vendor DDR PBP and
 USB downloader. Default boot uses the SPL preload. The optional `nandfit`
 command reads the Linux FIT again through U-Boot MTD for comparison.
 

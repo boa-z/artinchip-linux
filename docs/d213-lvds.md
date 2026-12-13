@@ -1,6 +1,6 @@
 # D213ECV-DEMO-V4-0 的 J18 LVDS 验证
 
-`d21x/lvds-p3` 使用 Linux `ee20355f7`。板级显示配置 `D21X_LVDS=1` 使用 SPI NAND PIO，独立于 `D21X_DISPLAY_TEST=1` 的模拟接收端和外设。默认配置继续关闭显示。此版本尚未在实板点屏。
+`d21x/lvds-p3` 使用 Linux `ee20355f7`。板级显示配置 `D21X_LVDS=1` 默认使用 SPI NAND PIO，可在 [P3 联测](d213-p3.md)中启用 RX DMA，独立于 `D21X_DISPLAY_TEST=1` 的模拟接收端和外设。默认配置继续关闭显示。此版本尚未在实板点屏。
 
 ## 参数来源
 
