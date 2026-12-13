@@ -52,8 +52,15 @@ $(OUT)/retrain-test.bin $(OUT)/retrain-fixed.bin: tests/retrain.S $(OUT)/retrain
 	$(CROSS_COMPILE)objcopy -O binary $(@:.bin=.elf) $@
 
 P10_SPL ?= $(ROOT)/output/d213-fw-p0/u-boot-spl.bin
-.PHONY: launch
+.PHONY: launch check-launch
 launch: $(OUT)/u-boot-spl.bin
+
+check-launch: all rom launch $(OUT)/launch-test.bin
+	$(PYTHON) $(ROOT)/scripts/d213_sram_test.py $(QEMU) $(OUT) --launch
+
+$(OUT)/launch-test.bin: tests/retrain.S Makefile | $(OUT)
+	$(CROSS_COMPILE)gcc -DTEST_LAUNCH -march=rv64imac -mabi=lp64 -nostdlib -fno-pic -Wl,--no-relax,--build-id=none,-Ttext=0x103120 -o $(@:.bin=.elf) $<
+	$(CROSS_COMPILE)objcopy -O binary $(@:.bin=.elf) $@
 
 $(OUT)/u-boot-spl.bin: launch.S launch.ld unpack.c pack-spl.py $(P10_SPL) retrain.c pll.c memcheck.h setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
 	python3 pack-spl.py $(P10_SPL) $(OUT)

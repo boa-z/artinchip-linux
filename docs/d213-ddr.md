@@ -447,3 +447,43 @@ make -C firmware/d213-ddr check
 解压校验、Linux 登录、FIT 回读及多媒体回归。单独 SRAM 模型测试检查
 T/N 的训练前写序列和首轮超时，无法验证真实训练后到 Linux 的连续执行。
 新入口比 DDR-5 更早，板上的串口输入、计时器及重训后交接仍待实测。
+
+## DDR-7 恢复 PBP 交接后的 UART0
+
+[DDR-6 实板片段](evidence/d213-ddr6-01.txt) 从 `PBP done` 直接到 `UDPF`，
+连无条件输出的启动器标记也缺失。DDR-6 构建命令适用于 `047eee9`。
+P10 PBP 的 `PBP done` 后调用偏移 `0xa4e` 等待发送完成，`0x47dc` 清零
+串口引脚配置，`0xb1a` 经 `0x2f6e` 清除对应 UART 时钟寄存器的 `0x3100`。
+P10 SPL 在重新初始化 UART 后才发送 `U`。上述静态路径能解释现象，
+仍需实板确认实际加载的副本和交接状态。
+
+DDR-7 在 SRAM 内恢复 PA0/PA1、UART0 和 GTC，记录恢复前的 UART0 时钟、
+MHCR 及 CLK_DDR。沿用 P10 原厂 PBP 和压缩的原版 SPL。构建及验证命令如下。
+
+```sh
+out=$(mktemp -d)
+DDR_VERSION=7 firmware/d213-ddr/build-snapshot.sh "$out" &&
+    .cache/firmware-venv/bin/python scripts/d213-ddr1.py "$out/u-boot-spl.bin"
+make -C firmware/d213-ddr check check-launch CROSS_COMPILE=riscv64-unknown-elf-
+```
+
+完整 BROM 包 `artifacts/d213ecv-full-brom.img` 含 rootfs，13 个组件，
+SHA256 `ca3610de044d25ba3d7ea6a307ed134f5dfd57004684bbb687a7428106a8c313`。
+QEMU `check-launch` 在两条 ROM 路径下模拟串口关闭，加载实际启动器，
+验证 `T`、`N` 均进入指定模式并在未建模的 PHY 首轮超时，无输入则校验
+解压后的 SPL。整包模型 CLK_DDR 为零，走 `skip` 路径。实板待验证。
+
+1. 第一次不按键，记录 `PBP done` 到 `DDR-7 SRAM launcher UART0_before=`、
+   `DDR-7 8s`、`DDR-7 default boot`、`DDR-7 SPL CRC OK` 和登录提示。
+   若出现 `skip` 或 `timer window truncated`，保留完整状态行。
+2. 断电再上电，看见 `DDR-7 8s` 后按大写 `T`，无需回车。全内存校验
+   `128 MiB x2 PASS` 后继续等 `reload after training`、CRC 和 Linux 登录。
+   另一次上电按 `N`，重复检查。登录后执行 `nand-check --fit` 和
+   `kms-check --stress 600`。
+3. 如果仍无标记，登录后只读检查 SPL 分区。字符串存在仅表明分区中有
+   对应副本，不能确定 ROM 选中了哪个副本。
+
+```sh
+cat /proc/mtd
+[ "$(cat /sys/class/mtd/mtd0/name)" = spl ] && strings /dev/mtd0 | grep 'SRAM launcher'
+```

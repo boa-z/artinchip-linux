@@ -33,7 +33,7 @@ def package(code, pdat):
     return checksum(image).ljust(ext, b'\0') + checksum(inner)
 
 
-def run(qemu, out, pdat, expected, program='probe.bin'):
+def run(qemu, out, pdat, expected, program='probe.bin', key=None):
     with tempfile.TemporaryDirectory() as work:
         tmp = Path(work)
         spl = tmp / 'probe.aic'
@@ -52,30 +52,46 @@ def run(qemu, out, pdat, expected, program='probe.bin'):
                    '-drive', f'if=none,id=nand,format=raw,snapshot=on,file={raw}',
                    '-device', 'w25n01gv,bus=qspi0,drive=nand']
             trace = tmp / 'ddr.log'
-            if program != 'probe.bin':
+            if key is not None:
+                cmd.extend(['-device', f'loader,file={out}/u-boot-spl.bin,addr=0x42000100,force-raw=on'])
+            elif program != 'probe.bin':
                 cmd.extend(['-trace', 'enable=memory_region_ops_write', '-D', str(trace)])
-            with console(cmd, timeout=5) as (expect, _):
+            with console(cmd, timeout=15, reject=(b'timer window truncated',)) as (expect, serial):
+                if key is not None:
+                    expect(b'DDR-7 SRAM launcher UART0_before=00000018')
+                    expect(b'DDR-7 8s:')
+                    if key:
+                        serial.write(key)
+                        expect(b'DDR-7 PLL+SSC' if key == b'T' else b'DDR-7 PLL only')
+                        expect(b'DDR-7 result=00000002 PGSR0=00000000')
+                    else:
+                        expect(b'DDR-7 default boot')
                 if program.startswith('retrain-'):
                     sdm = b'00000000' if program == 'retrain-fixed.bin' else b'c5a78000'
                     for phase in (3, 4, 5):
-                        expect(f'DDR-6 PLL stage={phase} ticks='.encode())
-                    expect(b'DDR-6 PLL rc=00000000 GEN=')
+                        expect(f'DDR-7 PLL stage={phase} ticks='.encode())
+                    expect(b'DDR-7 PLL rc=00000000 GEN=')
                     expect(b'SDM=' + sdm + b' CLK=000fff01\r\n')
-                    expect(b'DDR-6 SETUP OK\r\n')
-                    expect(b'DDR-6 PIR 000007f3\r\n')
-                    expect(b'DDR-6 result=00000002 PGSR0=00000000')
+                    expect(b'DDR-7 SETUP OK\r\n')
+                    expect(b'DDR-7 PIR 000007f3\r\n')
+                    expect(b'DDR-7 result=00000002 PGSR0=00000000')
                 expect(expected + b'\r\n')
-            if program != 'probe.bin':
+            if key is None and program != 'probe.bin':
                 check_trace(trace, False)
 
 
 if __name__ == '__main__':
     qemu, out = sys.argv[1], Path(sys.argv[2])
     data = bytearray((out / 'pdat.bin').read_bytes())
+    if sys.argv[3:] == ['--launch']:
+        for key in (b'T', b'N', b''):
+            expected = b'DDR-7 END, power cycle' if key else b'DDR-7 SPL CRC OK, jump 42000100'
+            run(qemu, out, data, expected, 'launch-test.bin', key)
+        sys.exit(0)
     run(qemu, out, data, b'D213 SRAM DDR3 size=08000000 Hz=23c34600 ZQ=80005d5d MR0=00001c70 PDAT OK')
     run(qemu, out, data, b'QEMU PIR 0x7f3 pending, timeout OK', 'pending.bin')
-    run(qemu, out, data, b'DDR-6 END, power cycle', 'retrain-test.bin')
-    run(qemu, out, data, b'DDR-6 END, power cycle', 'retrain-fixed.bin')
+    run(qemu, out, data, b'DDR-7 END, power cycle', 'retrain-test.bin')
+    run(qemu, out, data, b'DDR-7 END, power cycle', 'retrain-fixed.bin')
     # Change only DDR3 frequency, then regenerate all container checksums.
     struct.pack_into('<I', data, 0x98, 504000000)
     run(qemu, out, data, b'D213 SRAM PDAT rejected')

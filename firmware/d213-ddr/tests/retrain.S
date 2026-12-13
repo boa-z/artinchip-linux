@@ -15,6 +15,18 @@ _start:
 	sw t1, 0x210(t0)
 	li t1, 0xfff01
 	sw t1, 0x210(t0)
+#ifdef TEST_LAUNCH
+	/* Match the PBP console teardown before entering the DDR image. */
+	li t0, 0x18700080
+	sw zero, 0(t0)
+	sw zero, 4(t0)
+	li t0, 0x18020840
+	li t1, 0x18
+	sw t1, 0(t0)
+	fence iorw, iorw
+	li t0, 0x42000100
+	jr t0
+#else
 	li t1, 0x3100
 	li t0, 0x1802090c
 	sw t1, 0(t0)
@@ -44,3 +56,4 @@ _start:
 blob:
 .incbin "retrain.bin"
 end:
+#endif

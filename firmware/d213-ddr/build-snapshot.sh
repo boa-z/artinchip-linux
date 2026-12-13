@@ -3,8 +3,8 @@
 # Build only the D213ECV diagnostic SPL from an isolated copy of P10 U-Boot.
 set -euo pipefail
 case ${DDR_VERSION:-1} in
-    1|6) ;;
-    *) echo "Use DDR_VERSION=1 or 6. DDR-5 is archived at 8bfeafb." >&2; exit 2 ;;
+    1|7) ;;
+    *) echo "Use DDR_VERSION=1 or 7. DDR-6 is archived at 047eee9." >&2; exit 2 ;;
 esac
 if [[ $# != 1 ]]; then
     echo "Usage: $0 OUTPUT_DIRECTORY" >&2
@@ -31,10 +31,10 @@ compile=(make -C "$work/src" O="$work/build" -j"${JOBS:-4}")
 "${compile[@]}" spl/u-boot-spl.bin
 spl=$work/build/spl/u-boot-spl.bin
 echo "422fe22c69bb25e459f624735ae7f2e6dc6f5ecb66b8580fa6f6d97963c1cb08  $spl" | sha256sum -c -
-if [[ ${DDR_VERSION:-1} == 6 ]]; then
+if [[ ${DDR_VERSION:-1} == 7 ]]; then
     make -C "$dir" OUT="$out" P10_SPL="$spl" CROSS_COMPILE=riscv64-unknown-elf- launch
     spl=$out/u-boot-spl.bin
-    grep -aq 'DDR-6 SRAM launcher' "$spl"
+    grep -aq 'DDR-7 SRAM launcher' "$spl"
 else
     patch -d "$work/src" -p1 --fuzz=0 < "$dir/spl-snapshot.patch"
     "${compile[@]}" spl/u-boot-spl.bin

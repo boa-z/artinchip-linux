@@ -1,0 +1,15 @@
+Pre-Boot Program ... (26-06-15 16:48 164db11)
+SPINAND
+DDR3 128MB
+Going to init DDR3. freq: 600MHz
+Open Spread Spectrum
+DRAM SIZE = 128 MB
+DDR3 initialized
+44575 59974 86957
+PBP done
+UDPF
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: NAND ready, reading kernel slot

@@ -37,9 +37,9 @@ def main():
     require(sha256(fallback) == P10, 'Missing P10 fallback')
     parts = components(fallback)
     program = args.spl.read_bytes()
-    version = next((v for v in ('DDR-6', 'DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
+    version = next((v for v in ('DDR-7', 'DDR-6', 'DDR-5', 'DDR-4', 'DDR-3', 'DDR-2') if (v + ' SRAM BEGIN').encode() in program), 'DDR-1')
     require(version.encode() in program, 'Missing DDR diagnostic')
-    if version == 'DDR-6':
+    if version in ('DDR-6', 'DDR-7'):
         payload = args.spl.with_name('spl.lz4').read_bytes()
         require(program.endswith(payload) and len(program) <= 0x116000 - 0x103140,
                 'Invalid SRAM payload')
@@ -83,7 +83,7 @@ def main():
                 {c['name'] for c in plan['components']} == set(parts), 'Expected complete BROM plan')
         digest = sha256(image)
         info = json.loads(fallback.with_suffix('.json').read_text())
-        if version == 'DDR-6':
+        if version in ('DDR-6', 'DDR-7'):
             info['stock_spl_sha256'] = hashlib.sha256(stock).hexdigest()
         elif version != 'DDR-1':
             info['retrain_sha256'] = hashlib.sha256(payload).hexdigest()
