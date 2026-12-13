@@ -2,7 +2,7 @@
 
 ## 实板只读检查
 
-在带有新 NVMEM 驱动及对应 `fixed-layout` 的 Linux 镜像上，以 root 运行 `sh scripts/d213-sid.sh`。串口环境也可把[脚本](../scripts/d213-sid.sh)内容放在 `sh <<'CHECK_SID'` 和独占一行的 `CHECK_SID` 之间。请在断电启动和 `reboot -f` 后各运行一次，记录 CP、DDR 和是否通过，再对照 TPL 的 `SID DDR`。无需传回完整 CHIPID。旧镜像缺少新增 cell 时检查会失败。
+Proper-02 登录后直接运行 `sid-check`。在带有新 NVMEM 驱动及对应 `fixed-layout` 的 Linux 镜像上，以 root 运行 `sh scripts/d213-sid.sh`。串口环境也可把[脚本](../scripts/d213-sid.sh)内容放在 `sh <<'CHECK_SID'` 和独占一行的 `CHECK_SID` 之间。请在断电启动和 `reboot -f` 后各运行一次，记录 CP、DDR 和是否通过，再对照 TPL 的 `SID DDR`。无需传回完整 CHIPID。旧镜像缺少新增 cell 时检查会失败。
 
 脚本只读 `/sys/bus/nvmem/devices/d213-sid/{nvmem,cells/*}` 中指定文件，校验权限、缓存长度、两次读取一致性和六个 cell 的值。不会访问 `/dev/mem` 或请求熔丝操作。两次读取验证同一个 Linux 缓存，不能据此证明复位期间的硬件保持。板上已有 TPL 日志显示 `SID DDR=0000000c`，尚无新 Linux 脚本的实板结果。
 
@@ -13,7 +13,7 @@
 | 0x24 | 位 19:16 为 temperature，23:20 为 DDR | `temperature@24` 和 `ddr-config@26`，后者从字节 0x26 的位 7:4 取值 |
 | 0x28、0x2c | 低 8 位 LDO、低 24 位 ADC 校准 | `ldo-trim@28`、`adc-codes@2c` |
 
-Linux `drivers/nvmem/artinchip-d213-sid.c` 只缓存选中的影子字，保留 0x30 字节视图，未选位置清零。CP 是 CHIPID 的子字段。不能对整个 0x1c 字套用旧的 CP 掩码。CHIPID 的其余位只作为原始字节，不假设厂商编码、唯一性或每片都已写入。U-Boot Proper-01 `4ae9d93b` 的 `drivers/misc/d213_sid.c` 只保留 CP、温度、DDR、LDO 和 ADC，后续加入 CHIPID 时应与 Linux 的相对偏移及掩码一致。
+Linux `drivers/nvmem/artinchip-d213-sid.c` 只缓存选中的影子字，保留 0x30 字节视图，未选位置清零。CP 是 CHIPID 的子字段。不能对整个 0x1c 字套用旧的 CP 掩码。CHIPID 的其余位只作为原始字节，不假设厂商编码、唯一性或每片都已写入。U-Boot Proper-01 `4ae9d93b` 的 `drivers/misc/d213_sid.c` 只保留 CP、温度、DDR、LDO 和 ADC，Proper-02 从 `aa6f78c7` 起同步 Linux 的 CHIPID 偏移和掩码。[11 项 qtest](evidence/d213-sid-qtest-qemu.txt) 覆盖标识、校准、复位保持与相关外设。
 
 ## 模型回归
 

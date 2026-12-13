@@ -68,8 +68,8 @@ scripts/d213-tpl.sh "$src" "$out"
 qemu=output/p1/qemu/build/qemu-system-riscv64
 python3 scripts/d213_tpl_test.py "$qemu" "$out/nand.aic"
 python3 scripts/d213_tpl_nand_test.py "$qemu" "$out/tpl/u-boot-tpl" "$out/tpl/u-boot-tpl.bin" "$out/nand.aic"
-python3 scripts/d213_bundle.py "$out" "$(git -C "$src" rev-parse HEAD)"
-(cd artifacts && sha256sum -c d213ecv-full-brom.sha256)
+python3 scripts/d213_bundle.py "$out" "$(git -C "$src" rev-parse HEAD)" --output "$out/legacy.img"
+(cd "$out" && sha256sum -c legacy.sha256)
 ```
 
 TPL-02 的两个构建目录得到相同的 14032 字节 TPL、106456 字节 SPL、122640 字节 NAND 载荷和整包。ELF 无重定位。`W=1` 的 9 条文档告警来自既有 board_init、SBI、alist 和 elf 文件。checkpatch 仅提示新增文件的维护范围，板级 MAINTAINERS 已覆盖目录。未改设备树或 binding。
@@ -88,8 +88,8 @@ TPL-02 的两个构建目录得到相同的 14032 字节 TPL、106456 字节 SPL
 
 
 1. 使用 `artifacts/d213ecv-full-brom.img` 完整刷入。UART0 115200 8N1，断电再上电，首次不按键。保存从 `TPL-05 SRAM` 到登录的完整串口输出。若无输出，记录 USB 枚举和最后可见行。
-2. 再断电，按住升级键上电，确认主机实际识别 BROM 后松开，退出并断电。看到 `TPL-05 ROM download` 只能说明请求已识别。若需回退，使用独立强制 BROM 方式和 `/mnt/data/d21x-dev/tpl02/d213ecv-full-brom.img` 全包。该包 SHA256 为 `803721afaa43de693365e7189c90a3261210735087fa6509054cc3096d966f6c`。TPL 自身未运行时，依赖 TPL 检测的按键可能不可用。
-3. 全检时从上电前开始重复发送大写 `T`，见 `TPL-05 full` 后停止。等待 `128 MiB x2 PASS`、`TPL AIC OK bytes=0001a310`、`TPL-05 jump SPL 42000100` 和 Linux 登录。全检期间等待进度点。
+2. 再断电，按住升级键上电，确认主机实际识别 BROM 后松开，退出并断电。看到 `TPL-05 ROM download` 只能说明请求已识别。若需回退，使用独立强制 BROM 方式和 `/mnt/data/d21x-dev/proper01/d213ecv-full-brom.img` 全包。该包 SHA256 为 `fdbf6596726f3b7b80552956167b1cca51643c21ca3d45702fd46df7752d5701`。TPL 自身未运行时，依赖 TPL 检测的按键可能不可用。
+3. 全检时从上电前开始重复发送大写 `T`，见 `TPL-05 full` 后停止。等待 `128 MiB x2 PASS`、`TPL AIC OK bytes=`（长度随 SPL 改变）、`TPL-05 jump SPL 42000100` 和 Linux 登录。全检期间等待进度点。
 4. 默认模式连续断电冷启动三次，记录每次 `PGSR0`、`STAT`、RTC、AICP 和登录结果。登录后运行以下命令，核对 FIT SHA256 与清单一致、ECC 增量为零、600 次翻页约 60 Hz。
 
 ```sh

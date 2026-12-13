@@ -131,7 +131,8 @@ silicon revision, register semantics and subsystem fit before proposing bindings
 | Touch and camera | P8 identified GT911 at 0x14, firmware 1060. P10 enables goodix,gt911. DVP has synthetic source only | P9 drag and release passed. Test multiple fingers and corners. Identify camera sensor |
 | Panel and backlight | P10 LVDS bridge, fixed panel and GPIO backlight, [P7 four-color output](d213-p7.md) | Verify visible quadrants and repeated enables on P10 |
 | GE and VE | V4L2 M2M JPEG decode and conversion. No H.264 Request API yet | Check reference lifetime, malformed streams, memory pressure, PNG and JPEG encode evidence |
-| CE, TRNG, SID and SPI ENC | SID read cells only. CE presence alone cannot confirm algorithms | Establish revision and non-destructive known-answer tests |
+| CE, TRNG, SID and SPI ENC | [Proper-02 SID](d213-sid.md) adds read-only CHIPID and DDR cells. CE algorithms unverified | Establish revision and non-destructive known-answer tests |
+| U-Boot Proper | [Proper-01 board and Proper-02 model](d213-proper.md) | Check SD, USB, SID and cold boot on hardware |
 | Boot and recovery | TPL-02 booted Linux on the board. TPL-05 booted Linux and re-entered SPL after reboot with cold DDR training. NAND fallback passed in the model | Confirm WRI semantics, alternate media, DDR training and power failure behavior |
 
 See [package differences](hardware-naming.md), [test record](d213-p10.md) and
