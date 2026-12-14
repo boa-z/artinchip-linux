@@ -1,6 +1,8 @@
 # D213ECV-DEMO-V4-0 的 U-Boot Proper-03
 
-固定全量包 `artifacts/d213ecv-full-brom.img`，13,437,440 字节。对照[发布清单](evidence/d213-proper03.json)和同目录 `.sha256`。模式 0，13 项全部选中。暂存包和发布包 `cmp` 一致。**Proper-03 等待 SS16G 实板复测。**
+固定全量包 `artifacts/d213ecv-full-brom.img`，13,437,440 字节。对照[发布清单](evidence/d213-proper03.json)和同目录 `.sha256`。模式 0，13 项全部选中。暂存包和发布包 `cmp` 一致。**Proper-03 实板已读出 SS16G 的单块、9 块及 DOS 分区表。**
+
+2026-12-14 实板记录：SS16G 14.8 GiB，SDHC，12.5 MHz，4-bit。LBA 0 读取 1 块及 9 块均返回 OK。分区 1 从 LBA 2048 开始，共 31113216 扇区，类型 0x0b。`bootflow scan -l mmc0` 未再报告分区表读取失败，发现 0 项。9 块 SHA256 为 `b6eac8b622aca23ee86e5b6948f806b43915d32c34d9e3398a3e0ec3b9141435`。第一次只读入 0x200 字节，却比较了 0x1200 字节。首个差异位于 0x208，可确认前 512 字节一致，其余数据待等长复测。
 
 [Proper-02 实板版本](evidence/d213-proper02.json)已进入 Linux。TPL DDR 306190 µs、加载 204551 µs。SPL 探测 20096 µs、读 5698683 字节用 1479350 µs、SHA 4058314 µs、复制 143318 µs、FIT 4249399 µs、交接 2 µs、总计 5748848 µs。SanDisk 3.2Gen1 从 LBA 0 读 16 块成功。SS16G 以 4-bit、12.5 MHz 和 SDHC 模式识别，读 9 块返回 0，随后无法读取分区表。失败缓冲区的哈希不能用作卡数据。
 
@@ -37,7 +39,9 @@ mmc dev 0
 mmc info
 mmc read 43000000 0 1
 mmc read 43000000 0 8
-if mmc read 43000000 0 9; then hash sha256 43000000 1200; bootflow scan -l mmc0; fi
+if mmc read 43000000 0 9 && mmc read 43100000 0 9; then cmp.b 43000000 43100000 1200; hash sha256 43100000 1200; fi
+part list mmc 0
+bootflow scan -l mmc0
 usb start
 usb storage
 usb read 43000000 0 10
@@ -45,6 +49,8 @@ hash sha256 43000000 2000
 usb stop
 run bootcmd
 ```
+
+同一张卡内容不变时，Linux 下执行 `dd if=/dev/mmcblk0 bs=512 count=9 | sha256sum`，确认读满 9 块，再与 U-Boot 对照。
 
 4. 至少三次断电冷启动，另一次从上电前重复发送大写 T，见 `full` 停止，等 `128 MiB x2 PASS` 和登录。断电按住升级键上电，确认主机识别 BROM。若需回退，从 BROM 完整刷回 `/mnt/data/d21x-dev/proper02/d213ecv-full-brom.img`，SHA256 `1249776d739337fdbc01b198fcaa8b27f672fa1e52587017322945212c00ecd9`。主机识别、实际重刷、重刷后登录分别记录。
 
@@ -55,7 +61,7 @@ run bootcmd
 | TPL、DDR、RAM | 14872 字节 TPL，独立 SRAM 入口，DDR3 600 MHz 128 MiB，P10 不参与 NAND 冷启动。[模型 8 项](evidence/d213-proper02-tpl-qemu.txt)验证复位、异常、下载请求和首个训练请求。[NAND 桩 34 项](evidence/d213-proper02-nand-qemu.txt)验证加载和回退 | 模型训练预期超时。真实训练、保留路径和升级恢复需实板。仅支持本板参数，尚无通用 RAM DM 驱动 |
 | SPL、SPI MEM、DMA | 115778 字节 SPL，C906 I-cache，Quad 0x6b、RX DMA、PIO 回退、坏块处理、FIT 哈希与分段计时 | 实际 SCK、总线吞吐、D-cache 下的 DMA 一致性和 SPI NOR |
 | Proper、Bootstd | 533328 字节，DM 时钟、复位、GPIO、PinCtrl、RISC-V timer、WDT、SPI NAND。默认 `bootm 41200000#conf-2`。SD 模型发现一个 extlinux 配置 | 未执行外部内核。WDT 默认停用，尚未实测超时。显示及 Logo 仍由后续系统负责 |
-| SDMC1、USB1 | [主模型日志](evidence/d213-proper03-sdhc.txt)含只读 4-bit SD 单块、9 块、两轮 EHCI 枚举及 8 KiB 读取，均比对 SHA256 | 插拔、读卡、电源、USB PHY 实测。MMC 写入、USB Device 未实现 |
+| SDMC1、USB1 | [主模型日志](evidence/d213-proper03-sdhc.txt)含只读 4-bit SD 单块、9 块、两轮 EHCI 枚举及 8 KiB 读取，均比对 SHA256 | 实板已读 SS16G 和 SanDisk，待跨系统哈希对比和热插拔。MMC 写入、USB Device 未实现 |
 | SID | [Linux、QEMU、厂商源码和 MAC 调研](d213-sid.md)。只读 48 字节视图，CHIPID、CP、DDR、TSEN、LDO、ADC。U-Boot MISC 非对齐读通过，越界返回 -EINVAL | 实板校准、温度及复位复测。无 MAC 派生或封装编码 |
 | Environment | 默认 nowhere。[可选冗余测试 10 项](evidence/d213-env-qemu.txt)覆盖主副本、ECC、CRC、坏块和备用区耗尽 | 两个 256 KiB 区域从 0x280000、0x2c0000 开始，各使用 128 KiB 副本。与 P10 16 KiB 环境格式不同，未启用实板保存，未实测掉电 |
 | GMAC | [独立网络配置](evidence/d213-net-qemu.txt)在隔离模型中通过 DHCP、ping 和 32 KiB TFTP 哈希校验，继续到 Linux | 默认禁用。PE6 复位、PE10 50 MHz、DVP 复用和 DMA 需实测。模型地址只在临时树中设置 |
