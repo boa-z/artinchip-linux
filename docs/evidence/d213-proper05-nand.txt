@@ -1,0 +1,268 @@
+ROM 2023, normal
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2023, short
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=0000000b
+TPL AIC OK bytes=00000f10
+TPL NAND MODEL PASS
+ROM 2023, offset
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL NAND MODEL PASS
+ROM 2023, length
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2023, checksum
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASSROM 2023, md5
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2023, missing
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2023, backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2023, table-read
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP read failed block=00000000
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2023, data-read
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL NAND failed row=00000042
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2023, checksum-backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2023, md5-backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASSROM 2023, bad-row
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000043
+TPL NAND failed row=00010000
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASSROM 2023, bad-count
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000004 entries=00000065
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASSROM 2023, all-failed
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP read failed block=00000000
+TPL AICP block=00000002 entries=00000043
+TPL NAND failed row=000000c2
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000004 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASSROM 2023, stop-at-1024
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP read failed block=00000000
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2023, last-block-row
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP read failed block=00000000
+TPL AICP read failed block=00000002
+TPL AICP read failed block=00000004
+TPL AICP read failed block=00000006
+TPL AICP read failed block=00000008
+TPL AICP read failed block=0000000a
+TPL AICP read failed block=0000000c
+TPL AICP read failed block=0000000e
+TPL AICP read failed block=00000010
+TPL AICP read failed block=00000012
+TPL AICP read failed block=00000014
+TPL AICP read failed block=00000016
+TPL AICP read failed block=00000018
+TPL AICP read failed block=0000001a
+TPL AICP read failed block=0000001c
+TPL AICP read failed block=0000001e
+TPL AICP read failed block=00000020
+TPL AICP block=000003ff entries=0000000b
+TPL AIC OK bytes=00000f10
+TPL NAND MODEL PASSROM 2022, normal
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, short
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=0000000b
+TPL AIC OK bytes=00000f10
+TPL NAND MODEL PASS
+ROM 2022, offset
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL NAND MODEL PASS
+ROM 2022, length
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASSROM 2022, checksum
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASSROM 2022, md5
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2022, missing
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2022, backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, table-read
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP read failed block=00000000
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, data-read
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL NAND failed row=00000042
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, checksum-backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, md5-backup
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASSROM 2022, bad-row
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000000 entries=00000043
+TPL NAND failed row=00010000
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000002 entries=00000043
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, bad-count
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP block=00000004 entries=00000065
+TPL AIC OK bytes=0001cf10
+TPL NAND MODEL PASS
+ROM 2022, all-failed
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP read failed block=00000000
+TPL AICP block=00000002 entries=00000043
+TPL NAND failed row=000000c2
+TPL SPL rejected, trying next AICP
+TPL AICP block=00000004 entries=00000043
+TPL AIC checksum or MD5 failed
+TPL SPL rejected, trying next AICP
+TPL AICP not found
+TPL NAND MODEL PASS
+ROM 2022, stop-at-1024
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP read failed block=00000000
+TPL AICP not found
+TPL NAND MODEL PASSROM 2022, last-block-row
+qemu-system-riscv64: warning: nic artinchip-gmac.0 has no peer
+TPL SPI index=00000000 ROM list=000072b0
+TPL AICP read failed block=00000000
+TPL AICP read failed block=00000002
+TPL AICP read failed block=00000004
+TPL AICP read failed block=00000006
+TPL AICP read failed block=00000008
+TPL AICP read failed block=0000000a
+TPL AICP read failed block=0000000c
+TPL AICP read failed block=0000000e
+TPL AICP read failed block=00000010
+TPL AICP read failed block=00000012
+TPL AICP read failed block=00000014
+TPL AICP read failed block=00000016
+TPL AICP read failed block=00000018
+TPL AICP read failed block=0000001a
+TPL AICP read failed block=0000001c
+TPL AICP read failed block=0000001e
+TPL AICP read failed block=00000020
+TPL AICP block=000003ff entries=0000000b
+TPL AIC OK bytes=00000f10
+TPL NAND MODEL PASS

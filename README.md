@@ -1,6 +1,8 @@
 # artinchip-linux
 
-The [Proper-04 full BROM image](docs/d213-proper04.md) tests C906 data caching during SPL SHA256. Press uppercase U during the NAND read for an uncached reference run. Hardware results are pending.
+The [Proper-05 full BROM image](docs/d213-proper05.md) adds an optional SPI NAND comparison. Send uppercase F during the SPL NAND read to reread the FIT at a requested 50 MHz. SPL always verifies and boots the original copy. Hardware qualification is pending.
+
+[Proper-04](docs/d213-proper04.md) reached U-Boot Proper on hardware with cached SPL SHA256 in 601 ms. Send uppercase U during the NAND read for an uncached reference run.
 
 The [Proper-03 full BROM image](docs/d213-proper.md) adds SD and USB host tests, Bootflow discovery and Linux `sid-check`. Proper-02 booted Linux and read USB storage on hardware. Proper-03 read one and nine sectors from an SS16G card on hardware and parsed its DOS partition table.
 

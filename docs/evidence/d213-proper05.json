@@ -1,0 +1,19 @@
+{
+  "profile": "d213-lvds-ve-ge-pm-dma-io-touch",
+  "linux": "eed4d5478bb7e3e6463ce3463fa706b99c0f8d94",
+  "fit_bytes": 5699131,
+  "fit_sha256": "e8e28d067e5bcccdf8010615f37e0fa3945169b1f645a2f13e2ef65437efed51",
+  "version": "TPL-05",
+  "recovery_base_sha256": "3b01f53829e3736ea373c255e5363dd534d3132ad30c0748952306325a8cad60",
+  "tpl_revision": "ab7d2438a6d07970c5b8f5df99a52446db10ecc6",
+  "tpl_sha256": "5d33149f8ff393b59d7ee431612a9601f6f9844725bab5818f7a343ff3328313",
+  "spl_sha256": "51b903b458df608aec9f70e2c7a64d29d1aedbeb636e85cd8b9696628aab95c6",
+  "nand_sha256": "a6569629cf5092acb4743e9a8fee4c9fc5f689e28724dd0dbabfb773a4702608",
+  "extension": 15872,
+  "proper_sha256": "4cd769a9af951c91cf63fc7764014ef7bcf673425299224ff65fc079ed886d3c",
+  "control_source_sha256": "e94ee48945eabe3019ce066b5a85a1a7482b9c570eae25ee312b79cc82ef45de",
+  "linux_sha256": "b236426d99c212dc4f74f1c72d6eee2caf8dc8f48327561efbe6fd62b07f3382",
+  "watchdog": true,
+  "image_sha256": "cec5b5abcd0512742f4974426fa9a2b0e00981c80d31b6089607830bea0c03b0",
+  "brom_components": 13
+}

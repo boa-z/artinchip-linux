@@ -1,0 +1,1868 @@
+Image: d211 demo128_nand_page_2k_block_128k v7.4.0-rc6 (13 components, 13439488 bytes total)
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: SHA256 uncached by request
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=0 setup_us=1533
+SPL: probe_us=11343 read_us=3398936 fit_bytes=5699131
+SPL: sha_us=154565 sha_bytes=5702880 copy_us=25247 copy_bytes=5702880
+SPL: fit_us=191100 handoff_us=109 total_us=3603023
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+ uncached PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: NAND trial MATCH rc=0 bytes=5699131 base_us=3438902 trial_us=3311008, using original FIT
+SPL: SHA256 4K plain_us=3716 trial_us=225 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: comparison_us=3371267 included in total
+SPL: SHA256 cached_bytes=0 setup_us=4654
+SPL: probe_us=15464 read_us=3438902 fit_bytes=5699131
+SPL: sha_us=116992 sha_bytes=5702880 copy_us=92949 copy_bytes=5702880
+SPL: fit_us=218484 handoff_us=127 total_us=7048901
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+ fast PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=19000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: NAND trial FAIL rc=-22 bytes=5699131 base_us=3437114 trial_us=249, using original FIT
+SPL: SHA256 4K plain_us=6158 trial_us=419 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: comparison_us=4768 included in total
+SPL: SHA256 cached_bytes=0 setup_us=7751
+SPL: probe_us=11409 read_us=3437114 fit_bytes=5699131
+SPL: sha_us=156499 sha_bytes=5702880 copy_us=50571 copy_bytes=5702880
+SPL: fit_us=217168 handoff_us=108 total_us=3678320
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+ refused PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: SHA256 4K plain_us=6844 trial_us=641 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=0 setup_us=9068
+SPL: probe_us=10942 read_us=3484854 fit_bytes=5699131
+SPL: sha_us=123671 sha_bytes=5702880 copy_us=19250 copy_bytes=5702880
+SPL: fit_us=153021 handoff_us=109 total_us=3657995
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> version
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+riscv64-linux-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0
+GNU ld (GNU Binutils) 2.43.1
+=> dm tree
+ Class     Seq    Probed  Driver                Name
+-----------------------------------------------------------
+ root          0  [ + ]   root_driver           root_driver
+ rsa_mod_ex    0  [   ]   mod_exp_sw            |-- mod_exp_sw
+ simple_bus    0  [ + ]   simple_bus            |-- soc
+ serial        0  [ + ]   ns16550_serial        |   |-- serial@18710000
+ clk           0  [ + ]   d21x_clk              |   |-- clock-controller@18020000
+ reset         0  [ + ]   d21x_reset            |   |   `-- reset
+ usb           0  [   ]   ehci_generic          |   |-- usb@10220000
+ phy           0  [   ]   d213_usb_phy          |   |-- phy@10220800
+ syscon        0  [   ]   syscon                |   |-- syscon@18000000
+ pinctrl       0  [ + ]   d21x_pinctrl          |   |-- pinctrl@18700000
+ gpio          0  [   ]   d21x_gpio             |   |   |-- d21x_gpio
+ pinconfig     0  [ + ]   pinconfig             |   |   |-- uart0-pins
+ pinconfig     1  [ + ]   pinconfig             |   |   |-- sdmc1-pins
+ pinconfig     2  [ + ]   pinconfig             |   |   |-- sd-bias-pins
+ pinconfig     3  [   ]   pinconfig             |   |   `-- spi0-pins
+ watchdog      0  [ + ]   d21x_wdt              |   |-- watchdog@19000000
+ misc          0  [   ]   d213_sid              |   |-- efuse@19010000
+ mmc           0  [ + ]   d21x_sdmc             |   |-- mmc@10450000
+ blk           0  [   ]   mmc_blk               |   |   |-- mmc@10450000.blk
+ bootdev       0  [   ]   mmc_bootdev           |   |   `-- mmc@10450000.bootdev
+ spi           0  [   ]   d21x_spi              |   `-- spi@10400000
+ mtd           0  [   ]   spi_nand              |       `-- flash@0
+ clk           1  [ + ]   fixed_clock           |-- clock-24000000
+ bootstd       0  [   ]   bootstd_drv           |-- bootstd
+ bootmeth      0  [   ]   bootmeth_extlinux     |   |-- extlinux
+ bootmeth      1  [   ]   bootmeth_script       |   |-- script
+ bootmeth      2  [   ]   vbe_simple            |   `-- vbe_simple
+ simple_bus    1  [ + ]   cpu_bus               `-- cpus
+ cpu           0  [ + ]   riscv_cpu                 `-- cpu@0
+ timer         0  [ + ]   riscv_timer                   `-- riscv_timer
+=> wdt list
+watchdog@19000000 (d21x_wdt)
+=> pinmux list
+| Device                        | Driver                        | Parent
+| pinctrl@18700000              | d21x_pinctrl                  | soc
+=> mtd list
+List of MTD devices:
+* spi-nand0
+  - device: flash@0
+  - parent: spi@10400000
+  - driver: spi_nand
+  - path: /soc/spi@10400000/flash@0
+  - type: NAND flash
+  - block size: 0x20000 bytes
+  - min I/O: 0x800 bytes
+  - OOB size: 64 bytes
+  - OOB available: 24 bytes
+  - ECC strength: 1 bits
+  - ECC step size: 512 bytes
+  - bitflip threshold: 1 bits
+  - 0x000000000000-0x000008000000 : "spi-nand0"
+=> bootflow list
+Showing all bootflows
+Seq  Method       State   Uclass    Part  Name                      Filename
+---  -----------  ------  --------  ----  ------------------------  ----------------
+---  -----------  ------  --------  ----  ------------------------  ----------------
+(0 bootflows, 0 valid)
+=> misc list
+Device               Index     Driver
+-------------------------------------
+efuse@19010000           0   d213_sid
+=> misc read efuse@19010000 10 43000000 10
+=> md.b 43000000 10
+43000000: 01 23 45 67 89 ab cd ef 12 34 56 78 21 43 a5 03  .#Eg.....4Vx!C..
+=> misc read efuse@19010000 13 43000000 5
+=> md.b 43000000 5
+43000000: 67 89 ab cd ef                                   g....
+=> misc read efuse@19010000 2f 43000000 2
+Command 'read' failed: Error -22
+=> mmc dev 0
+switch to partitions #0, OK
+mmc0 is current device
+=> mmc info
+Device: mmc@10450000
+Manufacturer ID: aa
+OEM: 5859
+Name: QEMU!
+Bus Speed: 12500000
+Mode: MMC legacy
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 4 GiB
+Bus Width: 4-bit
+=> mmc info
+Device: mmc@10450000
+Manufacturer ID: aa
+OEM: 5859
+Name: QEMU!
+Bus Speed: 12500000
+Mode: MMC legacy
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 4 GiB
+Bus Width: 4-bit
+=> mmc read 43000000 0 1
+MMC read: dev # 0, block # 0, count 1 ... 1 blocks read: OK
+=> hash sha256 43000000 200
+sha256 for 43000000 ... 430001ff ==> e28c0e98e7a3ea9f1c10d12fbbdcaa3bcf83de512ea9df431e80a7d2f3ab99a0
+=> mmc read 43000000 0 8
+MMC read: dev # 0, block # 0, count 8 ... 8 blocks read: OK
+=> hash sha256 43000000 1000
+sha256 for 43000000 ... 43000fff ==> 79b3f8eae394f8d324261c9e238514917bd7f17b2faa81933e475471bdcf3dd1
+=> mmc read 43000000 0 9
+MMC read: dev # 0, block # 0, count 9 ... 9 blocks read: OK
+=> hash sha256 43000000 1200
+sha256 for 43000000 ... 430011ff ==> ba915bd2343c27882d81952a35b08419bc161874f5983262fad91d2b7efa1312
+=> mmc read 43000000 10 1
+MMC read: dev # 0, block # 16, count 1 ... 1 blocks read: OK
+=> hash sha256 43000000 200
+sha256 for 43000000 ... 430001ff ==> 6892173906aaa72f05b8ce16e96afdf22ca4426a925f262759b558d1b159a0ad
+=> mmc read 43000000 10 9
+MMC read: dev # 0, block # 16, count 9 ... 9 blocks read: OK
+=> hash sha256 43000000 1200
+sha256 for 43000000 ... 430011ff ==> e6f46cc170fbc5825f99e44ab096ded83dada8ef552e7386af8bc48160ecfbe2
+=> bootflow scan -l mmc0
+Scanning for bootflows with label 'mmc0'
+Seq  Method       State   Uclass    Part  Name                      Filename
+---  -----------  ------  --------  ----  ------------------------  ----------------
+Hunting with: mmc
+Scanning bootdev 'mmc@10450000.bootdev':
+  0  extlinux     ready   mmc          1  mmc@10450000.bootdev.part /extlinux/extlinux.conf
+No more bootdevs
+---  -----------  ------  --------  ----  ------------------------  ----------------
+(1 bootflow, 1 valid)
+=> usb start
+starting USB...
+USB EHCI 1.00
+Bus usb@10220000: 2 USB Device(s) found
+       scanning usb for storage devices... 1 Storage Device(s) found
+=> usb storage
+  Device 0: Vendor: QEMU     Rev: 2.5+ Prod: QEMU HARDDISK
+            Type: Hard Disk
+            Capacity: 8.0 MB = 0.0 GB (16384 x 512)
+=> usb read 43000000 0 10
+
+usb read: device 0 block # 0, count 16 ... 16 blocks read: OK
+=> hash sha256 43000000 2000
+sha256 for 43000000 ... 43001fff ==> aedb9ff0ef4a549eb0922bbc1acc5747b5ee58fe2c8317f1b93d6dbe41752ebf
+=> usb stop
+stopping USB..
+=> usb start
+starting USB...
+USB EHCI 1.00
+Bus usb@10220000: 2 USB Device(s) found
+       scanning usb for storage devices... 1 Storage Device(s) found
+=> usb storage
+  Device 0: Vendor: QEMU     Rev: 2.5+ Prod: QEMU HARDDISK
+            Type: Hard Disk
+            Capacity: 8.0 MB = 0.0 GB (16384 x 512)
+=> usb read 43000000 0 10
+
+usb read: device 0 block # 0, count 16 ... 16 blocks read: OK
+=> hash sha256 43000000 2000
+sha256 for 43000000 ... 43001fff ==> aedb9ff0ef4a549eb0922bbc1acc5747b5ee58fe2c8317f1b93d6dbe41752ebf
+=> usb stop
+stopping USB..
+=> run bootcmd
+## Loading kernel (any) from FIT Image at 41200000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'kernel' kernel subimage
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x412000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+   Verifying Hash Integrity ... sha256+ OK
+## Loading fdt (any) from FIT Image at 41200000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'fdt-1' fdt subimage
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4169fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+   Verifying Hash Integrity ... sha256+ OK
+   Booting using the fdt blob at 0x4169fdf0
+Working FDT set to 4169fdf0
+   Uncompressing Kernel Image to 40200000
+   Loading Device Tree to 000000004574d000, end 0000000045753d31 ... OK
+Working FDT set to 4574d000
+
+Starting kernel ...
+
+Linux version 7.4.0-rc6 (buildroot@buildroot) (riscv64-linux-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0, GNU ld (GNU Binutils) 2.43.1) #1 PREEMPT_DYNAMIC 2026-01-01 00:00:00 UTC
+Machine model: ArtInChip D213ECV-DEMO-V4-0
+SBI specification v3.0 detected
+SBI implementation ID=0x1 Version=0x10009
+SBI TIME extension detected
+SBI IPI extension detected
+SBI RFENCE extension detected
+SBI DBCN extension detected
+SBI FWFT extension detected
+earlycon: ns16550a0 MMIO32:0x0000000018710000 (options '115200n8')
+printk: legacy bootconsole [ns16550a0] enabled
+efi: UEFI not found.
+OF: reserved mem: 0x0000000040040000..0x000000004005ffff (128 KiB) nomap non-reusable mmode_resv0@40040000
+OF: reserved mem: 0x0000000040000000..0x000000004003ffff (256 KiB) nomap non-reusable mmode_resv1@40000000
+OF: reserved mem: 0x0000000047700000..0x0000000047957fff (2400 KiB) map non-reusable aic-logo@47700000
+cma: Reserved 16 MiB at 0x0000000046400000
+riscv: base ISA extensions acdfim
+riscv: ELF capabilities acdfim
+Ticket spinlock: enabled
+Zone ranges:
+  DMA32    [mem 0x0000000040000000-0x0000000047ffffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000040000000-0x000000004005ffff]
+  node   0: [mem 0x0000000040060000-0x0000000047ffffff]
+Initmem setup node 0 [mem 0x0000000040000000-0x0000000047ffffff]
+Kernel command line: console=ttyS0,115200n8 earlycon rdinit=/init
+printk: log buffer data + meta data: 131072 + 458752 = 589824 bytes
+Dentry cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+Inode-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 32768
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+Dynamic Preempt: lazy
+rcu: Preemptible hierarchical RCU implementation.
+rcu: 	RCU event tracing is enabled.
+rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+riscv-intc: 64 local interrupts mapped
+rcu: srcu_init: Setting srcu_struct sizes based on contention.
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+clocksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycles: 0x1d854df40, max_idle_ns: 881590404240 ns
+sched_clock: 64 bits at 4MHz, resolution 250ns, wraps every 2199023255500ns
+Calibrating delay loop (skipped), value calculated using timer frequency.. 8.00 BogoMIPS (lpj=16000)
+pid_max: default: 32768 minimum: 301
+Mount-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+Mountpoint-cache hash table entries: 512 (order: 0, 4096 bytes, linear)
+VFS: Finished mounting rootfs on nullfs
+ASID allocator using 16 bits (65536 entries)
+rcu: Hierarchical SRCU implementation.
+rcu: 	Max phase no-delay instances is 1000.
+EFI services will not be available.
+Memory: 91968K/131072K available (4935K kernel code, 3616K rwdata, 2048K rodata, 3255K init, 290K bss, 21568K reserved, 16384K cma-reserved)
+devtmpfs: initialized
+posixtimers hash table entries: 512 (order: 0, 4096 bytes, linear)
+futex hash table entries: 256 (6144 bytes on 1 NUMA nodes, total 6 KiB, linear).
+DMI: not present or invalid.
+NET: Registered PF_NETLINK/PF_ROUTE protocol family
+DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+thermal_sys: Registered thermal governor 'step_wise'
+/soc/display-controller@18a00000: Fixed dependency cycle(s) with /soc/lvds@18810000
+/soc/lvds@18810000: Fixed dependency cycle(s) with /soc/display-controller@18a00000
+/panel: Fixed dependency cycle(s) with /soc/lvds@18810000
+/soc/lvds@18810000: Fixed dependency cycle(s) with /panel
+iommu: Default domain type: Translated
+iommu: DMA domain TLB invalidation policy: strict mode
+SCSI subsystem initialized
+usbcore: registered new interface driver usbfs
+usbcore: registered new interface driver hub
+usbcore: registered new device driver usb
+mc: Linux media interface: v0.10
+videodev: Linux video capture interface: v2.00
+pps_core: LinuxPPS API ver. 1 registered
+pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+PTP clock support registered
+Advanced Linux Sound Architecture Driver Initialized.
+clocksource: Switched to clocksource riscv_clocksource
+NET: Registered PF_INET protocol family
+IP idents hash table entries: 2048 (order: 2, 16384 bytes, linear)
+tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 4096 bytes, linear)
+TCP established hash table entries: 1024 (order: 1, 8192 bytes, linear)
+TCP bind hash table entries: 1024 (order: 2, 16384 bytes, linear)
+TCP: Hash tables configured (established 1024 bind 1024)
+UDP hash table entries: 256 (order: 2, 16384 bytes, linear)
+NET: Registered PF_UNIX/PF_LOCAL protocol family
+cpu0: scalar unaligned word access speed is 6.77x byte access speed (fast)
+NET: Registered PF_INET6 protocol family
+Segment Routing with IPv6
+In-situ OAM (IOAM) with IPv6
+workingset: timestamp_bits=62 (anon: 57) max_order=15 bucket_order=0 (anon: 0)
+Block layer SCSI generic (bsg) driver version 0.4 loaded (major 245)
+io scheduler mq-deadline registered
+io scheduler kyber registered
+io scheduler bfq registered
+------------[ cut here ]------------
+riscv-plic 20000000.interrupt-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Not tainted 7.4.0-rc6 #1 PREEMPT(lazy)
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffc60000b910
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd601584c10 a0 : 0000000000000066 a1 : 3fffffffffffefff
+ a2 : 0000000000000000 a3 : ffffffc60000b910 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000066 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff8c98 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec5fb4 t4 : ffffffff80ec5fb4
+ t5 : ffffffff80ec5f90 t6 : ffffffc60000b998 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff80619908>] 0xffffffff80619908
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+riscv-plic: interrupt-controller@20000000: mapped 160 interrupts with 1 handlers for 2 contexts.
+------------[ cut here ]------------
+simple-pm-bus soc: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffc60000b910
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60154d410 a0 : 000000000000004f a1 : 3fffffffffffefff
+ a2 : 0000000000000000 a3 : ffffffc60000b910 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000004f a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe6908 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec69fc t4 : ffffffff80ec69fc
+ t5 : ffffffff80ec69d8 t6 : ffffffc60000b998 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061996a>] 0xffffffff8061996a
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-d21x-cmu 18020000.clock-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffc60000b910
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd601568c10 a0 : 000000000000006a a1 : 3fffffffffffefff
+ a2 : 0000000000000000 a3 : ffffffc60000b910 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000006a a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fed510 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec73f4 t4 : ffffffff80ec73f4
+ t5 : ffffffff80ec73d0 t6 : ffffffc60000b998 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061a4e6>] 0xffffffff8061a4e6
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+sun6i-dma 10000000.dma-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffc60000b910
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60154d010 a0 : 000000000000005f a1 : 3fffffffffffefff
+ a2 : 0000000000000000 a3 : ffffffc60000b910 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005f a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe6c58 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec7e0c t4 : ffffffff80ec7e0c
+ t5 : ffffffff80ec7de8 t6 : ffffffc60000b998 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061a8b4>] 0xffffffff8061a8b4
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+Serial: 8250/16550 driver, 8 ports, IRQ sharing disabled
+------------[ cut here ]------------
+of_serial 18710000.serial: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffc60000b910
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd601570410 a0 : 0000000000000057 a1 : 3fffffffffffefff
+ a2 : 0000000000000000 a3 : ffffffc60000b910 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000057 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff0fd0 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec885c t4 : ffffffff80ec885c
+ t5 : ffffffff80ec8838 t6 : ffffffc60000b998 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061bd38>] 0xffffffff8061bd38
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+printk: console [ttyS0] disabled
+18710000.serial: ttyS0 MMIO32:0x0000000018710000 (irq = 2, base_baud = 3000000) is a 16550A
+printk: console [ttyS0] enabled
+printk: console [ttyS0] enabled
+printk: legacy bootconsole [ns16550a0] disabled
+printk: legacy bootconsole [ns16550a0] disabled
+------------[ cut here ]------------
+artinchip-de 18a00000.display-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e18af0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60158c410 a0 : 0000000000000066 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000003 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000066 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9f38 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec9364 t4 : ffffffff80ec9364
+ t5 : ffffffff80ec9340 t6 : ffffffff80ec93d6 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061c538>] 0xffffffff8061c538
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+CAN device driver interface
+usbcore: registered new interface driver usb-storage
+------------[ cut here ]------------
+rtc-artinchip-d21x 19030000.rtc: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e19908
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60157dc10 a0 : 000000000000005d a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000032 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005d a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff5a50 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ec9ddc t4 : ffffffff80ec9ddc
+ t5 : ffffffff80ec9db8 t6 : ffffffff80ec9e45 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061efdc>] 0xffffffff8061efdc
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+rtc-artinchip-d21x 19030000.rtc: registered as rtc0
+i2c_dev: i2c /dev entries driver
+------------[ cut here ]------------
+d213-ve 18c00000.video-codec: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e1a720
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60156b410 a0 : 000000000000005a a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000061 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005a a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff3ea8 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80eca854 t4 : ffffffff80eca854
+ t5 : ffffffff80eca830 t6 : ffffffff80eca8ba ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061f43c>] 0xffffffff8061f43c
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+d213-ge 18b00000.video-processor: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e1b488
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60156bc10 a0 : 000000000000005e a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000008a a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005e a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff3ad0 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ecb25c t4 : ffffffff80ecb25c
+ t5 : ffffffff80ecb238 t6 : ffffffff80ecb2c6 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061f466>] 0xffffffff8061f466
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-d21x-wdt 19000000.watchdog: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e1c1f0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60157ec10 a0 : 0000000000000062 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000000b3 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000062 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff4278 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ecbc64 t4 : ffffffff80ecbc64
+ t5 : ffffffff80ecbc40 t6 : ffffffff80ecbcd2 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff8061fa0c>] 0xffffffff8061fa0c
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+usbcore: registered new interface driver usbhid
+usbhid: USB HID core driver
+------------[ cut here ]------------
+d213-sid 19010000.efuse: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: swapper/0/1
+CPU: 0 UID: 0 PID: 1 Comm: swapper/0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60000bb70
+ gp : ffffffff80eb61c8 tp : ffffffd601497380 t0 : ffffffff80e1d008
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60000bb90
+ s1 : ffffffd60157e410 a0 : 0000000000000055 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000000de a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000055 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff4648 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffff80b56660
+ s8 : 0000000000000008 s9 : 0000000000000000 s10: 0000000000000000
+ s11: 0000000000000000 t3 : ffffffff80ecc6dc t4 : ffffffff80ecc6dc
+ t5 : ffffffff80ecc6b8 t6 : ffffffff80ecc73d ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b160>] 0xffffffff8027b160
+[<ffffffff80279138>] 0xffffffff80279138
+[<ffffffff8027a650>] 0xffffffff8027a650
+[<ffffffff80279f28>] 0xffffffff80279f28
+[<ffffffff8027b914>] 0xffffffff8027b914
+[<ffffffff8027c938>] 0xffffffff8027c938
+[<ffffffff80625e88>] 0xffffffff80625e88
+[<ffffffff80600f82>] 0xffffffff80600f82
+[<ffffffff8060130e>] 0xffffffff8060130e
+[<ffffffff804cdff8>] 0xffffffff804cdff8
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+can: controller area network core
+NET: Registered PF_CAN protocol family
+can: raw protocol
+can: broadcast manager protocol
+can: netlink gateway - max_hops=1
+------------[ cut here ]------------
+d213-usb1-phy 10220800.phy: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e1df80
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60156a410 a0 : 0000000000000058 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000119 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000058 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe7ae8 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ecd204 t4 : ffffffff80ecd204
+ t5 : ffffffff80ecd1e0 t6 : ffffffff80ecd268 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-d21x-pinctrl 18700000.pinctrl: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e1ed40
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd601570c10 a0 : 0000000000000065 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000144 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000065 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fee3b0 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ecdc4c t4 : ffffffff80ecdc4c
+ t5 : ffffffff80ecdc28 t6 : ffffffff80ecdcbd ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-d21x-lvds 18810000.lvds: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e1fb00
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158cc10 a0 : 000000000000005f a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000016f a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005f a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9148 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ece69c t4 : ffffffff80ece69c
+ t5 : ffffffff80ece678 t6 : ffffffff80ece707 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-de 18a00000.display-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e208c0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158c410 a0 : 0000000000000066 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000019a a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000066 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9f38 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ecf0e4 t4 : ffffffff80ecf0e4
+ t5 : ffffffff80ecf0c0 t6 : ffffffff80ecf156 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+sun6i-spi 10400000.spi: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e21680
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd601569810 a0 : 0000000000000054 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000001c5 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000054 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe89f8 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ecfb34 t4 : ffffffff80ecfb34
+ t5 : ffffffff80ecfb10 t6 : ffffffff80ecfb94 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+spi-nand spi0.0: Winbond SPI NAND was found.
+spi-nand spi0.0: 128 MiB, block size: 128 KiB, page size: 2048, OOB size: 64
+12 fixed-partitions partitions found on MTD device spi0.0
+Creating 12 MTD partitions on "spi0.0":
+0x000000000000-0x000000100000 : "spl"
+0x000000100000-0x000000200000 : "uboot"
+0x000000200000-0x000000240000 : "userid"
+0x000000240000-0x000000280000 : "bbt"
+0x000000280000-0x0000002c0000 : "env"
+0x0000002c0000-0x000000300000 : "env_r"
+0x000000300000-0x000000340000 : "falcon"
+0x000000340000-0x000000400000 : "logo"
+0x000000400000-0x000001000000 : "kernel"
+0x000001000000-0x000002000000 : "recovery"
+0x000002000000-0x000006000000 : "ubiroot"
+0x000006000000-0x000008000000 : "ubisystem"
+------------[ cut here ]------------
+sja1000_platform 19230000.can: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e229c0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60157c810 a0 : 000000000000005b a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000231 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005b a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff7688 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed0924 t4 : ffffffff80ed0924
+ t5 : ffffffff80ed0900 t6 : ffffffff80ed098b ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+sja1000_platform 19230000.can: sja1000_platform device registered (reg_base=(____ptrval____), irq=16)
+------------[ cut here ]------------
+sja1000_platform 19231000.can: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e237d8
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60157c010 a0 : 000000000000005b a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000261 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005b a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff7b18 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed13dc t4 : ffffffff80ed13dc
+ t5 : ffffffff80ed13b8 t6 : ffffffff80ed1443 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+sja1000_platform 19231000.can: sja1000_platform device registered (reg_base=(____ptrval____), irq=17)
+------------[ cut here ]------------
+i2c-artinchip 19223000.i2c: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e245f0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60157d410 a0 : 0000000000000058 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000028d a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000058 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff6b58 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed1e94 t4 : ffffffff80ed1e94
+ t5 : ffffffff80ed1e70 t6 : ffffffff80ed1ef8 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+ehci-platform 10220000.usb: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:2/32
+CPU: 0 UID: 0 PID: 32 Comm: kworker/u4:2 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: async 0xffffffff8003a616
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60012bb60
+ gp : ffffffff80eb61c8 tp : ffffffd6015c2a00 t0 : ffffffff80e253b0
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60012bb80
+ s1 : ffffffd60156ac10 a0 : 0000000000000058 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000002b7 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000058 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe70f8 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd601d7a5c8
+ s8 : ffffffd601458c00 s9 : ffffffd601e4e9e8 s10: ffffffd60146fe05
+ s11: 0000000000000000 t3 : ffffffff80ed28dc t4 : ffffffff80ed28dc
+ t5 : ffffffff80ed28b8 t6 : ffffffff80ed2940 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027a7f8>] 0xffffffff8027a7f8
+[<ffffffff8003a636>] 0xffffffff8003a636
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+ohci-platform 10220400.usb: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:0/11
+CPU: 0 UID: 0 PID: 11 Comm: kworker/u4:0 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: async 0xffffffff8003a616
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc60005bb60
+ gp : ffffffff80eb61c8 tp : ffffffd601490a80 t0 : ffffffff80e26068
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc60005bb80
+ s1 : ffffffd60156a810 a0 : 0000000000000058 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000002df a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000058 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fe75f0 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd601464808
+ s8 : ffffffd601458c00 s9 : ffffffd601e4e988 s10: ffffffd60146fe05
+ s11: 0000000000000000 t3 : ffffffff80ed3274 t4 : ffffffff80ed3274
+ t5 : ffffffff80ed3250 t6 : ffffffff80ed32d8 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027a7f8>] 0xffffffff8027a7f8
+[<ffffffff8003a636>] 0xffffffff8003a636
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+ehci-platform 10220000.usb: EHCI Host Controller
+ehci-platform 10220000.usb: new USB bus registered, assigned bus number 1
+ohci-platform 10220400.usb: Generic Platform OHCI controller
+ohci-platform 10220400.usb: new USB bus registered, assigned bus number 2
+ohci-platform 10220400.usb: irq 19, io mem 0x10220400
+ehci-platform 10220000.usb: irq 18, io mem 0x10220000
+------------[ cut here ]------------
+artinchip-d213-tsen 19253000.thermal-sensor: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e26f30
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd601585810 a0 : 0000000000000069 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000031c a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000069 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff83d0 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed3dc4 t4 : ffffffff80ed3dc4
+ t5 : ffffffff80ed3da0 t6 : ffffffff80ed3e39 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+ehci-platform 10220000.usb: USB 2.0 started, EHCI 1.00
+artinchip-d213-tsen 19253000.thermal-sensor: invalid calibration for sensor 0
+artinchip-d213-tsen 19253000.thermal-sensor: invalid calibration for sensor 1
+------------[ cut here ]------------
+artinchip-d21x-sdmc 10450000.mmc: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e27df8
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd601569410 a0 : 000000000000005e a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 0000000000000353 a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005e a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607fec760 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed490c t4 : ffffffff80ed490c
+ t5 : ffffffff80ed48e8 t6 : ffffffff80ed4976 ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+hub 1-0:1.0: USB hub found
+hub 1-0:1.0: 1 port detected
+hub 2-0:1.0: USB hub found
+hub 2-0:1.0: 1 port detected
+------------[ cut here ]------------
+artinchip-d21x-lvds 18810000.lvds: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e28d18
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158cc10 a0 : 000000000000005f a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000038f a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005f a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9148 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed53f4 t4 : ffffffff80ed53f4
+ t5 : ffffffff80ed53d0 t6 : ffffffff80ed545f ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+------------[ cut here ]------------
+artinchip-de 18a00000.display-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e29ad8
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158c410 a0 : 0000000000000066 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000003ba a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000066 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9f38 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed5e3c t4 : ffffffff80ed5e3c
+ t5 : ffffffff80ed5e18 t6 : ffffffff80ed5eae ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+mmc0: new SDHC card at address 79f7
+mmcblk0: mmc0:79f7 QEMU! 4.00 GiB (ro)
+ mmcblk0: p1
+Goodix-TS 3-0014: ID 911, version: 0000
+Goodix-TS 3-0014: Direct firmware load for goodix_911_cfg.bin failed with error -2
+------------[ cut here ]------------
+artinchip-d21x-lvds 18810000.lvds: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e2aa50
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158cc10 a0 : 000000000000005f a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 00000000000003fb a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 000000000000005f a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9148 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed69a4 t4 : ffffffff80ed69a4
+ t5 : ffffffff80ed6980 t6 : ffffffff80ed6a0f ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+input: Goodix Capacitive TouchScreen as /devices/platform/soc/19223000.i2c/i2c-3/3-0014/input/input0
+------------[ cut here ]------------
+artinchip-de 18a00000.display-controller: device non-coherent but no non-coherent operations supported
+WARNING: arch/riscv/mm/dma-noncoherent.c:139 at 0xffffffff8001a73c, CPU#0: kworker/u4:1/26
+CPU: 0 UID: 0 PID: 26 Comm: kworker/u4:1 Tainted: G S                  7.4.0-rc6 #1 PREEMPT(lazy)
+Tainted: [S]=CPU_OUT_OF_SPEC
+Hardware name: ArtInChip D213ECV-DEMO-V4-0 (DT)
+Workqueue: events_unbound 0xffffffff8027a6f4
+epc : 0xffffffff8001a73c
+ ra : 0xffffffff8001a73c
+epc : ffffffff8001a73c ra : ffffffff8001a73c sp : ffffffc6000f3ad0
+ gp : ffffffff80eb61c8 tp : ffffffd6015c6900 t0 : ffffffff80e2b868
+ t1 : 000000000000002d t2 : 2d2d2d2d2d2d2d2d s0 : ffffffc6000f3af0
+ s1 : ffffffd60158c410 a0 : 0000000000000066 a1 : 0000000000000010
+ a2 : 0000000000000000 a3 : 000000000000042b a4 : 0000000000000000
+ a5 : 0000000000000000 a6 : 0000000000000066 a7 : ffffffffffffffff
+ s2 : ffffffffffffffed s3 : ffffffd607ff9f38 s4 : 0000000000000000
+ s5 : 0000000000000000 s6 : 0000000000000000 s7 : ffffffd6015a7088
+ s8 : ffffffd601458c00 s9 : ffffffff80e8e898 s10: ffffffd601449c0d
+ s11: 0000000000000000 t3 : ffffffff80ed745c t4 : ffffffff80ed745c
+ t5 : ffffffff80ed7438 t6 : ffffffff80ed74ce ssp : 0000000000000000
+status: 0000000200000120 badaddr: ffffffff8001a73c cause: 0000000000000003
+[<ffffffff8001a73c>] 0xffffffff8001a73c
+[<ffffffff80382adc>] 0xffffffff80382adc
+[<ffffffff8027cd6c>] 0xffffffff8027cd6c
+[<ffffffff8027ad44>] 0xffffffff8027ad44
+[<ffffffff8027af40>] 0xffffffff8027af40
+[<ffffffff8027afbe>] 0xffffffff8027afbe
+[<ffffffff8027b05a>] 0xffffffff8027b05a
+[<ffffffff802793ca>] 0xffffffff802793ca
+[<ffffffff8027ac34>] 0xffffffff8027ac34
+[<ffffffff8027b2c0>] 0xffffffff8027b2c0
+[<ffffffff80279408>] 0xffffffff80279408
+[<ffffffff80279d46>] 0xffffffff80279d46
+[<ffffffff8027a78e>] 0xffffffff8027a78e
+[<ffffffff8002fddc>] 0xffffffff8002fddc
+[<ffffffff8003000e>] 0xffffffff8003000e
+[<ffffffff80036010>] 0xffffffff80036010
+[<ffffffff800117ba>] 0xffffffff800117ba
+[<ffffffff804d3cf2>] 0xffffffff804d3cf2
+---[ end trace 0000000000000000 ]---
+[drm] Initialized artinchip 1.0.0 for 18a00000.display-controller on minor 0
+input: gpio-keys as /devices/platform/gpio-keys/input/input2
+clk: Disabling unused clocks
+PM: genpd: Disabling unused power domains
+ALSA device list:
+  No soundcards found.
+usb 1-1: new high-speed USB device number 2 using ehci-platform
+Freeing unused kernel image (initmem) memory: 3252K
+Checked W+X mappings: passed, no W+X pages found
+Run /init as init process
+usb-storage 1-1:1.0: USB Mass Storage device detected
+scsi host0: usb-storage 1-1:1.0
+D213ECV mainline RAM diagnostics
+Linux (none) 7.4.0-rc6 #1 PREEMPT_DYNAMIC 2026-01-01 00:00:00 UTC riscv64 GNU/Linux
+console=ttyS0,115200n8 earlycon rdinit=/init
+rootfs / rootfs rw,size=46560k,nr_inodes=11640 0 0
+devtmpfs /dev devtmpfs rw,relatime,size=46560k,nr_inodes=11640,mode=755 0 0
+proc /proc proc rw,relatime 0 0
+sysfs /sys sysfs rw,relatime 0 0
+processor	: 0
+hart		: 0
+isa		: rv64imafdc_zicsr_zifencei_zaamo_zalrsc_zca_zcd
+mmu		: sv39
+uarch		: thead,c906
+mvendorid	: 0x5b7
+marchid		: 0x2a
+mimpid		: 0x0
+hart isa	: rv64imafdc_zicsr_zifencei_zaamo_zalrsc_zca_zcd
+
+D21x M3.4 clocks and GPIO
+       dma                           1       1        0        24000000    0          0     50000      Y         10000000.dma-controller         no_connection_id
+    pll-fra0                         2       2        0        600000000   0          0     50000      Y      deviceless                      no_connection_id
+             sdmc1                   1       1        0        50000000    0          0     50000      Y               10450000.mmc                    no_connection_id
+             spi0                    1       1        0        100000000   0          0     50000      Y               10400000.spi                    mod
+    pll-int1                         3       3        0        1200000000  0          0     50000      Y      deviceless                      no_connection_id
+             uart0                   1       1        0        48000000    0          0     50000      Y               18710000.serial                 no_connection_id
+       apb0-div                      1       1        0        100000000   0          0     50000      Y         deviceless                      no_connection_id
+          apb0                       1       1        0        100000000   0          0     50000      Y            deviceless                      no_connection_id
+             gpio                    1       1        0        100000000   0          0     50000      Y               18700000.pinctrl                no_connection_id
+gpiochip0: 112 GPIOs, parent: platform/18700000.pinctrl, 18700000.pinctrl:
+ gpio-3   (                    |regulator-lcd       ) out hi
+ gpio-8   (                    |reset               ) out hi
+ gpio-9   (                    |irq                 ) in  hi IRQ
+ gpio-31  (                    |backlight           ) out lo
+ gpio-95  (                    |power               ) in  hi IRQ ACTIVE LOW
+            CPU0
+   1:          1  SiFive PLIC   32 Level     10000000.dma-controller
+   2:         81  SiFive PLIC   76 Level     ttyS0
+   3:          0  SiFive PLIC   50 Level     19030000.rtc
+   4:          0  SiFive PLIC   61 Level     18c00000.video-codec
+   5:        608  RISC-V INTC    5 Edge      riscv-timer
+   6:          0  SiFive PLIC   60 Level     18b00000.video-processor
+   7:          0  SiFive PLIC   64 Level     19000000.watchdog
+  15:       9234  SiFive PLIC   44 Level     sun6i-spi
+  18:         20  SiFive PLIC   37 Level     ehci_hcd:usb1
+  19:          1  SiFive PLIC   38 Level     ohci_hcd:usb2
+  20:         29  SiFive PLIC   87 Level     19223000.i2c
+  21:         21  SiFive PLIC   47 Level     10450000.mmc
+  22:          0  d21x-gpio      9 Edge      gt911
+  23:          0  SiFive PLIC   59 Level     18a00000.display-controller
+  31:          0  d21x-gpio     95 Edge      power
+M3.4 SPI NAND read-only probe (RX DMA requested)
+dev:    size   erasesize  name
+mtd0: 00100000 00020000 "spl"
+mtd1: 00100000 00020000 "uboot"
+mtd2: 00040000 00020000 "userid"
+mtd3: 00040000 00020000 "bbt"
+mtd4: 00040000 00020000 "env"
+mtd5: 00040000 00020000 "env_r"
+mtd6: 00040000 00020000 "falcon"
+mtd7: 000c0000 00020000 "logo"
+mtd8: 00c00000 00020000 "kernel"
+mtd9: 01000000 00020000 "recovery"
+mtd10: 04000000 00020000 "ubiroot"
+mtd11: 02000000 00020000 "ubisystem"
+0x0
+ubiroot OOB bytes=64 first marker=ff
+BBT checksum OK, ubiroot blocks=512 bad=0 unknown=0 conflicts=0
+ubi0: attaching mtd10
+ubi0: MTD device 10 is write-protected, attach in read-only mode
+scsi 0:0:0:0: Direct-Access     QEMU     QEMU HARDDISK    2.5+ PQ: 0 ANSI: 5
+sd 0:0:0:0: Power-on or device reset occurred
+sd 0:0:0:0: [sda] 16384 512-byte logical blocks: (8.39 MB/8.00 MiB)
+sd 0:0:0:0: [sda] Write Protect is on
+sd 0:0:0:0: [sda] Write cache: disabled, read cache: enabled, supports DPO and FUA
+sd 0:0:0:0: [sda] Attached SCSI disk
+ubi0: scanning is finished
+ubi0 warning: 0xffffffff802c21e0: cannot reserve enough PEBs for bad PEB handling, reserved 10, need 20
+ubi0: attached mtd10 (name "ubiroot", size 64 MiB)
+ubi0: PEB size: 131072 bytes (128 KiB), LEB size: 126976 bytes
+ubi0: min./max. I/O unit sizes: 2048/2048, sub-page size 2048
+ubi0: VID header offset: 2048 (aligned 2048), data offset: 4096
+ubi0: good PEBs: 512, bad PEBs: 0, corrupted PEBs: 0
+ubi0: user volume: 1, internal volumes: 1, max. volumes count: 128
+ubi0: max/mean erase counter: 0/0, WL threshold: 4096, image sequence number: 1353520668
+ubi0: available PEBs: 0, total reserved PEBs: 512, PEBs reserved for bad PEB handling: 10
+ubi0: background thread "ubi_bgt0d" started, PID 59
+UBI device number 0, total 512 LEBs (65011712 bytes, 62.0 MiB), available 0 LEBs (0 bytes), LEB size 126976 bytes (124.0 KiB)
+UBI version:                    1
+Count of UBI devices:           1
+UBI control device major/minor: 10:256
+Present UBI devices:            ubi0
+
+ubi0
+Volumes count:                           1
+Logical eraseblock size:                 126976 bytes, 124.0 KiB
+Total amount of logical eraseblocks:     512 (65011712 bytes, 62.0 MiB)
+Amount of available logical eraseblocks: 0 (0 bytes)
+Maximum count of volumes                 128
+Count of bad physical eraseblocks:       0
+Count of reserved physical eraseblocks:  10
+Current maximum erase counter value:     0
+Minimum input/output unit size:          2048 bytes
+Character device major/minor:            243:0
+Present volumes:                         0
+
+Volume ID:   0 (on ubi0)
+Type:        dynamic
+Alignment:   1
+Size:        498 LEBs (63234048 bytes, 60.3 MiB)
+State:       OK
+Name:        rootfs
+Character device major/minor: 243:1
+UBIFS (ubi0:0): read-only UBI device
+UBIFS (ubi0:0): Mounting in unauthenticated mode
+random: crng init done
+UBIFS (ubi0:0): UBIFS: mounted UBI device 0, volume 0, name "rootfs", R/O mode
+UBIFS (ubi0:0): LEB size: 126976 bytes (124 KiB), min./max. I/O unit sizes: 2048 bytes/2048 bytes
+UBIFS (ubi0:0): FS size: 59678720 bytes (56 MiB, 470 LEBs), max 480 LEBs, journal size 7999488 bytes (7 MiB, 63 LEBs)
+UBIFS (ubi0:0): reserved for root: 0 bytes (0 KiB)
+UBIFS (ubi0:0): media format: w4/r0 (latest is w5/r0), UUID A89A1182-EB29-4C49-801D-C668DE219A22, small LPT model
+ubi0:rootfs /mnt ubifs ro,relatime,assert=read-only,ubi=0,vol=0 0 0
+-rwxr-xr-x    1 0        0              143 Jan  1  2026 /mnt/linuxrc
+lrwxrwxrwx    1 0        0               14 Jan  1  2026 /mnt/sbin/init -> ../bin/busybox
+ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8  /mnt/bin/busybox
+7.4.0-rc6
+Press r then Enter within 2 seconds for RAM diagnostics
+Starting Buildroot on read-only ubi0:rootfs
+Starting syslogd: OK
+Starting klogd: OK
+Running sysctl: OK
+Starting network: OK
+Starting crond: OK
+
+
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=58 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5699131 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+e8e28d067e5bcccdf8010615f37e0fa3945169b1f645a2f13e2ef65437efed51  -
+Kernel FIT readback OK bytes=5699131 blocks=44 skipped=0
+#
+ normal PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: NAND trial MATCH rc=0 bytes=5699131 base_us=3404651 trial_us=3311099, using original FIT
+SPL: SHA256 4K plain_us=3880 trial_us=237 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: comparison_us=3373870 included in total
+SPL: SHA256 cached_bytes=0 setup_us=4968
+SPL: probe_us=18152 read_us=3404651 fit_bytes=5699131
+SPL: sha_us=105073 sha_bytes=5702880 copy_us=39801 copy_bytes=5702880
+SPL: fit_us=152843 handoff_us=137 total_us=6954623
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+ bad PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: NAND trial MATCH rc=0 bytes=5699131 base_us=3377092 trial_us=3444075, using original FIT
+SPL: SHA256 4K plain_us=4189 trial_us=230 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256 error!
+Bad hash value for 'hash-1' hash node in 'linux-fit' image node
+spl_load_simple_fit: can't load image loadables index 0 (ret = -1)
+Error: -1
+SPL: Unsupported Boot Device!
+SPL: failed to boot from a
+ corrupt PASS
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256
+SPL: F during NAND read for 50 MHz comparison
+dma_get_by_index: uclass_get_device_by_ofnode failed: err=-19
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI read opcode=6b width=4 PIO bytes=2048
+SPL: FIT magic d00dfeed, size 5699131
+SPL: SHA256 4K plain_us=5872 trial_us=342 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=0 setup_us=10373
+SPL: probe_us=10200 read_us=2907140 fit_bytes=5699131
+SPL: sha_us=114979 sha_bytes=5702880 copy_us=80568 copy_bytes=5702880
+SPL: fit_us=205254 handoff_us=108 total_us=3133077
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from nowhere...
+Loading Environment from nowhere... OK
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+
+Hit any key to stop autoboot: 3
+ pio PASS

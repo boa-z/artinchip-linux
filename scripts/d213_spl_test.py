@@ -148,12 +148,17 @@ def run(args, fit, case, root=None):
         before = sha256(raw)
         entry = spl_entry(Path(folder))
         spl = args.spl
-        if case == 'pio':
+        if case in ('pio', 'refused'):
             dtb = Path(folder) / 'spl.dtb'
             dtb.write_bytes(spl.with_suffix('.dtb').read_bytes())
-            subprocess.run(['fdtput', '-t', 's', dtb, '/soc/dma-controller@10000000',
-                            'status', 'disabled'], check=True)
-            spl = Path(folder) / 'pio.bin'
+            if case == 'pio':
+                subprocess.run(['fdtput', '-t', 's', dtb, '/soc/dma-controller@10000000',
+                                'status', 'disabled'], check=True)
+            else:
+                # Exercise the board rate guard without changing the release DTB.
+                subprocess.run(['fdtput', '-t', 'u', dtb, '/soc/spi@10400000/flash@0',
+                                'spi-max-frequency', '19000000'], check=True)
+            spl = Path(folder) / f'{case}.bin'
             spl.write_bytes(args.spl.with_name('u-boot-spl-nodtb.bin').read_bytes() + dtb.read_bytes())
         cmd = [args.qemu, '-M', 'artinchip-d21x-d213ecv-demo', '-bios', 'none',
                '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
@@ -177,8 +182,21 @@ def run(args, fit, case, root=None):
                 expect(b'U during NAND read')
                 if case == 'uncached':
                     serial.write(b'U')
+            trial = args.nand_trial and case in ('fast', 'bad', 'corrupt', 'refused')
+            if args.nand_trial:
+                expect(b'F during NAND read')
+                if trial:
+                    serial.write(b'F')
+                expect(b'request=19000000 ' if case == 'refused' else b'request=20000000 ')
             path = b'PIO' if case == 'pio' else b'DMA'
             expect(b'SPI read opcode=6b width=4 ' + path + b' bytes=2048')
+            if trial:
+                if case == 'refused':
+                    expect(b'NAND trial FAIL rc=-22 ')
+                else:
+                    expect(b'request=50000000 ')
+                    expect(f'NAND trial MATCH rc=0 bytes={len(fit)} '.encode())
+                expect(b'using original FIT')
             if args.hash_cache:
                 if case == 'uncached':
                     expect(b'SHA256 uncached by request')
@@ -223,6 +241,7 @@ if __name__ == '__main__':
     parser.add_argument('--peripherals', action='store_true')
     parser.add_argument('--sdhc', action='store_true', help='Use a sparse 4 GiB SDHC card')
     parser.add_argument('--hash-cache', action='store_true', help='Check C906 trial and serial opt-out')
+    parser.add_argument('--nand-trial', action='store_true', help='Compare SPI NAND reads with F')
     parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
@@ -233,6 +252,8 @@ if __name__ == '__main__':
     parts = components(args.image)
     fit = parts['image.target.kernel']
     cases = ['normal', 'bad', 'corrupt', 'pio']
+    if args.nand_trial:
+        cases[:0] = ['fast', 'refused']
     if args.hash_cache:
         cases.insert(0, 'uncached')
     for case in cases:
