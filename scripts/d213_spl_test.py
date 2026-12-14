@@ -173,13 +173,26 @@ def run(args, fit, case, root=None):
                     '-global', 'artinchip-sid.mark-word=0x78563412',
                     '-global', 'artinchip-sid.cp-word=0x03a54321']
         with console(cmd, timeout=300 if root else 60, reject=(b'Kernel panic', b'RX DMA timeout', b'UBIFS error')) as (expect, serial):
+            if args.hash_cache:
+                expect(b'U during NAND read')
+                if case == 'uncached':
+                    serial.write(b'U')
             path = b'PIO' if case == 'pio' else b'DMA'
             expect(b'SPI read opcode=6b width=4 ' + path + b' bytes=2048')
+            if args.hash_cache:
+                if case == 'uncached':
+                    expect(b'SHA256 uncached by request')
+                else:
+                    expect(b'SHA256 4K plain_us=')
+                    expect(b'SHA256 trial match')
             expect(b'SPL: verifying FIT')
             if case == 'corrupt':
                 expect(b"Bad hash value for 'hash-1' hash node in 'linux-fit'")
                 expect(b'failed to boot')
             else:
+                if args.hash_cache:
+                    # The pinned QEMU C906 reads MHCR as zero.
+                    expect(b'SHA256 cached_bytes=0 setup_us=')
                 expect(b'SPL: probe_us=')
                 count = audit(fit)['p10_payload_copy_bytes']
                 expect(f'sha_bytes={count}'.encode())
@@ -209,6 +222,7 @@ if __name__ == '__main__':
     parser.add_argument('--proper', action='store_true')
     parser.add_argument('--peripherals', action='store_true')
     parser.add_argument('--sdhc', action='store_true', help='Use a sparse 4 GiB SDHC card')
+    parser.add_argument('--hash-cache', action='store_true', help='Check C906 trial and serial opt-out')
     parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
@@ -218,5 +232,8 @@ if __name__ == '__main__':
     args.proper |= args.peripherals or args.linux
     parts = components(args.image)
     fit = parts['image.target.kernel']
-    for case in ('normal', 'bad', 'corrupt', 'pio'):
+    cases = ['normal', 'bad', 'corrupt', 'pio']
+    if args.hash_cache:
+        cases.insert(0, 'uncached')
+    for case in cases:
         run(args, fit, case, parts['image.target.rootfs'] if args.linux and case == 'normal' else None)
