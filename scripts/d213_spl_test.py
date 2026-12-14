@@ -40,10 +40,10 @@ def spl_entry(folder: Path) -> Path:
     return entry
 
 
-SD_PATTERN = bytes(range(256)) * 18
+SD_PATTERN = b''.join(hashlib.sha256(bytes([i])).digest() * 16 for i in range(9))
 
 
-def sd_fixture(folder):
+def sd_fixture(folder, sdhc):
     tree = folder / 'root'
     (tree / 'extlinux').mkdir(parents=True)
     (tree / 'extlinux/extlinux.conf').write_text('default test\nlabel test\n linux /Image\n')
@@ -59,11 +59,11 @@ def sd_fixture(folder):
         disk.write(SD_PATTERN)
         disk.seek(2048 * 512)
         disk.write(fs.read_bytes())
-        disk.truncate(64 << 20)
+        disk.truncate((4 << 30) if sdhc else (64 << 20))
     return card
 
 
-def check_proper(expect, serial, peripherals):
+def check_proper(expect, serial, peripherals, card, sdhc):
     def check(command, token=None):
         serial.write(command.encode() + b'\r')
         if token:
@@ -88,7 +88,14 @@ def check_proper(expect, serial, peripherals):
         check('md.b 43000000 5', '67 89 ab cd ef')
         check('misc read efuse@19010000 2f 43000000 2', 'Error -22')
         check('mmc dev 0', 'mmc0 is current device')
+        check('mmc info', 'High Capacity: ' + ('Yes' if sdhc else 'No'))
         check('mmc info', 'Bus Width: 4-bit')
+        with card.open('rb') as disk:
+            start = disk.read(9 * 512)
+        for blocks in (1, 8, 9):
+            check(f'mmc read 43000000 0 {blocks}', f'{blocks} blocks read: OK')
+            size = blocks * 512
+            check(f'hash sha256 43000000 {size:x}', hashlib.sha256(start[:size]).hexdigest())
         for blocks in (1, 9):
             check(f'mmc read 43000000 10 {blocks}', 'read: OK')
             size = blocks * 512
@@ -154,10 +161,11 @@ def run(args, fit, case, root=None):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-device', f'loader,file={spl},addr=0x42000100,force-raw=on',
                '-device', f'loader,file={entry},cpu-num=0']
+        card = None
         if args.peripherals and case == 'normal':
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(Path(folder))[:-2]
-            card = sd_fixture(Path(folder))
+            card = sd_fixture(Path(folder), args.sdhc)
             cmd += ['-drive', f'if=none,id=sd,format=raw,file={card}',
                     '-device', 'sd-card,bus=sdmc1,drive=sd',
                     '-global', 'artinchip-sid.chipid-word0=0x67452301',
@@ -179,7 +187,7 @@ def run(args, fit, case, root=None):
                 expect(b'SPL: fit_us=')
                 expect(b'U-Boot 2026.')
                 if args.proper and case == 'normal':
-                    check_proper(expect, serial, args.peripherals)
+                    check_proper(expect, serial, args.peripherals, card, args.sdhc)
                     if root:
                         expect(b'Starting Buildroot on read-only ubi0:rootfs')
                         expect(b'artinchip-linux login:')
@@ -200,11 +208,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--proper', action='store_true')
     parser.add_argument('--peripherals', action='store_true')
+    parser.add_argument('--sdhc', action='store_true', help='Use a sparse 4 GiB SDHC card')
     parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
     parser.add_argument('image', type=Path)
     args = parser.parse_args()
+    args.peripherals |= args.sdhc
     args.proper |= args.peripherals or args.linux
     parts = components(args.image)
     fit = parts['image.target.kernel']
