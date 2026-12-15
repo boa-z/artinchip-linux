@@ -64,7 +64,7 @@ run bootcmd
 | SDMC1、USB1 | [主模型日志](evidence/d213-proper03-sdhc.txt)含只读 4-bit SD 单块、9 块、两轮 EHCI 枚举及 8 KiB 读取，均比对 SHA256 | 实板已读 SS16G 和 SanDisk，待跨系统哈希对比和热插拔。MMC 写入、USB Device 未实现 |
 | SID | [Linux、QEMU、厂商源码和 MAC 调研](d213-sid.md)。只读 48 字节视图，CHIPID、CP、DDR、TSEN、LDO、ADC。U-Boot MISC 非对齐读通过，越界返回 -EINVAL | 实板校准、温度及复位复测。无 MAC 派生或封装编码 |
 | Environment | 默认 nowhere。[可选冗余测试 10 项](evidence/d213-env-qemu.txt)覆盖主副本、ECC、CRC、坏块和备用区耗尽 | 两个 256 KiB 区域从 0x280000、0x2c0000 开始，各使用 128 KiB 副本。与 P10 16 KiB 环境格式不同，未启用实板保存，未实测掉电 |
-| GMAC | [独立网络配置](evidence/d213-net-qemu.txt)在隔离模型中通过 DHCP、ping 和 32 KiB TFTP 哈希校验，继续到 Linux | 默认禁用。PE6 复位、PE10 50 MHz、DVP 复用和 DMA 需实测。模型地址只在临时树中设置 |
+| GMAC | [独立网络配置](evidence/d213-net-qemu.txt)在隔离模型中通过 DHCP、ping 和 32 KiB TFTP 哈希校验，继续到 Linux | 默认禁用。PE6 复位、PE10 25 MHz、DVP 复用和 DMA 需实测。模型地址只在临时树中设置 |
 
 主模型从 SPL 入口启动，使用整包的 kernel FIT 和 rootfs，合成 NAND、BBT、SD、USB 及 SID。正常路径到只读 UBIFS 登录，执行 `sid-check` 和 `nand-check --fit`，原始 NAND 文件保持不变。另测坏块、故意损坏 FIT 和禁用 DMA。QEMU C906 的 `marchid=0x2a` 导致 Linux 未采用 T-Head 一致性处理，日志保留 `dma-noncoherent.c:139` 警告。模型 UBI 预留坏块 10 个，目标 20 个。实板镜像保留 P10 非一致性设备树和卷布局，需核对真实坏块储备。Goodix 缺少可选配置文件的日志在此前能正常触控的板上也出现过。
 

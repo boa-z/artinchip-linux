@@ -1,6 +1,6 @@
 # D213ECV Proper-06 至 10 整合验证
 
-[发布清单](evidence/d213-proper10.json)对应 U-Boot `ea328a3c`。`artifacts/d213ecv-full-brom.img` 是 13,445,632 字节的 mode 0 全包，13/13 组件全部选中。相对 [Proper-05](d213-proper05.md) 改变包信息、NAND 启动组件和含 Proper 的外层 FIT。原升级组件、TPL、Linux 和控制 DTB 摘要保持一致。SPL 118,322 字节，限额 131,072 字节。首轮实板冷启动已到达 U-Boot Proper。
+[发布清单](evidence/d213-proper10.json)对应 U-Boot `ea328a3c`。`artifacts/d213ecv-full-brom.img` 是 13,445,632 字节的 mode 0 全包，13/13 组件全部选中。相对 [Proper-05](d213-proper05.md) 改变包信息、NAND 启动组件和含 Proper 的外层 FIT。原升级组件、TPL、Linux 和控制 DTB 摘要保持一致。SPL 118,322 字节，限额 131,072 字节。用户随后确认多次断电冷启动正常进入 Linux。整包已归档到 `/mnt/data/d21x-dev/proper10/`。
 
 | 阶段 | U-Boot 提交 | 行为及边界 |
 |---|---|---|
@@ -12,7 +12,7 @@
 
 ## 默认冷启动实板记录
 
-[用户串口原文](evidence/d213-proper10-board.txt)显示 DDR3 600 MHz 训练和两轮抽样通过。SPL 以四线 DMA 读取 5,703,267 字节，按 CCR 回读推算为 50 MHz。首次读取即通过外层 FIT 校验，无低速重试。日志止于 Proper 的 `Core:  30 devices, 23 uclasses`，尚不能判断后续 Bootstage、Linux 登录或重复启动稳定性。
+[用户串口原文](evidence/d213-proper10-board.txt)显示 DDR3 600 MHz 训练和两轮抽样通过。SPL 以四线 DMA 读取 5,703,267 字节，按 CCR 回读推算为 50 MHz。首次读取即通过外层 FIT 校验，无低速重试。日志止于 Proper 的 `Core:  30 devices, 23 uclasses`，用户确认只截取了开头，后续进入 Linux，多次冷启动正常。尚缺 Proper Bootstage 实测。
 
 | 实板计时 | [Proper-04](d213-proper04.md) | Proper-10 |
 |---|---:|---:|

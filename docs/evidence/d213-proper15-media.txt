@@ -1,0 +1,473 @@
+Image: d211 demo128_nand_page_2k_block_128k v7.4.0-rc6 (13 components, 13505024 bytes total)
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256, C for checked cached copy
+SPL: S during NAND read for slow retry, default 50 MHz
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5761115
+SPL: NAND reads=45 skipped=0 badcheck_us=4650 data_us=254795
+SPL: SHA256 4K plain_us=1975 trial_us=1976 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=0 setup_us=4029
+SPL: probe_us=8329 read_us=260189 fit_bytes=5761115
+SPL: sha_us=2730787 sha_bytes=5765214 copy_us=40986 copy_bytes=5765214
+SPL: fit_us=2781407 handoff_us=0 total_us=3053955
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  36 devices, 25 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from MTD...
+*** Warning - bad CRC, using default environment
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+Net:
+Warning: ethernet@10280000 (eth0) using random MAC address - ee:99:ed:cc:9a:02
+eth0: ethernet@10280000
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> run cachecheck
+time: 0.003 seconds
+Total of 1048576 byte(s) were the same
+sha256 for 43100000 ... 431fffff ==> a53ae4b6e8c67141ee6be032b7eb9b10b632ca4ecc82785179807d0817d4185d
+time: 0.497 seconds
+=> mmc dev 0 0 0 && mmc info && mmc read 43000000 0 9
+switch to partitions #0, OK
+mmc0 is current device
+Device: mmc@10450000
+Manufacturer ID: aa
+OEM: 5859
+Name: QEMU!
+Bus Speed: 25000000
+Mode: MMC legacy
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 4 GiB
+Bus Width: 4-bit
+MMC read: dev # 0, block # 0, count 9 ... 9 blocks read: OK
+=> mmc dev 0 0 2 && mmc info && mmc read 43100000 0 9
+switch to partitions #0, OK
+mmc0 is current device
+Device: mmc@10450000
+Manufacturer ID: aa
+OEM: 5859
+Name: QEMU!
+Bus Speed: 50000000
+Mode: SD High Speed (50MHz)
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 4 GiB
+Bus Width: 4-bit
+MMC read: dev # 0, block # 0, count 9 ... 9 blocks read: OK
+=> cmp.b 43000000 43100000 1200
+Total of 4608 byte(s) were the same
+=> run sdboot
+switch to partitions #0, OK
+mmc0 is current device
+4881192 bytes read in 472 ms (9.9 MiB/s)
+Working FDT set to 43000000
+## Checking Image at 43000000 ...
+   FIT image found
+   FIT description: D213ECV mainline RAM Linux
+    Image 0 (kernel)
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x430000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+    Image 1 (fdt-1)
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4349fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+    Image 2 (fdt-rw)
+     Description:  D213ECV writable UBIFS root
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x434a3bf4
+     Data Size:    15658 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   b50c267af3713710e056eaaf6b63b39117fd961be2a47404033aed28bd0c11de
+    Default Configuration: 'conf-2'
+    Configuration 0 (conf-rw)
+     Description:  Start Buildroot on writable ubiroot
+     Kernel:       kernel
+     FDT:          fdt-rw
+    Configuration 1 (conf-2)
+     Description:  Boot mainline Linux with resident SBI
+     Kernel:       kernel
+     FDT:          fdt-1
+## Checking hash(es) for FIT Image at 43000000 ...
+   Hash(es) for Image 0 (kernel): sha256+
+   Hash(es) for Image 1 (fdt-1): sha256+
+   Hash(es) for Image 2 (fdt-rw): sha256+
+Media FIT verified
+## Loading kernel (any) from FIT Image at 43000000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'kernel' kernel subimage
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x430000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+   Verifying Hash Integrity ... sha256+ OK
+## Loading fdt (any) from FIT Image at 43000000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'fdt-1' fdt subimage
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4349fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+   Verifying Hash Integrity ... sha256+ OK
+   Booting using the fdt blob at 0x4349fdf0
+Working FDT set to 4349fdf0
+   Uncompressing Kernel Image to 40200000
+   Loading Device Tree to 0000000045739000, end 000000004573fd31 ... OK
+Working FDT set to 45739000
+Starting kernel ...
+Timer summary in microseconds (33 records):
+       Mark    Elapsed  Stage
+          0          0  reset
+  3,161,091  3,161,091  board_init_f
+  3,201,256     40,165  board_init_r
+  3,344,207    142,951  eth_common_init
+  3,470,084    125,877  eth_initialize
+  3,470,109         25  main_loop
+  3,477,033      6,924  cli_loop
+  6,950,089  3,473,056  bootm_start
+  6,950,094          5  boot_get_kernel
+  6,950,145         51  fit_image_load
+  6,951,245      1,100  fit_image_load
+  6,951,247          2  fit_image_load
+  6,952,936      1,689  fit_image_load
+  9,252,655  2,299,719  fit_image_load
+  9,252,708         53  fit_image_load
+  9,252,801         93  fit_image_load
+  9,253,007        206  fit_image_load
+  9,253,074         67  fit_image_load
+  9,255,273      2,199  fit_image_load
+  9,256,374      1,101  fit_image_load
+  9,256,376          2  fit_image_load
+  9,268,259     11,883  fit_image_load
+  9,268,311         52  fit_image_load
+  9,268,349         38  fit_image_load
+  9,268,496        147  fit_image_load
+  9,268,616        120  fit_image_load
+ 10,514,200  1,245,584  bootm_load_os
+ 10,637,120    122,920  boot_jump_linux
+ 10,637,146         26  start_kernel
+Accumulated time:
+                17,495  dm_f
+                15,652  dm_r
+             2,307,434  FIT image verify
+             1,244,925  OS image load
+Linux version 7.4.0-rc6 (buildroot@buildroot) (riscv64-linux-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0, GNU ld (GNU Binutils) 2.43.1) #1 PREEMPT_DYNAMIC 2026-01-01 00:00:00 UTC
+[Linux kernel and initramfs output omitted]
+Starting Buildroot on read-only ubi0:rootfs
+Starting syslogd: OK
+Starting klogd: OK
+Running sysctl: OK
+Starting network: OK
+Starting crond: OK
+D213ECV-DEMO-V4-0 development rootfs
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5761115 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+2f0672e9f79dd478d9c625d2aec49f04dc385014fc658b6c0f1b14a6d320a3f6  -
+Kernel FIT readback OK bytes=5761115 blocks=44 skipped=0
+#
+ sdboot PASS
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256, C for checked cached copy
+SPL: S during NAND read for slow retry, default 50 MHz
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5761115
+SPL: NAND reads=45 skipped=0 badcheck_us=4650 data_us=254795
+SPL: SHA256 4K plain_us=1975 trial_us=1976 MHCR=0/0/0
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=0 setup_us=4029
+SPL: probe_us=8329 read_us=260189 fit_bytes=5761115
+SPL: sha_us=2730787 sha_bytes=5765214 copy_us=40986 copy_bytes=5765214
+SPL: fit_us=2781407 handoff_us=0 total_us=3053955
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  36 devices, 25 uclasses, devicetree: board
+WDT:   Not starting watchdog@19000000
+MMC:   mmc@10450000: 0
+Loading Environment from MTD...
+*** Warning - bad CRC, using default environment
+In:    serial@18710000
+Out:   serial@18710000
+Err:   serial@18710000
+Net:
+Warning: ethernet@10280000 (eth0) using random MAC address - ee:99:ed:cc:9a:02
+eth0: ethernet@10280000
+Hit any key to stop autoboot: 3
+Hit any key to stop autoboot: 0
+=> setenv mediafile /short.itb; run sdboot
+switch to partitions #0, OK
+mmc0 is current device
+4096 bytes read in 0 ms
+Working FDT set to 43000000
+Invalid media FIT
+=> setenv mediafile /bad.itb; run sdboot
+switch to partitions #0, OK
+mmc0 is current device
+4881192 bytes read in 472 ms (9.9 MiB/s)
+Working FDT set to 43000000
+## Checking Image at 43000000 ...
+   FIT image found
+   FIT description: D213ECV mainline RAM Linux
+    Image 0 (kernel)
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x430000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+    Image 1 (fdt-1)
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4349fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+    Image 2 (fdt-rw)
+     Description:  D213ECV writable UBIFS root
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x434a3bf4
+     Data Size:    15658 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   b50c267af3713710e056eaaf6b63b39117fd961be2a47404033aed28bd0c11de
+    Default Configuration: 'conf-2'
+    Configuration 0 (conf-rw)
+     Description:  Start Buildroot on writable ubiroot
+     Kernel:       kernel
+     FDT:          fdt-rw
+    Configuration 1 (conf-2)
+     Description:  Boot mainline Linux with resident SBI
+     Kernel:       kernel
+     FDT:          fdt-1
+## Checking hash(es) for FIT Image at 43000000 ...
+   Hash(es) for Image 0 (kernel): sha256 error!
+Bad hash value for 'hash-1' hash node in 'kernel' image node
+Bad hash in FIT image!
+Invalid media FIT
+=> run trymedia
+switch to partitions #0, OK
+mmc0 is current device
+4881192 bytes read in 472 ms (9.9 MiB/s)
+Working FDT set to 43000000
+## Checking Image at 43000000 ...
+   FIT image found
+   FIT description: D213ECV mainline RAM Linux
+    Image 0 (kernel)
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x430000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+    Image 1 (fdt-1)
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4349fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+    Image 2 (fdt-rw)
+     Description:  D213ECV writable UBIFS root
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x434a3bf4
+     Data Size:    15658 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   b50c267af3713710e056eaaf6b63b39117fd961be2a47404033aed28bd0c11de
+    Default Configuration: 'conf-2'
+    Configuration 0 (conf-rw)
+     Description:  Start Buildroot on writable ubiroot
+     Kernel:       kernel
+     FDT:          fdt-rw
+    Configuration 1 (conf-2)
+     Description:  Boot mainline Linux with resident SBI
+     Kernel:       kernel
+     FDT:          fdt-1
+## Checking hash(es) for FIT Image at 43000000 ...
+   Hash(es) for Image 0 (kernel): sha256 error!
+Bad hash value for 'hash-1' hash node in 'kernel' image node
+Bad hash in FIT image!
+Invalid media FIT
+starting USB...
+USB EHCI 1.00
+Bus usb@10220000: 1 USB Device(s) found
+       scanning usb for storage devices... 0 Storage Device(s) found
+** Bad device specification usb 0 **
+Couldn't find partition usb 0:1
+Can't set block device
+stopping USB..
+## Loading kernel (any) from FIT Image at 41200000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'kernel' kernel subimage
+     Description:  Linux with BusyBox initramfs
+     Type:         Kernel Image
+     Compression:  gzip compressed
+     Data Start:   0x412000d8
+     Data Size:    4848665 Bytes = 4.6 MiB
+     Architecture: RISC-V
+     OS:           Linux
+     Load Address: 0x40200000
+     Entry Point:  0x40200000
+     Hash algo:    sha256
+     Hash value:   e2ff6fc67a260bd14969e3d6419c3e31f9fc0e9d81d92f64c334ce90d243d6d6
+   Verifying Hash Integrity ... sha256+ OK
+## Loading fdt (any) from FIT Image at 41200000 ...
+   Using 'conf-2' configuration
+   Verifying Hash Integrity ... OK
+   Trying 'fdt-1' fdt subimage
+     Description:  D213ECV RAM console
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x4169fdf0
+     Data Size:    15666 Bytes = 15.3 KiB
+     Architecture: RISC-V
+     Hash algo:    sha256
+     Hash value:   d6b98fa3df2cde01d21d8ad27aabc80f150def3f4bf3c197301562a5018cb8d8
+   Verifying Hash Integrity ... sha256+ OK
+   Booting using the fdt blob at 0x4169fdf0
+Working FDT set to 4169fdf0
+   Uncompressing Kernel Image to 40200000
+   Loading Device Tree to 0000000045739000, end 000000004573fd31 ... OK
+Working FDT set to 45739000
+Starting kernel ...
+Timer summary in microseconds (34 records):
+       Mark    Elapsed  Stage
+          0          0  reset
+  3,161,091  3,161,091  board_init_f
+  3,201,256     40,165  board_init_r
+  3,344,207    142,951  eth_common_init
+  3,470,084    125,877  eth_initialize
+  3,470,109         25  main_loop
+  3,477,033      6,924  cli_loop
+  9,058,806  5,581,773  usb_start
+ 10,224,847  1,166,041  bootm_start
+ 10,224,852          5  boot_get_kernel
+ 10,224,903         51  fit_image_load
+ 10,226,004      1,101  fit_image_load
+ 10,226,005          1  fit_image_load
+ 10,227,694      1,689  fit_image_load
+ 12,527,415  2,299,721  fit_image_load
+ 12,527,468         53  fit_image_load
+ 12,527,560         92  fit_image_load
+ 12,527,767        207  fit_image_load
+ 12,527,834         67  fit_image_load
+ 12,530,033      2,199  fit_image_load
+ 12,531,134      1,101  fit_image_load
+ 12,531,136          2  fit_image_load
+ 12,543,018     11,882  fit_image_load
+ 12,543,071         53  fit_image_load
+ 12,543,108         37  fit_image_load
+ 12,543,256        148  fit_image_load
+ 12,543,375        119  fit_image_load
+ 13,788,959  1,245,584  bootm_load_os
+ 13,911,879    122,920  boot_jump_linux
+ 13,911,905         26  start_kernel
+Accumulated time:
+                17,495  dm_f
+                15,652  dm_r
+             2,307,433  FIT image verify
+             1,244,925  OS image load
+Linux version 7.4.0-rc6 (buildroot@buildroot) (riscv64-linux-gcc.br_real (Buildroot 2021.11-18033-g83947c7bb6) 14.3.0, GNU ld (GNU Binutils) 2.43.1) #1 PREEMPT_DYNAMIC 2026-01-01 00:00:00 UTC
+[Linux kernel and initramfs output omitted]
+Starting Buildroot on read-only ubi0:rootfs
+Starting syslogd: OK
+Starting klogd: OK
+Running sysctl: OK
+Starting network: OK
+Starting crond: OK
+D213ECV-DEMO-V4-0 development rootfs
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5761115 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+2f0672e9f79dd478d9c625d2aec49f04dc385014fc658b6c0f1b14a6d320a3f6  -
+Kernel FIT readback OK bytes=5761115 blocks=44 skipped=0
+#
+ reject PASS
