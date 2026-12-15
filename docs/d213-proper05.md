@@ -2,7 +2,25 @@
 
 [发布清单](evidence/d213-proper05.json)对应 `artifacts/d213ecv-full-brom.img`，13,439,488 字节。打包脚本核对 mode 0 和全部 13 个组件。与 [Proper-04](d213-proper04.md) 逐项比较，只有 `image.target.spl`、`image.target.kernel` 改变。后者含重新链接的 Proper，Linux 和控制 DTB 摘要相同。SPL 117,754 字节，低于 128 KiB 上限。
 
-## 实板待验证
+## 实板首轮结果
+
+用户提供的 F 键串口摘录如下，后续整合包见 [Proper-10](d213-proper10.md)。
+
+```text
+SPL: SPI input=100000000 request=20000000 CCR=00001002 calculated_hz=16666666
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: NAND trial MATCH rc=0 bytes=5699131 base_us=1484465 trial_us=1027159, using original FIT
+SPL: SHA256 4K plain_us=3024 trial_us=443 MHCR=109/10f/109
+SPL: comparison_us=2281021 included in total
+SPL: SHA256 cached_bytes=5702880 setup_us=12412
+SPL: probe_us=19739 read_us=1484465 fit_bytes=5699131
+SPL: sha_us=600789 sha_bytes=5702880 copy_us=143307 copy_bytes=5702880
+SPL: fit_us=790424 handoff_us=3 total_us=4588067
+```
+
+两次均为 0x6b 四线 DMA，每页 2048 字节。复读耗时下降 30.8%，吞吐从 3.84 增至 5.55 MB/s。SPL 校验的是第一份 FIT，各项通过。日志止于交接计时，未显示 Linux 登录。单次对照未覆盖温度、批次差异或长期运行。
+
+## 原版复测
 
 1. BROM 刷完整镜像。断电重启，在 `SPL: F during NAND read` 出现后发一次大写 `F`，不加回车。有效窗口约为首次 NAND 读取时间。默认启动无额外等待，`U` 仍可单独选择无缓存 SHA256。
 2. 记录两组 `SPI input`、`request`、`CCR`、`calculated_hz`、`opcode`、`DMA` 或 `PIO`，以及 `NAND trial` 和全部 FIT 校验结果。预期 `MATCH rc=0 bytes=5699131`。比较 `base_us / trial_us`，两者包含串口打印，首读另含格式检查，复读含恢复总线操作。`comparison_us` 还含分配、比较和释放，已计入 `total_us`。不按键测正常启动时间。

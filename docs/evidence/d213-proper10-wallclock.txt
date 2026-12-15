@@ -1,0 +1,151 @@
+p10-media-linux
+
+
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703259 bytes
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "/home/boa/Documents/artinchip-linux/scripts/d213_spl_test.py", line 291, in run
+    expect(hashlib.sha256(fit).hexdigest().encode())
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d21x_console.py", line 23, in expect
+    raise TimeoutError(f'Waiting for {token!r}')
+TimeoutError: Waiting for b'17119c28b79097fc72f2ec10568fd586a88ad7d5af1250493f9a295772342207'
+
+p10-media-usb
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703259 bytes
+Traceback (most recent call last):
+  File "/tmp/d213-media-test.py", line 6, in <module>
+    test.run(args,parts['image.target.kernel'],sys.argv[1],parts['image.target.rootfs'])
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d213_spl_test.py", line 291, in run
+    expect(hashlib.sha256(fit).hexdigest().encode())
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d21x_console.py", line 23, in expect
+    raise TimeoutError(f'Waiting for {token!r}')
+TimeoutError: Waiting for b'17119c28b79097fc72f2ec10568fd586a88ad7d5af1250493f9a295772342207'
+
+p10-media-stop
+Starting network: OK
+Starting crond: OK
+
+
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703259 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+17119c28b79097fc72f2ec10568fd586a88ad7d5af1250493f9a295772342207  -
+Kernel FIT readback OK bytes=5703259 blocks=44 skipped=0
+#
+ usbboot PASS
+
+proper10b-run
+ubi0:rootfs /mnt ubifs ro,relatime,assert=read-only,ubi=0,vol=0 0 0
+-rwxr-xr-x    1 0        0              143 Jan  1  2026 /mnt/linuxrc
+lrwxrwxrwx    1 0        0               14 Jan  1  2026 /mnt/sbin/init -> ../bin/busybox
+ddfe00ecc3f0f75863e5a4da372194a1c525484071569558af652acdb3fcd4b8  /mnt/bin/busybox
+7.4.0-rc6
+Press r then Enter within 2 seconds for RAM diagnostics
+Starting Buildroot on read-only ubi0:rootfs
+Traceback (most recent call last):
+  File "/home/boa/Documents/artinchip-linux/scripts/d213_spl_test.py", line 330, in <module>
+    run(args, fit, case, parts['image.target.rootfs'] if linux else None)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d213_spl_test.py", line 284, in run
+    expect(b'artinchip-linux login:')
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d21x_console.py", line 23, in expect
+    raise TimeoutError(f'Waiting for {token!r}')
+TimeoutError: Waiting for b'artinchip-linux login:'
+
+p10b-sd
+Starting network: OK
+Starting crond: OK
+
+
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703267 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+0be5e5686a7b79b9094662b5f8b119b2e11fabdb960f30a82d38964f9b9ea593  -
+Kernel FIT readback OK bytes=5703267 blocks=44 skipped=0
+#
+ sdboot PASS
+
+p10b-usb
+Starting network: OK
+Starting crond: OK
+
+
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703267 bytes
+kernel ECC corrected_bits=0 (+0) ecc_failures=0 (+0)
+Kernel FIT SHA256
+0be5e5686a7b79b9094662b5f8b119b2e11fabdb960f30a82d38964f9b9ea593  -
+Kernel FIT readback OK bytes=5703267 blocks=44 skipped=0
+#
+ usbboot PASS
+
+p10b-base
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=58 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703267 bytes
+Traceback (most recent call last):
+  File "/tmp/p10base.py", line 330, in <module>
+    run(args, fit, case, parts['image.target.rootfs'] if linux else None)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/p10base.py", line 291, in run
+    expect(hashlib.sha256(fit).hexdigest().encode())
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d21x_console.py", line 23, in expect
+    raise TimeoutError(f'Waiting for {token!r}')
+TimeoutError: Waiting for b'0be5e5686a7b79b9094662b5f8b119b2e11fabdb960f30a82d38964f9b9ea593'
+
+p10b-reject
+D213ECV-DEMO-V4-0 development rootfs
+
+artinchip-linux login: root
+# sid-check
+D213 SID 48 bytes, CHIPID 16 bytes, CP=0 DDR=12, calibration cells OK
+# nand-check --fit
+Reading kernel FIT twice, 5703267 bytes
+Traceback (most recent call last):
+  File "/tmp/d213-media-final.py", line 6, in <module>
+    test.run(args,parts['image.target.kernel'],sys.argv[1],parts['image.target.rootfs'])
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d213_spl_test.py", line 291, in run
+    expect(b'# ')
+    ~~~~~~^^^^^^^
+  File "/home/boa/Documents/artinchip-linux/scripts/d21x_console.py", line 23, in expect
+    raise TimeoutError(f'Waiting for {token!r}')
+TimeoutError: Waiting for b'0be5e5686a7b79b9094662b5f8b119b2e11fabdb960f30a82d38964f9b9ea593'

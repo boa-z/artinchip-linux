@@ -43,11 +43,17 @@ def spl_entry(folder: Path) -> Path:
 SD_PATTERN = b''.join(hashlib.sha256(bytes([i])).digest() * 16 for i in range(9))
 
 
-def sd_fixture(folder, sdhc):
+def sd_fixture(folder, sdhc, media=None):
     tree = folder / 'root'
     (tree / 'extlinux').mkdir(parents=True)
     (tree / 'extlinux/extlinux.conf').write_text('default test\nlabel test\n linux /Image\n')
     (tree / 'Image').write_bytes(b'discovery only')
+    if media:
+        (tree / 'd213ecv.itb').write_bytes(media)
+        (tree / 'short.itb').write_bytes(media[:4096])
+        damaged = bytearray(media)
+        damaged[1048576] ^= 1
+        (tree / 'bad.itb').write_bytes(damaged)
     fs = folder / 'fs'
     subprocess.run(['/sbin/mkfs.ext2', '-q', '-F', '-d', tree, fs, '32M'], check=True)
     card = folder / 'card.raw'
@@ -112,6 +118,29 @@ def check_proper(expect, serial, peripherals, card, sdhc):
     expect(b'Linux version')
 
 
+def check_media(expect, serial, case):
+    expect(b'Hit any key')
+    serial.write(b' ')
+    expect(b'\n=> ')
+    if case == 'reject':
+        for name in ('short', 'bad'):
+            serial.write(f'setenv mediafile /{name}.itb; run sdboot\r'.encode())
+            expect(b'Invalid media FIT')
+            expect(b'\n=> ')
+        serial.write(b'run bootcmd\r')
+        expect(b'FIT Image at 41200000')
+    else:
+        serial.write(f'run {case}\r'.encode())
+        expect(b'Media FIT verified')
+        expect(b'FIT Image at 43000000')
+    expect(b"Using 'conf-2'")
+    expect(b'Starting kernel')
+    expect(b'Timer summary in microseconds')
+    expect(b'FIT image verify')
+    expect(b'OS image load')
+    expect(b'Linux version')
+
+
 def install_root(folder, out, ubifs):
     install = runpy.run_path(str(Path(__file__).with_name('d21x-smoke.py')))['install']
     (folder / 'root.ubifs').write_bytes(ubifs)
@@ -166,7 +195,17 @@ def run(args, fit, case, root=None):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-device', f'loader,file={spl},addr=0x42000100,force-raw=on',
                '-device', f'loader,file={entry},cpu-num=0']
+        if args.icount:
+            cmd += ['-icount', 'shift=3,sleep=off']
         card = None
+        media_case = case in ('sdboot', 'usbboot', 'reject')
+        if media_case:
+            from d213_tpl_wdt import _Tree
+            media = _Tree(fit).image('linux-fit')
+            card = sd_fixture(Path(folder), case != 'usbboot', media)
+            cmd += ['-drive', f'if=none,id=media,format=raw,file={card}', '-device',
+                    'usb-storage,bus=usb-bus.1,port=1,drive=media' if case == 'usbboot'
+                    else 'sd-card,bus=sdmc1,drive=media']
         if args.peripherals and case == 'normal':
             from d21x_display import peripheral_devices
             cmd += peripheral_devices(Path(folder))[:-2]
@@ -177,19 +216,34 @@ def run(args, fit, case, root=None):
                     '-global', 'artinchip-sid.chipid-word1=0xefcdab89',
                     '-global', 'artinchip-sid.mark-word=0x78563412',
                     '-global', 'artinchip-sid.cp-word=0x03a54321']
-        with console(cmd, timeout=300 if root else 60, reject=(b'Kernel panic', b'RX DMA timeout', b'UBIFS error')) as (expect, serial):
+        with console(cmd, timeout=300 if root or media_case else 60, reject=(b'Kernel panic', b'RX DMA timeout', b'UBIFS error')) as (expect, serial):
             if args.hash_cache:
                 expect(b'U during NAND read')
                 if case == 'uncached':
                     serial.write(b'U')
+                elif case == 'copy':
+                    serial.write(b'C')
             trial = args.nand_trial and case in ('fast', 'bad', 'corrupt', 'refused')
             if args.nand_trial:
                 expect(b'F during NAND read')
                 if trial:
                     serial.write(b'F')
                 expect(b'request=19000000 ' if case == 'refused' else b'request=20000000 ')
+            if args.nand_fast:
+                expect(b'S during NAND read')
+                if case == 'slow':
+                    serial.write(b'S')
+                if case == 'refused':
+                    expect(b'retry NAND at board rate rc=-22')
+                    expect(b'request=19000000 ')
+                else:
+                    expect(b'request=50000000 CCR=00001000 calculated_hz=50000000')
             path = b'PIO' if case == 'pio' else b'DMA'
             expect(b'SPI read opcode=6b width=4 ' + path + b' bytes=2048')
+            if case == 'slow':
+                expect(b'slow read by request')
+                expect(b'retry NAND at board rate')
+                expect(b'request=20000000 CCR=00001002 calculated_hz=16666666')
             if trial:
                 if case == 'refused':
                     expect(b'NAND trial FAIL rc=-22 ')
@@ -203,9 +257,15 @@ def run(args, fit, case, root=None):
                 else:
                     expect(b'SHA256 4K plain_us=')
                     expect(b'SHA256 trial match')
+            if case == 'copy':
+                expect(b'checked copy unavailable')
             expect(b'SPL: verifying FIT')
             if case == 'corrupt':
                 expect(b"Bad hash value for 'hash-1' hash node in 'linux-fit'")
+                if args.nand_fast:
+                    expect(b'retry NAND at board rate')
+                    expect(b'request=20000000 ')
+                    expect(b"Bad hash value for 'hash-1' hash node in 'linux-fit'")
                 expect(b'failed to boot')
             else:
                 if args.hash_cache:
@@ -217,20 +277,22 @@ def run(args, fit, case, root=None):
                 expect(f'copy_bytes={count}'.encode())
                 expect(b'SPL: fit_us=')
                 expect(b'U-Boot 2026.')
+                if media_case:
+                    check_media(expect, serial, case)
                 if args.proper and case == 'normal':
                     check_proper(expect, serial, args.peripherals, card, args.sdhc)
-                    if root:
-                        expect(b'Starting Buildroot on read-only ubi0:rootfs')
-                        expect(b'artinchip-linux login:')
-                        serial.write(b'root\n')
-                        expect(b'# ')
-                        serial.write(b'sid-check\n')
-                        expect(b'calibration cells OK')
-                        expect(b'# ')
-                        serial.write(b'nand-check --fit\n')
-                        expect(hashlib.sha256(fit).hexdigest().encode())
-                        expect(f'Kernel FIT readback OK bytes={len(fit)}'.encode())
-                        expect(b'# ')
+                if root:
+                    expect(b'Starting Buildroot on read-only ubi0:rootfs')
+                    expect(b'artinchip-linux login:')
+                    serial.write(b'root\n')
+                    expect(b'# ')
+                    serial.write(b'sid-check\n')
+                    expect(b'calibration cells OK')
+                    expect(b'# ')
+                    serial.write(b'nand-check --fit\n')
+                    expect(hashlib.sha256(fit).hexdigest().encode())
+                    expect(f'Kernel FIT readback OK bytes={len(fit)}'.encode())
+                    expect(b'# ')
         require(sha256(raw) == before, 'Unexpected write to disposable NAND')
         print('\n', case, 'PASS')
 
@@ -241,7 +303,11 @@ if __name__ == '__main__':
     parser.add_argument('--peripherals', action='store_true')
     parser.add_argument('--sdhc', action='store_true', help='Use a sparse 4 GiB SDHC card')
     parser.add_argument('--hash-cache', action='store_true', help='Check C906 trial and serial opt-out')
-    parser.add_argument('--nand-trial', action='store_true', help='Compare SPI NAND reads with F')
+    nand = parser.add_mutually_exclusive_group()
+    nand.add_argument('--nand-fast', action='store_true', help='Check fast SPL boot and slow retry')
+    nand.add_argument('--nand-trial', action='store_true', help='Compare SPI NAND reads with F')
+    parser.add_argument('--icount', action='store_true', help='Use instruction-based QEMU virtual time')
+    parser.add_argument('--media', action='store_true', help='Test Proper SD/USB FIT boot and rejection')
     parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
@@ -252,9 +318,16 @@ if __name__ == '__main__':
     parts = components(args.image)
     fit = parts['image.target.kernel']
     cases = ['normal', 'bad', 'corrupt', 'pio']
+    if args.nand_fast:
+        cases[:0] = ['slow', 'refused']
     if args.nand_trial:
         cases[:0] = ['fast', 'refused']
     if args.hash_cache:
         cases.insert(0, 'uncached')
+    if args.media:
+        cases[:0] = ['sdboot', 'usbboot', 'reject']
+        if args.hash_cache:
+            cases.append('copy')
     for case in cases:
-        run(args, fit, case, parts['image.target.rootfs'] if args.linux and case == 'normal' else None)
+        linux = args.linux and case in ('normal', 'sdboot', 'usbboot', 'reject')
+        run(args, fit, case, parts['image.target.rootfs'] if linux else None)

@@ -56,11 +56,14 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--proper', action='store_true', help='Embed built U-Boot and its control DTB')
+    parser.add_argument('--media', action='store_true', help='Export verified Linux FIT for SD/USB')
     parser.add_argument('--linux-build', type=Path, help='Embed the d213-linux.sh kernel and SID cells')
     parser.add_argument('build', type=Path)
     parser.add_argument('revision')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/d213ecv-full-brom.img')
     args = parser.parse_args()
+    if args.media and (not args.linux_build or args.output.name in ('d213ecv.itb', 'd213ecv.itb.sha256')):
+        parser.error('--media requires --linux-build and a separate BROM image path')
     if args.linux_build and not args.proper:
         parser.error('--linux-build requires --proper')
     tpl = args.build / 'tpl/u-boot-tpl.bin'
@@ -94,9 +97,22 @@ def main():
         info.update(fit_bytes=len(fit), fit_sha256=hashlib.sha256(fit).hexdigest(),
                     watchdog=True)
     require(not args.proper or 'proper_sha256' in info, 'Proper requires the TPL-05 profile')
+    if args.media:
+        from d213_falcon_audit import audit
+        from d213_tpl_wdt import _Tree
+        outer = parts['image.target.kernel']
+        audit(outer)
+        payload = _Tree(outer).image('linux-fit')
+        require(len(payload) <= 12 << 20 and struct.unpack_from('>I', payload, 4)[0] == len(payload),
+                'Media FIT length out of range')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent.resolve()) as folder:
         digest = publish(Path(folder), parts, args.output, info)
+    if args.media:
+        media = args.output.with_name('d213ecv.itb')
+        media.write_bytes(payload)
+        media.with_suffix('.itb.sha256').write_text(f'{sha256(media)}  {media.name}\n')
+        print('Linux FIT', sha256(media), media)
     print(info['version'], digest, args.output)
 
 
