@@ -118,7 +118,7 @@ def check_proper(expect, serial, peripherals, card, sdhc):
     expect(b'Linux version')
 
 
-def check_media(expect, serial, case):
+def check_media(expect, serial, case, integrated=False):
     expect(b'Hit any key')
     serial.write(b' ')
     expect(b'\n=> ')
@@ -127,9 +127,24 @@ def check_media(expect, serial, case):
             serial.write(f'setenv mediafile /{name}.itb; run sdboot\r'.encode())
             expect(b'Invalid media FIT')
             expect(b'\n=> ')
-        serial.write(b'run bootcmd\r')
+        serial.write(b'run trymedia\r' if integrated else b'run bootcmd\r')
+        if integrated:
+            expect(b'Invalid media FIT')
         expect(b'FIT Image at 41200000')
     else:
+        if integrated and case == 'sdboot':
+            pattern = bytes.fromhex('a55a5aa5') * (1 << 18)
+            serial.write(b'run cachecheck\r')
+            expect(hashlib.sha256(pattern).hexdigest().encode())
+            expect(b'\n=> ')
+            for mode, hz, addr in [(0, 25000000, '43000000'), (2, 50000000, '43100000')]:
+                serial.write(f'mmc dev 0 0 {mode} && mmc info && mmc read {addr} 0 9\r'.encode())
+                expect(f'Bus Speed: {hz}'.encode())
+                expect(b'9 blocks read: OK')
+                expect(b'\n=> ')
+            serial.write(b'cmp.b 43000000 43100000 1200\r')
+            expect(b'Total of 4608 byte(s) were the same')
+            expect(b'\n=> ')
         serial.write(f'run {case}\r'.encode())
         expect(b'Media FIT verified')
         expect(b'FIT Image at 43000000')
@@ -278,7 +293,7 @@ def run(args, fit, case, root=None):
                 expect(b'SPL: fit_us=')
                 expect(b'U-Boot 2026.')
                 if media_case:
-                    check_media(expect, serial, case)
+                    check_media(expect, serial, case, args.integrated)
                 if args.proper and case == 'normal':
                     check_proper(expect, serial, args.peripherals, card, args.sdhc)
                 if root:
@@ -308,11 +323,13 @@ if __name__ == '__main__':
     nand.add_argument('--nand-trial', action='store_true', help='Compare SPI NAND reads with F')
     parser.add_argument('--icount', action='store_true', help='Use instruction-based QEMU virtual time')
     parser.add_argument('--media', action='store_true', help='Test Proper SD/USB FIT boot and rejection')
+    parser.add_argument('--integrated', action='store_true', help='Check Proper-15 SD modes and fallback')
     parser.add_argument('--linux', action='store_true')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)
     parser.add_argument('image', type=Path)
     args = parser.parse_args()
+    args.media |= args.integrated
     args.peripherals |= args.sdhc
     args.proper |= args.peripherals or args.linux
     parts = components(args.image)

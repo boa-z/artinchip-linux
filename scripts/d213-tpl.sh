@@ -11,7 +11,10 @@ build() {
     make -s -C "$src" O="$out" ARCH=riscv UBOOTRELEASE="$UBOOTRELEASE" "$@"
 }
 build d213ecv_defconfig
-build d213ecv_tpl.config olddefconfig
+build d213ecv_tpl.config
+build d213ecv_net.config
+build d213ecv_env.config
+build olddefconfig
 build -j"${JOBS:-8}" W=1 tpl/u-boot-tpl.bin
 build -j"${JOBS:-8}" W=1 spl/u-boot-spl.bin
 build -j"${JOBS:-8}" W=1 u-boot.bin u-boot.dtb

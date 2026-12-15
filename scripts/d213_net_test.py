@@ -11,7 +11,7 @@ import time
 from aic_firmware import require
 from d213_bundle import components
 from d213_proper import proper_fit, _pack, _expand
-from d213_spl_test import spl_entry
+from d213_spl_test import install_root, spl_entry
 from d213_tpl_wdt import _Tree, watchdog_fit
 from d21x_console import console
 
@@ -42,14 +42,16 @@ def network(args, root):
 
 
 def run(args, folder):
-    tree = _Tree((args.build / 'u-boot.dtb').read_bytes())
-    node = '/soc/ethernet@10280000'
-    require(tree.get(node, 'status') == b'disabled\0', 'Physical GMAC should be disabled')
-    _expand(tree, len(tree.buf) + 256)
-    tree.set(node, 'status', b'okay\0')
-    tree.set(node, 'local-mac-address', bytes.fromhex('525400123456'))
-    original = components(args.image)['image.target.kernel']
-    fit = proper_fit(watchdog_fit(original), (args.build / 'u-boot.bin').read_bytes(), _pack(tree))
+    parts = components(args.image)
+    fit = parts['image.target.kernel']
+    if not args.bundle:
+        tree = _Tree((args.build / 'u-boot.dtb').read_bytes())
+        node = '/soc/ethernet@10280000'
+        require(tree.get(node, 'status') == b'disabled\0', 'Physical GMAC should be disabled')
+        _expand(tree, len(tree.buf) + 256)
+        tree.set(node, 'status', b'okay\0')
+        tree.set(node, 'local-mac-address', bytes.fromhex('525400123456'))
+        fit = proper_fit(watchdog_fit(fit), (args.build / 'u-boot.bin').read_bytes(), _pack(tree))
     raw = folder / 'nand.raw'
     with raw.open('wb') as out:
         for _ in range(128):
@@ -58,11 +60,15 @@ def run(args, folder):
         for offset in range(0, len(fit), 2048):
             out.write(fit[offset:offset + 2048])
             out.seek(64, 1)
+        if args.bundle:
+            install_root(folder, out, parts['image.target.rootfs'])
     entry = spl_entry(folder)
     root = folder / 'tftp'
     root.mkdir()
     payload = bytes(range(256)) * 128
     (root / 'probe.bin').write_bytes(payload)
+    if args.bundle:
+        (root / 'd213ecv.itb').write_bytes(_Tree(fit).image('linux-fit'))
     with network(args, root) as nic:
         cmd = [args.qemu, '-M', 'artinchip-d21x-d213ecv-demo', '-bios', 'none',
                '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
@@ -71,7 +77,7 @@ def run(args, folder):
                '-device', f'loader,file={args.spl},addr=0x42000100,force-raw=on',
                '-device', f'loader,file={entry},cpu-num=0',
                '-netdev', nic + ',id=net0', '-net', 'nic,netdev=net0,model=artinchip-gmac,macaddr=52:54:00:12:34:56']
-        with console(cmd, timeout=60) as (expect, serial):
+        with console(cmd, timeout=150) as (expect, serial):
             expect(b'Hit any key')
             serial.write(b' ')
             expect(b'\n=> ')
@@ -82,13 +88,21 @@ def run(args, folder):
                 serial.write(command.encode() + b'\r')
                 expect(marker)
                 expect(b'\n=> ')
-            serial.write(b'run bootcmd\r')
+            if args.bundle:
+                serial.write(b'run netboot\r')
+                expect(b'Media FIT verified')
+                expect(b'FIT Image at 43000000')
+            else:
+                serial.write(b'run bootcmd\r')
             expect(b'Linux version')
+            if args.bundle:
+                expect(b'artinchip-linux login:')
     print('\nD213 QEMU RMII PASS')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', action='store_true', help='Boot the packaged FIT over TFTP')
     parser.add_argument('--relay', help='QEMU binary with libslirp for builds without user networking')
     parser.add_argument('qemu')
     parser.add_argument('spl', type=Path)

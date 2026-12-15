@@ -75,8 +75,10 @@ def run(args, folder):
                 'Unexpected environment layout')
     require(LAYOUT['page_size'] == PAGE, 'Unexpected SPI NAND page size')
     parts = components(args.p10)
-    fit = proper_fit(watchdog_fit(parts['image.target.kernel']),
-                     (args.build / 'u-boot.bin').read_bytes(), (args.build / 'u-boot.dtb').read_bytes())
+    fit = parts['image.target.kernel']
+    if not args.bundle:
+        fit = proper_fit(watchdog_fit(fit), (args.build / 'u-boot.bin').read_bytes(),
+                         (args.build / 'u-boot.dtb').read_bytes())
     print('Temporary outer FIT SHA256', sha256(fit).hexdigest())
     install = runpy.run_path(str(ROOT / 'scripts/d21x-smoke.py'))['install']
     entry = spl_entry(folder)
@@ -130,6 +132,7 @@ def run(args, folder):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', action='store_true', help='Use final kernel slot unchanged')
     parser.add_argument('qemu')
     parser.add_argument('build', type=Path, help='U-Boot build with d213ecv_env.config')
     parser.add_argument('p10', type=Path, help='original P10 full image')
