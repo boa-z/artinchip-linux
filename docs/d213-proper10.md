@@ -1,6 +1,6 @@
 # D213ECV Proper-06 至 10 整合验证
 
-[发布清单](evidence/d213-proper10.json)对应 U-Boot `ea328a3c`。`artifacts/d213ecv-full-brom.img` 是 13,445,632 字节的 mode 0 全包，13/13 组件全部选中。相对 [Proper-05](d213-proper05.md) 改变包信息、NAND 启动组件和含 Proper 的外层 FIT。原升级组件、TPL、Linux 和控制 DTB 摘要保持一致。SPL 118,322 字节，限额 131,072 字节。实板证据目前只到 Proper-05 首次高速对照。
+[发布清单](evidence/d213-proper10.json)对应 U-Boot `ea328a3c`。`artifacts/d213ecv-full-brom.img` 是 13,445,632 字节的 mode 0 全包，13/13 组件全部选中。相对 [Proper-05](d213-proper05.md) 改变包信息、NAND 启动组件和含 Proper 的外层 FIT。原升级组件、TPL、Linux 和控制 DTB 摘要保持一致。SPL 118,322 字节，限额 131,072 字节。首轮实板冷启动已到达 U-Boot Proper。
 
 | 阶段 | U-Boot 提交 | 行为及边界 |
 |---|---|---|
@@ -9,6 +9,19 @@
 | 08 | `a3fe4d73` | 仅按 C 且缓存试算通过时，尝试用 D-cache 搬运至少 4 KiB 的非重叠低地址 DDR 载荷，写回后逐字节核对。失败后改用无缓存重拷，仍不符则停止。|
 | 09 | `30c70652`、`2d81bb38` | Proper 通过 bootstage 汇总子镜像校验和系统镜像加载耗时。后者包含本板 gzip 解压。通用计时修改独立于板级开关。|
 | 10 | `bd9534f7`、`ea328a3c` | Proper 增加手动 SD 和 USB 加载、长度检查、iminfo 校验和 bootm。默认从 NAND 启动。|
+
+## 默认冷启动实板记录
+
+[用户串口原文](evidence/d213-proper10-board.txt)显示 DDR3 600 MHz 训练和两轮抽样通过。SPL 以四线 DMA 读取 5,703,267 字节，按 CCR 回读推算为 50 MHz。首次读取即通过外层 FIT 校验，无低速重试。日志止于 Proper 的 `Core:  30 devices, 23 uclasses`，尚不能判断后续 Bootstage、Linux 登录或重复启动稳定性。
+
+| 实板计时 | [Proper-04](d213-proper04.md) | Proper-10 |
+|---|---:|---:|
+| NAND 读取 | 1480.102 ms | 940.757 ms |
+| SHA256 | 601.493 ms | 601.198 ms |
+| 搬运 | 143.367 ms | 143.404 ms |
+| SPL 合计 | 2302.777 ms | 1763.587 ms |
+
+SPL 耗时下降 23.4%，减少的 539.190 ms 几乎全部来自 NAND 读取。有效读取吞吐为 6.06 MB/s。与 Proper-05 的 50 MHz 第二次读取相比又缩短 86.402 ms，但两版 FIT 长度和计时范围略有差异，无法单独量化整页直读收益。`fit_us` 已包含 SHA256 和搬运。`total_us` 从 SPL 探测前到交接准备，不包含 TPL、Proper 或 Linux。下一项实板数据为 `Starting kernel` 后的 `Timer summary in microseconds`，重点记录 `FIT image verify` 和 `OS image load`。
 
 ## 上板步骤
 

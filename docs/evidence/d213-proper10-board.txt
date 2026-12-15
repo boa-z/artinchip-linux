@@ -1,0 +1,56 @@
+TPL-05 SRAM
+TPL-05 WRI=00000501 RTC=00000005 CLK_DDR=00000000 DX0=00000000
+TPL-05 cold DDR3
+MHCR=00000108 CLK_DDR=00000000 GEN=88152900
+TPL-05 SID DDR=0000000c
+TPL-05 PDAT OK 600 MHz 128 MiB
+TPL-05 T=full at power-on, default sample
+TPL-05 sample
+3 GEN=88051800
+4 GEN=88151800
+5 GEN=80151800
+TPL-05 PLL rc=00000000
+TPL-05 train
+TPL-05 result=00000000 PGSR0=90000f7f STAT=00000001
+TPL-05 address write verify OK
+TPL-05 inverse write verify OK
+TPL-05 sample x2 PASS
+TPL-05 RTC info=000000c4
+TPL-05 handoff
+TPL SPI index=00000000 ROM list=000073b8
+TPL AICP block=00000000 entries=00000044
+TPL AIC OK bytes=0001d210
+TPL-05 ddr_us=0x0004a6cc load_us=0x00032d0d
+TPL-05 jump SPL 42000100
+
+U-Boot SPL 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+Trying to boot from SPI NAND
+SPL: enabling C906 I-cache
+SPL: probing SPI NAND
+SPL: U during NAND read for uncached SHA256, C for checked cached copy
+SPL: S during NAND read for slow retry, default 50 MHz
+SPL: NAND ready, reading kernel slot
+SPL: SPI input=100000000 request=50000000 CCR=00001000 calculated_hz=50000000
+SPL: SPI read opcode=6b width=4 DMA bytes=2048
+SPL: FIT magic d00dfeed, size 5703267
+SPL: SHA256 4K plain_us=3021 trial_us=444 MHCR=109/10f/109
+SPL: SHA256 trial match
+SPL: verifying FIT
+## Checking hash(es) for config conf-1 ... OK
+## Checking hash(es) for Image opensbi ... sha256+ OK
+## Checking hash(es) for Image linux-fit ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+## Checking hash(es) for Image uboot ... sha256+ OK
+## Checking hash(es) for Image fdt-1 ... sha256+ OK
+SPL: SHA256 cached_bytes=5707016 setup_us=12414
+SPL: probe_us=19558 read_us=940757 fit_bytes=5703267
+SPL: sha_us=601198 sha_bytes=5707016 copy_us=143404 copy_bytes=5707016
+SPL: fit_us=790852 handoff_us=5 total_us=1763587
+
+
+U-Boot 2026.10-d213ecv (Jan 01 2026 - 00:00:00 +0000)
+
+CPU:   thead,c906
+Model: ArtInChip D213ECV-DEMO-V4-0
+DRAM:  112 MiB (total 128 MiB)
+Core:  30 devices, 23 uclasses, devicetree: board
