@@ -62,6 +62,9 @@ static void progress(void)
 
 static int full_requested(void)
 {
+#ifdef USB_DDR_LOADER
+	return 0;
+#else
 	uint32_t start;
 
 	text("DDR-19 2s: T=full test, default sample\r\n");
@@ -73,6 +76,7 @@ static int full_requested(void)
 			return 1;
 	}
 	return 0;
+#endif
 }
 
 static __attribute__((noinline)) long check_ram(int full)
@@ -171,6 +175,7 @@ long cold(const void *data)
 	return 0;
 }
 
+#ifndef USB_DDR_LOADER
 extern uint32_t spl_crc(const volatile uint8_t *p, size_t size);
 
 /* The packer pins the entire nested P10 SPL including its appended DTB. */
@@ -203,3 +208,4 @@ void handoff(uintptr_t entry, unsigned long boot, unsigned long pdat)
 	__asm__ volatile ("fence.i" ::: "memory");
 	((void (*)(unsigned long, unsigned long))entry)(boot, pdat);
 }
+#endif

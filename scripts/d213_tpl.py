@@ -21,7 +21,7 @@ def checksum(data):
     struct.pack_into('<I', data, 4, ~total & 0xffffffff)
 
 
-def container(payload, pdat, outer):
+def container(payload, pdat, outer, *, extension=True):
     data = bytearray(256)
     if outer:
         program = bytearray(b'PBP ' + bytes(4) + b'\x01\x00' * 12)
@@ -40,12 +40,12 @@ def container(payload, pdat, outer):
     size = len(data) + 16
     struct.pack_into('<4sIII', data, 0, b'AIC ', 0, 0x10001, size)
     struct.pack_into('<II', data, 40, len(data), 16)
-    if outer:
+    if outer and extension:
         struct.pack_into('<I', data, 80, size + (-size % 512))
     data.extend(hashlib.md5(data[8:], usedforsecurity=False).digest())
     checksum(data)
     check_aic(data)
-    if outer:
+    if outer and extension:
         data.extend(bytes(-size % 512))
     return bytes(data)
 

@@ -4,11 +4,11 @@
 
 ## 当前结论
 
-BootROM USB 恢复路径还没有完全自主化。独立镜像中的以下五个组件仍然是锁定摘要的原厂 RAM updater。
+BootROM USB 恢复路径正在逐项自主化。当前测试镜像已经替换 `image.updater.ddr`，其余四个 RAM updater 仍保留原厂版本。
 
 | AIC.FW 组件 | 当前用途 | 状态 |
 | --- | --- | --- |
-| `image.updater.ddr` | BootROM 下载后初始化 DDR | 原厂，已锁定摘要 |
+| `image.updater.ddr` | BootROM 下载后初始化 DDR | 自主 IND-08，待本轮实板验证 |
 | `image.updater.env` | USB 升级环境 | 原厂，已锁定摘要 |
 | `image.updater.uboot` | USB 升级阶段的 U-Boot FIT | 原厂，已锁定摘要 |
 | `image.updater.logo` | USB 升级 logo FIT | 原厂，已锁定摘要 |
@@ -18,7 +18,7 @@ BootROM USB 恢复路径还没有完全自主化。独立镜像中的以下五�
 
 ## 为什么现在不能直接替换 DDR updater
 
-现有 `scripts/d213_brom.py` 的 USB 逻辑是 QEMU 状态模型。它在模拟 DDR 已经成功后，把参数放入寄存器并跳转到 SPL 入口。它没有模拟 BootROM 的 USB 枚举、DDR updater 的调用约定、成功返回寄存器、失败返回路径或后续下载状态。因此，现有 TPL 或 `nand.aic` 即使能初始化 DDR，也不能据此证明它可以作为 `image.updater.ddr` 在实板上工作。
+现有 `scripts/d213_brom.py` 的 USB 逻辑仍然是 QEMU 状态模型。它在模拟 DDR 已经成功后，把参数放入寄存器并跳转到 SPL 入口。当前 IND-08 镜像因此需要实板验证 BootROM USB 枚举、DDR updater 返回寄存器、继续下载 SPL 和失败恢复路径。
 
 ## AIC.FW 与 aiburn 兼容性
 
@@ -28,10 +28,10 @@ BootROM USB 恢复路径还没有完全自主化。独立镜像中的以下五�
 
 1. 在不改变当前完整恢复包的前提下，从自主 DDR 初始化代码拆出独立的 SRAM USB DDR loader 构建目标。
 2. 通过升级键采集 BootROM USB 下载时的串口和主机传输行为，确认入口参数、成功返回和继续下载条件。
-3. 仅在这些约定有实板证据后，生成替换 `image.updater.ddr` 的完整 AIC.FW 镜像，并保留原厂整包作为回退。
+3. 对当前 `image.updater.ddr` 替换包做实板验证，保留其余原厂 updater 作为回退。
 4. 逐项替换 USB SPL、U-Boot 和升级服务。每一步都需要完整 BROM 镜像、QEMU 模型结果和实板升级结果，三者分开记录。
 
-当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷和原厂 USB updater 兼容载荷，当前工作区摘要是 `2a949da81f40d2c5121af89726faca93112e6bf244cd5734845f6507534869e6`。用户已实板验证该版本可以进入 BROM USB 升级模式并正常进入 Linux。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
+当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷、自主 `image.updater.ddr` 和四个原厂 USB updater，当前待验证镜像摘要是 `92d07fe03189d69992705c6347a7f587bd4815bcaa4e1e7be1bed3641804a991`。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
 
 ## IND-08 构建产物
 
@@ -42,4 +42,4 @@ make -C firmware/d213-ddr usb-ddr-loader \
   OUT=$PWD/output/d213-ddr/ind08
 ```
 
-输出是 `usb-ddr-loader.bin`、经过 AIC 校验的 `usb-ddr-loader.aic` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103100` 与 `0x00103000`。AIC 文件只验证了容器校验和，仍是协议研究产物，JSON 明确标记 `hardware_boot: not_verified`，不会自动替换 `image.updater.ddr`，也不会修改当前 `artifacts/d213ecv-full-brom.img`。
+输出是 `usb-ddr-loader.bin`、经过 AIC 校验的 `usb-ddr-loader.aic` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103120` 与 `0x00103000`。当前 `scripts/d213_ind08_bundle.py` 已将该 AIC 负载替换进完整测试镜像，JSON 标记 `hardware_boot: pending`。本轮实板需优先验证升级键进入 BROM、DDR 初始化返回和后续完整刷写。

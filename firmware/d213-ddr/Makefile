@@ -76,23 +76,21 @@ $(OUT)/cold.bin: cold-entry.S cold.c nand.c unpack.c cold.ld pdat.c pll.c setup.
 	$(CROSS_COMPILE)size $(OUT)/cold.elf
 	$(CROSS_COMPILE)objcopy -O binary -j .text -j .nand -j .dispatch $(OUT)/cold.elf $(OUT)/cold.bin
 
-# Build the DDR code as a standalone SRAM research image for the BootROM USB
-# loader investigation.  This target deliberately does not replace the AIC.FW
-# updater.  The BootROM success/return convention is not yet verified on silicon.
-USB_DDR_SOURCES := usb-ddr-entry.S cold.c nand.c unpack.c pdat.c pll.c setup.c handshake.c
+UBOOT_SRC ?= $(ROOT)/output/ind/uboot/source
+TPL_BOARD := $(UBOOT_SRC)/board/artinchip/d213ecv
+USB_DDR_SOURCES := usb-ddr-entry.S usb-ddr.c cold.c pdat.c pll.c setup.c handshake.c
+USB_FLAGS := $(subst sram.ld,usb-ddr.ld,$(subst rv64imac,rv64imac_zicsr,$(FLAGS)))
+usb-ddr-loader: $(OUT)/usb-ddr-loader.aic
 
-.PHONY: usb-ddr-loader
-usb-ddr-loader: $(OUT)/usb-ddr-loader.bin $(OUT)/usb-ddr-loader.json $(OUT)/usb-ddr-loader.aic
-
-$(OUT)/usb-ddr-loader.elf: $(USB_DDR_SOURCES) usb-ddr.ld handshake.h memcheck.h pdat.h Makefile | $(OUT)
-	$(CROSS_COMPILE)gcc $(subst sram.ld,usb-ddr.ld,$(subst rv64imac,rv64imac_zicsr_zifencei,$(FLAGS))) -mcmodel=medany -Wl,-Map=$(OUT)/usb-ddr-loader.map -flto -DDDR_COLD -DDDR_RETRAIN -DUSB_DDR_LOADER -o $@ $(USB_DDR_SOURCES)
+$(OUT)/usb-ddr-loader.elf: $(USB_DDR_SOURCES) usb-ddr.ld handshake.h memcheck.h pdat.h Makefile \
+		$(TPL_BOARD)/tpl-platform.c $(TPL_BOARD)/tpl.h $(TPL_BOARD)/ddr/retained.h $(TPL_BOARD)/ddr/tpl-ddr.h | $(OUT)
+	$(CROSS_COMPILE)gcc $(USB_FLAGS) -mcmodel=medany -flto -Wl,--gc-sections \
+		-DDDR_COLD -DDDR_RETRAIN -DUSB_DDR_LOADER -I$(TPL_BOARD) -o $@ $(USB_DDR_SOURCES)
 	$(CROSS_COMPILE)size $@
 
 $(OUT)/usb-ddr-loader.bin: $(OUT)/usb-ddr-loader.elf
-	$(CROSS_COMPILE)objcopy -O binary -j .text -j .nand -j .dispatch $< $@
+	$(CROSS_COMPILE)objcopy -O binary -j .text $< $@
 
-$(OUT)/usb-ddr-loader.json: $(OUT)/usb-ddr-loader.bin
-	python3 -c 'import hashlib,json,pathlib; p=pathlib.Path("$<"); print(json.dumps({"name":"d213-usb-ddr-loader","bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"load":"0x00103000","entry":"0x00103100","hardware_boot":"not_verified","replaces":"image.updater.ddr only after BootROM return protocol is proven"},indent=2))' > $@
-
-$(OUT)/usb-ddr-loader.aic: $(OUT)/usb-ddr-loader.bin $(ROOT)/scripts/d213_usb_ddr.py
-	PYTHONPATH=$(ROOT)/scripts python3 $(ROOT)/scripts/d213_usb_ddr.py $< $@
+$(OUT)/usb-ddr-loader.aic: $(OUT)/usb-ddr-loader.bin $(ROOT)/scripts/d213_usb_ddr.py \
+		$(ROOT)/scripts/d213_tpl.py $(ROOT)/scripts/d213_pdat.py $(ROOT)/board/artinchip/d213ecv-demo128-nand/pdat.json
+	python3 $(ROOT)/scripts/d213_usb_ddr.py $< $@
