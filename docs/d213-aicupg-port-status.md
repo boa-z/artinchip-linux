@@ -1,7 +1,7 @@
 # D213 autonomous AICUPG port
 
 The first device-side implementation has been landed in the D21x U-Boot tree
-on branch `d21x/mainline` at commit `f7a099a5`.
+on branch `d21x/mainline` at commit `fc28a4cc`.
 
 It adds the GPL-2.0 compatible AIC.FW upgrade protocol from the published
 Luban U-Boot source, with these U-Boot components:
@@ -20,7 +20,7 @@ The source tree has been pushed to:
 ```text
 https://github.com/boa-z/u-boot.git
 branch d21x/mainline
-commit f7a099a5
+commit fc28a4cc
 ```
 
 This is a source implementation, not yet a board-tested updater replacement.
