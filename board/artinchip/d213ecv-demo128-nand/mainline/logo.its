@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+/dts-v1/;
+/ {
+	description = "D213ECV logo";
+	#address-cells = <1>;
+	images {
+		boot {
+			description = "D213 boot logo";
+			data = /incbin/("boot.png");
+			type = "multi";
+			compression = "none";
+			hash-1 { algo = "sha256"; };
+		};
+	};
+	configurations {
+		default = "conf-1";
+		conf-1 {
+			description = "D213";
+			loadables = "boot";
+		};
+	};
+};

@@ -1,0 +1,11 @@
+{
+  "linux": "eed4d5478bb7e3e6463ce3463fa706b99c0f8d94",
+  "u-boot": "51ce106b41909923147f8667cfe4be7b985f255e",
+  "updater": {
+    "image.updater.ddr": "92fb11a2e07859715b8e267f4460c4f642477012c00a2ca721a872a8f0da0326",
+    "image.updater.env": "6a878f7a8e251ae27ea95acad6fb13102a7f31cb9bc172d8ef09366144a26d4d",
+    "image.updater.logo": "df44b0c9164e99dd8e287cf4d78f799269610ac772f153021df3e0ffa03e8760",
+    "image.updater.spl": "9a12ee6f0720ea81a13c2b0d1ea9202581df1027b98689708d85bd30f523ff1e",
+    "image.updater.uboot": "1322be4c8ee2e4f962190b673f3ba3e3617db440c77ff85c05948e3e9d3f2aa3"
+  }
+}

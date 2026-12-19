@@ -1,6 +1,6 @@
 # artinchip-linux
 
-[Proper-15](docs/d213-proper15.md) integrates SD High Speed, RMII network boot and redundant NAND environment in one complete BROM test image. QEMU reached Linux over NAND, SD, USB and TFTP. [Proper-10](docs/d213-proper10.md) is the board-confirmed fallback after repeated cold boots to Linux.
+[IND-01–07 独立整包](docs/d213-independent.md) | [Proper-15](docs/d213-proper15.md) integrates SD High Speed, RMII network boot and redundant NAND environment in one complete BROM test image. QEMU reached Linux over NAND, SD, USB and TFTP. [Proper-10](docs/d213-proper10.md) is the board-confirmed fallback after repeated cold boots to Linux.
 
 The [Proper-05 full BROM image](docs/d213-proper05.md) adds an optional SPI NAND comparison. Send uppercase F during the SPL NAND read to reread the FIT at a requested 50 MHz. SPL always verifies and boots the original copy. On D213ECV the two 5,699,131-byte reads matched and the faster read saved 457 ms.
 
