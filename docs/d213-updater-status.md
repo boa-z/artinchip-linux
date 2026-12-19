@@ -31,4 +31,4 @@ BootROM USB 恢复路径还没有完全自主化。独立镜像中的以下五�
 3. 仅在这些约定有实板证据后，生成替换 `image.updater.ddr` 的完整 AIC.FW 镜像，并保留原厂整包作为回退。
 4. 逐项替换 USB SPL、U-Boot 和升级服务。每一步都需要完整 BROM 镜像、QEMU 模型结果和实板升级结果，三者分开记录。
 
-当前可供刷写的已验证整包仍是 `artifacts/d213ecv-independent.img`，摘要以 `artifacts/d213ecv-independent.sha256` 为准。
+当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷和原厂 USB updater 兼容载荷，当前工作区摘要是 `2a949da81f40d2c5121af89726faca93112e6bf244cd5734845f6507534869e6`。这次重新组包尚未取得新的实板验证记录，刷写前应把它视为待验证候选。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
