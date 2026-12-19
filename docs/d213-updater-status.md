@@ -8,7 +8,7 @@ BootROM USB 恢复路径正在逐项自主化。当前测试镜像已经替换 `
 
 | AIC.FW 组件 | 当前用途 | 状态 |
 | --- | --- | --- |
-| `image.updater.ddr` | BootROM 下载后初始化 DDR | 自主 IND-08，待本轮实板验证 |
+| `image.updater.ddr` | BootROM 下载后初始化 DDR | 自主 IND-08，实板通过 |
 | `image.updater.env` | USB 升级环境 | 原厂，已锁定摘要 |
 | `image.updater.uboot` | USB 升级阶段的 U-Boot FIT | 原厂，已锁定摘要 |
 | `image.updater.logo` | USB 升级 logo FIT | 原厂，已锁定摘要 |
@@ -16,9 +16,11 @@ BootROM USB 恢复路径正在逐项自主化。当前测试镜像已经替换 `
 
 这些组件的来源和 SHA256 位于 `board/artinchip/d213ecv-demo128-nand/ind.lock.json`。正常 NAND 冷启动使用的是 `image.target.spl` 中的自主 TPL/SPL 镜像，不会执行上述 USB updater。
 
-## 为什么现在不能直接替换 DDR updater
+## IND-08 实板证据
 
-现有 `scripts/d213_brom.py` 的 USB 逻辑仍然是 QEMU 状态模型。它在模拟 DDR 已经成功后，把参数放入寄存器并跳转到 SPL 入口。当前 IND-08 镜像因此需要实板验证 BootROM USB 枚举、DDR updater 返回寄存器、继续下载 SPL 和失败恢复路径。
+用户在 D213ECV-DEMO-V4-0 上验证了完整 `d213ecv-full-brom.img`。升级键上电后，BootROM 能识别 USB，IND-08 输出 `DDR-19 ... result=00000000`、内存正反写校验通过并返回 ROM。随后原厂 USB SPL/U-Boot 进入 Full disk upgrade，完成所有必需组件写入并复位。断电冷启动再次执行自主 TPL/SPL 并进入 Linux。该结论是实板结果。
+
+`scripts/d213_brom.py` 的 USB 逻辑仍然只是 QEMU 状态模型，不能替代上述实板证据。
 
 ## AIC.FW 与 aiburn 兼容性
 
@@ -31,7 +33,7 @@ BootROM USB 恢复路径正在逐项自主化。当前测试镜像已经替换 `
 3. 对当前 `image.updater.ddr` 替换包做实板验证，保留其余原厂 updater 作为回退。
 4. 逐项替换 USB SPL、U-Boot 和升级服务。每一步都需要完整 BROM 镜像、QEMU 模型结果和实板升级结果，三者分开记录。
 
-当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷、自主 `image.updater.ddr` 和四个原厂 USB updater，当前待验证镜像摘要是 `92d07fe03189d69992705c6347a7f587bd4815bcaa4e1e7be1bed3641804a991`。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
+当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷、自主 `image.updater.ddr` 和四个原厂 USB updater。SHA256 是 `92d07fe03189d69992705c6347a7f587bd4815bcaa4e1e7be1bed3641804a991`。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
 
 ## IND-08 构建产物
 
@@ -42,4 +44,8 @@ make -C firmware/d213-ddr usb-ddr-loader \
   OUT=$PWD/output/d213-ddr/ind08
 ```
 
-输出是 `usb-ddr-loader.bin`、经过 AIC 校验的 `usb-ddr-loader.aic` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103120` 与 `0x00103000`。当前 `scripts/d213_ind08_bundle.py` 已将该 AIC 负载替换进完整测试镜像，JSON 标记 `hardware_boot: pending`。本轮实板需优先验证升级键进入 BROM、DDR 初始化返回和后续完整刷写。
+输出是 `usb-ddr-loader.bin`、经过 AIC 校验的 `usb-ddr-loader.aic` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103120` 与 `0x00103000`。`scripts/d213_ind08_bundle.py` 现在要求通过 `--hardware-boot passed` 才会在元数据中记录实板通过。当前完整镜像元数据已经记录 USB 枚举、DDR 返回、全盘升级和冷启动证据。
+
+## IND-09 边界
+
+USB DDR 已替换，USB SPL、升级 U-Boot、环境和 logo 仍保留原厂组件。下一阶段先复刻 `image.updater.spl` 的 RAM 入口和升级状态交接，再逐项替换。正常 SPI NAND 启动不会执行这些 USB updater，因此不能把自主 NAND SPL 直接当作 USB SPL 发布。

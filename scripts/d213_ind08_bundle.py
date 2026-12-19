@@ -13,6 +13,8 @@ def main():
     ap.add_argument('ddr',type=Path)
     ap.add_argument('--output',type=Path,default=Path('artifacts/d213ecv-full-brom.img'))
     ap.add_argument('--version',default='ind-08-usb-ddr')
+    ap.add_argument('--hardware-boot', choices=('pending', 'passed'), default='pending',
+                    help='set to passed only after a physical board boot and recovery test')
     a=ap.parse_args()
     media, comps=parse_aiburn(a.base.read_bytes())
     payloads={c.name:c.payload for c in comps if c.name!='image.info'}
@@ -30,7 +32,7 @@ def main():
           'components':{c.name:{'bytes':len(c.payload),'sha256':hashlib.sha256(c.payload).hexdigest()} for c in out},
           'autonomous_updater':['image.updater.ddr'],
           'vendor_updater_retained':['image.updater.env','image.updater.uboot','image.updater.logo','image.updater.spl'],
-          'hardware_boot':'pending', 'source_base_sha256':hashlib.sha256(a.base.read_bytes()).hexdigest()}
+          'hardware_boot':a.hardware_boot, 'source_base_sha256':hashlib.sha256(a.base.read_bytes()).hexdigest()}
     base_meta = a.base.with_suffix('.json')
     if base_meta.exists():
         prior = json.loads(base_meta.read_text())
