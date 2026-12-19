@@ -31,4 +31,15 @@ BootROM USB 恢复路径还没有完全自主化。独立镜像中的以下五�
 3. 仅在这些约定有实板证据后，生成替换 `image.updater.ddr` 的完整 AIC.FW 镜像，并保留原厂整包作为回退。
 4. 逐项替换 USB SPL、U-Boot 和升级服务。每一步都需要完整 BROM 镜像、QEMU 模型结果和实板升级结果，三者分开记录。
 
-当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷和原厂 USB updater 兼容载荷，当前工作区摘要是 `2a949da81f40d2c5121af89726faca93112e6bf244cd5734845f6507534869e6`。这次重新组包尚未取得新的实板验证记录，刷写前应把它视为待验证候选。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
+当前测试镜像统一使用 `artifacts/d213ecv-full-brom.img`。该文件包含自主 NAND 冷启动载荷和原厂 USB updater 兼容载荷，当前工作区摘要是 `2a949da81f40d2c5121af89726faca93112e6bf244cd5734845f6507534869e6`。用户已实板验证该版本可以进入 BROM USB 升级模式并正常进入 Linux。`artifacts/d213ecv-independent.img` 不再作为本阶段的测试入口。
+
+## IND-08 构建产物
+
+已经加入独立构建目标：
+
+```bash
+make -C firmware/d213-ddr usb-ddr-loader \
+  OUT=$PWD/output/d213-ddr/ind08
+```
+
+输出是 `output/d213-ddr/ind08/usb-ddr-loader.bin` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103100` 与 `0x00103000`。它目前是协议研究产物，JSON 明确标记 `hardware_boot: not_verified`，不会自动替换 `image.updater.ddr`，也不会修改当前 `artifacts/d213ecv-full-brom.img`。
