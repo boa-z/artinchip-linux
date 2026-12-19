@@ -1,0 +1,67 @@
+{
+  "version": "ind-01-07",
+  "image": "aae665ec58ee27e8540874458823a65820854164801d274ce78d45ef51fcaa45",
+  "components": {
+    "image.updater.ddr": {
+      "bytes": 32016,
+      "sha256": "92fb11a2e07859715b8e267f4460c4f642477012c00a2ca721a872a8f0da0326"
+    },
+    "image.updater.env": {
+      "bytes": 16384,
+      "sha256": "6a878f7a8e251ae27ea95acad6fb13102a7f31cb9bc172d8ef09366144a26d4d"
+    },
+    "image.updater.uboot": {
+      "bytes": 845987,
+      "sha256": "1322be4c8ee2e4f962190b673f3ba3e3617db440c77ff85c05948e3e9d3f2aa3"
+    },
+    "image.updater.logo": {
+      "bytes": 494885,
+      "sha256": "df44b0c9164e99dd8e287cf4d78f799269610ac772f153021df3e0ffa03e8760"
+    },
+    "image.updater.spl": {
+      "bytes": 142864,
+      "sha256": "9a12ee6f0720ea81a13c2b0d1ea9202581df1027b98689708d85bd30f523ff1e"
+    },
+    "image.target.rootfs": {
+      "bytes": 4698112,
+      "sha256": "8303b5a0664de86eca7ef96719b0fe45a251932d164366cf8a93478cd9ad322b"
+    },
+    "image.target.kernel": {
+      "bytes": 5753183,
+      "sha256": "a6aca6a2d4d37476eb5c5e5c1fac0d9def28f664ce34db434188c549781d0a70"
+    },
+    "image.target.spl": {
+      "bytes": 135440,
+      "sha256": "216af272368dd11949e484988fef9b8f6604471c50151783d304bbc14b0797a0"
+    },
+    "image.target.uboot": {
+      "bytes": 845987,
+      "sha256": "1322be4c8ee2e4f962190b673f3ba3e3617db440c77ff85c05948e3e9d3f2aa3"
+    },
+    "image.target.env": {
+      "bytes": 131072,
+      "sha256": "0f412015c55648a24319a699c3b346ac4baa171024a78a46d904bedc1a95f1f9"
+    },
+    "image.target.logo": {
+      "bytes": 494885,
+      "sha256": "df44b0c9164e99dd8e287cf4d78f799269610ac772f153021df3e0ffa03e8760"
+    },
+    "image.target.falcon": {
+      "bytes": 11411,
+      "sha256": "e5445a36ac46780c97e81e137378126b38fef0320e8cd83bc4ed0667cf0f09ba"
+    }
+  },
+  "source": {
+    "uboot": "51ce106b41909923147f8667cfe4be7b985f255e",
+    "linux": "eed4d5478bb7e3e6463ce3463fa706b99c0f8d94",
+    "opensbi": "cbf9f6734dd85a982c63e3cb5db7ffe09da839ca",
+    "buildroot": "7fdeadb3b9f12f78e5fccca914d7fef47090ab9a"
+  },
+  "updater_source": {
+    "image.updater.ddr": "92fb11a2e07859715b8e267f4460c4f642477012c00a2ca721a872a8f0da0326",
+    "image.updater.env": "6a878f7a8e251ae27ea95acad6fb13102a7f31cb9bc172d8ef09366144a26d4d",
+    "image.updater.logo": "df44b0c9164e99dd8e287cf4d78f799269610ac772f153021df3e0ffa03e8760",
+    "image.updater.spl": "9a12ee6f0720ea81a13c2b0d1ea9202581df1027b98689708d85bd30f523ff1e",
+    "image.updater.uboot": "1322be4c8ee2e4f962190b673f3ba3e3617db440c77ff85c05948e3e9d3f2aa3"
+  }
+}
