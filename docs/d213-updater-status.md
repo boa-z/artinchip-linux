@@ -42,4 +42,4 @@ make -C firmware/d213-ddr usb-ddr-loader \
   OUT=$PWD/output/d213-ddr/ind08
 ```
 
-输出是 `output/d213-ddr/ind08/usb-ddr-loader.bin` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103100` 与 `0x00103000`。它目前是协议研究产物，JSON 明确标记 `hardware_boot: not_verified`，不会自动替换 `image.updater.ddr`，也不会修改当前 `artifacts/d213ecv-full-brom.img`。
+输出是 `usb-ddr-loader.bin`、经过 AIC 校验的 `usb-ddr-loader.aic` 和配套 JSON。该 loader 复用已验证的 DDR PLL、PDAT、PHY、训练和内存测试代码，入口和负载位置固定为 `0x00103100` 与 `0x00103000`。AIC 文件只验证了容器校验和，仍是协议研究产物，JSON 明确标记 `hardware_boot: not_verified`，不会自动替换 `image.updater.ddr`，也不会修改当前 `artifacts/d213ecv-full-brom.img`。

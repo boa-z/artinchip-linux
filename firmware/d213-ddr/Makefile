@@ -82,7 +82,7 @@ $(OUT)/cold.bin: cold-entry.S cold.c nand.c unpack.c cold.ld pdat.c pll.c setup.
 USB_DDR_SOURCES := usb-ddr-entry.S cold.c nand.c unpack.c pdat.c pll.c setup.c handshake.c
 
 .PHONY: usb-ddr-loader
-usb-ddr-loader: $(OUT)/usb-ddr-loader.bin $(OUT)/usb-ddr-loader.json
+usb-ddr-loader: $(OUT)/usb-ddr-loader.bin $(OUT)/usb-ddr-loader.json $(OUT)/usb-ddr-loader.aic
 
 $(OUT)/usb-ddr-loader.elf: $(USB_DDR_SOURCES) usb-ddr.ld handshake.h memcheck.h pdat.h Makefile | $(OUT)
 	$(CROSS_COMPILE)gcc $(subst sram.ld,usb-ddr.ld,$(subst rv64imac,rv64imac_zicsr_zifencei,$(FLAGS))) -mcmodel=medany -Wl,-Map=$(OUT)/usb-ddr-loader.map -flto -DDDR_COLD -DDDR_RETRAIN -DUSB_DDR_LOADER -o $@ $(USB_DDR_SOURCES)
@@ -93,3 +93,6 @@ $(OUT)/usb-ddr-loader.bin: $(OUT)/usb-ddr-loader.elf
 
 $(OUT)/usb-ddr-loader.json: $(OUT)/usb-ddr-loader.bin
 	python3 -c 'import hashlib,json,pathlib; p=pathlib.Path("$<"); print(json.dumps({"name":"d213-usb-ddr-loader","bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"load":"0x00103000","entry":"0x00103100","hardware_boot":"not_verified","replaces":"image.updater.ddr only after BootROM return protocol is proven"},indent=2))' > $@
+
+$(OUT)/usb-ddr-loader.aic: $(OUT)/usb-ddr-loader.bin $(ROOT)/scripts/d213_usb_ddr.py
+	PYTHONPATH=$(ROOT)/scripts python3 $(ROOT)/scripts/d213_usb_ddr.py $< $@
