@@ -13,11 +13,14 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import gzip
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCK = json.loads((ROOT / 'sources.lock.json').read_text())
 CACHE = ROOT / '.cache'
 SOURCE = CACHE / ('buildroot-' + LOCK['buildroot']['version'])
+KERNEL_REVISION = LOCK['linux']['revision']
+KERNEL_ARCHIVE = CACHE / 'vendor' / 'linux-mainline-7.4-rc7.tar.gz'
 
 
 @dataclass(frozen=True)
@@ -58,13 +61,9 @@ D213 = 'd213ecv-demo128-nand'
 TARGETS = {
     'baseline': Target(VIRT, ('baseline',),
                        'qemu_riscv64_defconfig', VIRT_IMAGES),
-    'linux-7.3.5': Target(VIRT, ('linux-7.3.5',),
-                          'qemu_riscv64_linux_7_3_5_defconfig', VIRT_IMAGES),
     D213: Target(D213_BOARD, ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES),
-    D213 + '-linux510': Target(D213_BOARD, ('rootfs', 'linux510'),
-                               'd213ecv_demo128_nand_linux510_defconfig', NAND_IMAGES + ('Image',)),
-    D213 + '-linux618': Target(D213_BOARD, ('rootfs', 'linux618'),
-                               'd213ecv_demo128_nand_linux618_defconfig',
+    D213 + '-linux74': Target(D213_BOARD, ('rootfs', 'linux74'),
+                               'd213ecv_demo128_nand_linux74_defconfig',
                                NAND_IMAGES + ('Image.gz', 'd213ecv-demo128-nand.dtb')),
 }
 
@@ -102,8 +101,30 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def ensure_kernel_archive():
+    source = Path(os.environ.get('LINUX_SOURCE', '/mnt/data/d21x-dev/linux-main'))
+    if KERNEL_ARCHIVE.exists():
+        return
+    if not (source / '.git').exists():
+        raise RuntimeError(f'Active Linux source is missing: {source}. Set LINUX_SOURCE to a 7.4-rc checkout')
+    actual = subprocess.check_output(['git', '-C', str(source), 'rev-parse', KERNEL_REVISION + '^{commit}'], text=True).strip()
+    if actual != KERNEL_REVISION:
+        raise RuntimeError(f'Linux source does not contain pinned revision {KERNEL_REVISION}')
+    KERNEL_ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=KERNEL_ARCHIVE.parent, suffix='.part', delete=False) as raw:
+        tmp = Path(raw.name)
+        proc = subprocess.Popen(['git', '-C', str(source), 'archive', '--format=tar', '--prefix=linux-7.4-rc7/', '--output=-', KERNEL_REVISION], stdout=subprocess.PIPE)
+        with gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as out:
+            shutil.copyfileobj(proc.stdout, out)
+        proc.stdout.close()
+        if proc.wait():
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError('Linux archive export failed')
+    tmp.replace(KERNEL_ARCHIVE)
+
 def fetch():
     CACHE.mkdir(exist_ok=True)
+    ensure_kernel_archive()
     pin = LOCK['buildroot']
     archive = CACHE / ('buildroot-' + pin['version'] + '.tar.xz')
     if not archive.exists() or digest(archive) != pin['sha256']:

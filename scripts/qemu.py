@@ -111,7 +111,7 @@ def smoke(cmd, output, expected, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=('run', 'test'))
-    parser.add_argument('profile', choices=('baseline', 'linux-7.3.5'))
+    parser.add_argument('profile', choices=('baseline',))
     parser.add_argument('--timeout', type=int, default=180)
     parser.add_argument('--images', type=Path, help='Explicit artifact directory instead of output images')
     args = parser.parse_args()

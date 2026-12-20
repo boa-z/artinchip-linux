@@ -76,7 +76,7 @@ class ImageChecks(unittest.TestCase):
             parse_image(data)
 
 
-BASE = ROOT / 'output/d213ecv-demo128-nand-linux618'
+BASE = ROOT / 'output/d213ecv-demo128-nand-linux74'
 BOOT = ROOT / '.cache/vendor-boot/components/fw_dynamic.bin'
 
 

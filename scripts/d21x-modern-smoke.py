@@ -16,7 +16,7 @@ def main():
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=out, check=True)
     fit = ROOT / 'artifacts/d21x-rescue-dmaengine-trace/trace.itb'
     report = check_fit(fit, True)
-    require(report['images'][0]['release'] == '6.18.67', 'Unexpected Linux release')
+    require(report['images'][0]['release'] == '7.4-rc7', 'Unexpected Linux release')
     image = out / 'Image'
     subprocess.run(['dumpimage', '-T', 'flat_dt', '-p', '0', '-o', image, fit], check=True)
     cmd = [args.qemu, '-M', 'artinchip-d21x-d213ecv-demo', '-display', 'none', '-serial', 'stdio',
@@ -36,11 +36,11 @@ def main():
         serial.write(b'booti 42000000 - ${fdtcontroladdr}\r')
         expect(b'Moving Image from 0x42000000 to 0x40200000')
         expect(b'Starting kernel')
-        expect(b'Linux version 6.18.67 ')
+        expect(b'Linux version 7.4-rc7 ')
         expect(b'SBI specification v3.0 detected')
         expect(b'rescue# ')
         serial.write(b'uname -r\r')
-        expect(b'\n6.18.67\r')
+        expect(b'\n7.4-rc7\r')
     print('D21x upstream RAM chain passed')
 
 

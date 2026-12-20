@@ -35,8 +35,6 @@ def main():
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--system-update', action='store_true',
                    help='Update SPL/U-Boot/env/logo/kernel/rootfs; preserve Recovery and device data')
-    p.add_argument('--vendor-linux510', action='store_true',
-                   help='Label and validate the rebuilt vendor Linux 5.10 system image')
     args = parser.parse_args()
     if args.command == 'pack':
         pack(args)

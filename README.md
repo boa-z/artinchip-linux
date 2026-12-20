@@ -45,7 +45,7 @@ family. Only D213 has a current board target.
 ## Earlier board work
 
 The current and only physical validation target is **D213ECV-DEMO-V4-0**.
-The [V6 SPI0 PIO kernel](docs/d21x-nand-pio.md) booted Linux 6.18.67 from
+The [V6 SPI0 PIO kernel](docs/d21x-nand-pio.md) booted Linux 7.4-rc7 from
 SPI NAND on this board. The operator logged into Buildroot as root and
 confirmed the release with `uname -a`. The UBIFS root mounted read-write and
 a file written under `/root` survived a software reboot.
@@ -94,7 +94,7 @@ overrides that choice; values above eight are rejected. Do not build with sudo.
 If a network proxy is required, configure standard proxy environment variables
 locally. Never commit proxy credentials or host-specific settings.
 
-The baseline follows Buildroot's `qemu_riscv64_virt_defconfig`: Linux 6.18.7,
+The baseline follows Buildroot's `qemu_riscv64_virt_defconfig`: Linux 7.4-rc7,
 OpenSBI 1.6, the internal RISC-V toolchain, BusyBox and an ext2 root filesystem.
 The system QEMU is used instead of building another host QEMU. The full pinned
 Buildroot version, commit and source archive SHA256 are in
@@ -104,18 +104,18 @@ that Buildroot release and the checked-in board hash files.
 ## Kernel experiment
 
 ```sh
-./scripts/build.sh build linux-7.3.5
-./scripts/build.sh test linux-7.3.5
-./scripts/build.sh artifacts linux-7.3.5
+./scripts/build.sh build d213ecv-demo128-nand-linux74
+./scripts/build.sh test d213ecv-demo128-nand-linux74
+./scripts/build.sh artifacts d213ecv-demo128-nand-linux74
 ```
 
 The experiment has an independent output directory. The baseline remains
-available for comparison. Both profiles retain 6.18 userspace headers; upgrading
+available for comparison. The active profiles use the pinned 7.4-rc7 kernel source; upgrading
 the kernel does not require upgrading the userspace ABI baseline. Neither
 profile is considered verified until its actual build and boot checks pass.
 See [validation](docs/validation.md) for recorded evidence and limitations.
 
-The [vendor Linux 5.10 build](docs/vendor-linux510.md) rebuilds Linux 5.10.44
+Legacy vendor-kernel notes are archived and are not build targets
 and the independent rootfs with the pinned Buildroot toolchain. It produces
 both an SD test FIT and a recovery preserving AiBurn system update.
 

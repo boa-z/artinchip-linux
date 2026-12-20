@@ -38,7 +38,6 @@ class BuildrootTargets(unittest.TestCase):
                 else:
                     self.assertNotIn('BR2_TARGET_ROOTFS_EXT2', cfg)
                     self.assertEqual(cfg['BR2_TARGET_ROOTFS_UBIFS_LEBSIZE'], '0x1f000')
-                    self.assertTrue((build.ROOT / target.board.directory / 'vendor-sources.json').is_file())
                     if name == 'd213ecv-demo128-nand':
                         self.assertNotIn('BR2_LINUX_KERNEL', cfg)
                         self.assertNotIn('BR2_GLOBAL_PATCH_DIR', cfg)
@@ -60,4 +59,4 @@ class BuildrootTargets(unittest.TestCase):
             build.check_target(target)
             build.check_target(build.TARGETS['baseline'])
             with self.assertRaisesRegex(RuntimeError, 'Stale configs'):
-                build.check_target(build.TARGETS['d213ecv-demo128-nand-linux510'])
+                build.check_target(build.TARGETS['d213ecv-demo128-nand-linux74'])

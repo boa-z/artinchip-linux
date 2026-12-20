@@ -9,7 +9,7 @@ host=output/d213ecv-demo128-nand/host
 export PATH="$PWD/$host/bin:$PWD/$host/sbin:$PATH"
 (cd artifacts/d21x && sha256sum -c SHA256SUMS)
 release=$(python3 -c 'import json; print(json.load(open("artifacts/d21x/manifest.json"))["linux"])')
-[[ $release =~ ^6\.18\.[0-9]+$ ]]
+[[ $release =~ ^7\.4-rc[0-9]+$ ]]
 "$python" scripts/build-vendor-boot.py --reference "$vendor" --host "$host" \
     --d21x-sbi "output/d21x-$release/sbi/platform/generic/firmware/fw_dynamic.bin"
 stage=$(mktemp -d artifacts/.brom.XXXXXXXX)

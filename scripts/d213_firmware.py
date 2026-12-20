@@ -225,7 +225,7 @@ def pack(args):
     parts = partitions()
     system_update = getattr(args, 'system_update', False)
     require(not system_update or args.kernel, 'System update requires a kernel FIT')
-    vendor510 = getattr(args, 'vendor_linux510', False)
+    vendor510 = False
     require(not vendor510 or system_update, 'Vendor Linux 5.10 requires a system update')
     pins = json.loads((BOARD / 'vendor-sources.json').read_text())
     brom = getattr(args, 'd21x_brom', None)
@@ -297,8 +297,7 @@ def pack(args):
                     'USB updater must use the original RAM environment')
             require(payloads.get('image.target.env') == environment['sha256'],
                     'NAND update must use the normal-boot environment')
-        filename = ('d213ecv-brom.img' if brom else 'd213ecv-linux510-system-update.img' if vendor510 else
-                    'd213ecv-linux618-system-update.img' if system_update else 'd213ecv-demo128-nand.img')
+        filename = ('d213ecv-brom.img' if brom else 'd213ecv-system-update.img' if system_update else 'd213ecv-demo128-nand.img')
         final = args.output / filename
         shutil.copyfile(image, final)
         shutil.copyfile(stage / 'image_cfg.json', args.output / 'image_cfg.json')
@@ -321,7 +320,7 @@ def pack(args):
                         usb_transfer='not_verified', ddr_training='not_verified')
     (args.output / 'firmware-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     if system_update:
-        guide = 'd21x-brom.md' if brom else 'vendor-linux510.md' if vendor510 else 'system-update.md'
+        guide = 'd21x-brom.md' if brom else 'system-update.md'
         if brom and 'diagnostic' in os_build:
             guide = 'd21x-rescue.md' if os_build['diagnostic'].get('rescue') else 'd21x-brom-trace.md'
         if brom and os_build.get('diagnostic', {}).get('nand_root'):
