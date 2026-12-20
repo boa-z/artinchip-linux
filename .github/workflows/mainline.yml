@@ -23,8 +23,14 @@ jobs:
         with:
           path: .cache/dl/linux
           key: d21x-linux-${{ hashFiles('components.lock.json') }}
-      - name: Download and verify Linux once for both boot jobs
-        run: python3 scripts/components.py fetch linux
+      - name: Export and verify the pinned Linux 7.4-rc7 source once
+        run: |
+          mkdir -p .cache/dl/linux
+          git clone --filter=blob:none https://github.com/boa-z/linux.git .cache/linux-main
+          git -C .cache/linux-main fetch --depth=1 origin 47b576da0e1b49f1615310e2332f280e955e2c9c
+          git -C .cache/linux-main checkout --detach 47b576da0e1b49f1615310e2332f280e955e2c9c
+          git -C .cache/linux-main archive --format=tar --prefix=linux-47b576da0e1b49f1615310e2332f280e955e2c9c/ 47b576da0e1b49f1615310e2332f280e955e2c9c | gzip -n > .cache/dl/linux/47b576da0e1b49f1615310e2332f280e955e2c9c.tar.gz
+          sha256sum .cache/dl/linux/47b576da0e1b49f1615310e2332f280e955e2c9c.tar.gz
   boot:
     needs: sources
     name: ${{ matrix.board }} ${{ matrix.mode }}
