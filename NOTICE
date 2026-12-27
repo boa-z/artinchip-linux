@@ -1,0 +1,8 @@
+Original scripts and documentation: MIT, Copyright 2026 boa-z.
+
+The AIC image and pinmux tools in tools/vendor/aic retain their Apache-2.0
+license and copyright notices. Their source revisions and digests are in
+tools/vendor/aic/sources.json.
+Research references retain their original licenses. Linux, BusyBox,
+OpenSBI, Buildroot and toolchain downloads are separately licensed;
+the repository's MIT license does not apply to them.

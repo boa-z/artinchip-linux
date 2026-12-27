@@ -1,0 +1,2 @@
+# Unified patch context has a mandatory leading space, including empty lines.
+*.patch whitespace=-space-before-tab,-blank-at-eol
