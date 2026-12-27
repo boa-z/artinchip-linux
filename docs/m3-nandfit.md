@@ -134,7 +134,7 @@ also reached the read-only UBIFS shell with this Linux fix.
 On a fresh host, run `scripts/d21x-mainline.sh import-inputs /path/to/d213ecv-brom.img`
 once with the local V7 Daily PIO image and adjacent `firmware-manifest.json`.
 Only the pinned boot resources, environment and root volume are cached under
-`.cache/d21x/brom-inputs`. Keep these vendor inputs local.
+`.cache/d21x/brom-inputs`. The current nightly uses the five stock USB components from the [board-tested image](d213-stock-usb.md).
 
 Build `scripts/d21x-modern.sh`, then run `scripts/d21x-mainline.sh` with
 `build`, `pack`, `verify`, `brom` and `test falcon QEMU ROM` in order.

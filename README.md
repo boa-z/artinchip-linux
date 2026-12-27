@@ -5,6 +5,8 @@ The Linux 7.5 merge window snapshot comes from [d21x/integration](https://github
 Its [upstream base](https://github.com/torvalds/linux/commit/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) predates v7.5-rc1 and reports 7.4.0.
 The smaller [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) series is for driver review and lacks the complete board DTS.
 
+The [D213ECV board run](docs/d213-stock-usb.md) records a full flash with the stock USB updater and a custom NAND boot chain, including the UBI reserve warning.
+
 | Component | Source or configuration | Output under output/ |
 | --- | --- | --- |
 | Buildroot and musl toolchain | [sources.lock.json](sources.lock.json), [configs](configs/) | d213ecv-demo128-nand/host/ |

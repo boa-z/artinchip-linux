@@ -42,7 +42,7 @@ See [the current D213 series](d213-p0.md) and [platform build](architecture.md).
 Use the project's host dependencies, `dtc`, `flex`, `bison`, `libssl-dev`,
 the firmware virtual environment and artinchip-flash 0.2.2. The BROM step
 uses [cached board inputs](m3-nandfit.md#reproduction).
-Do not publish its vendor DDR resources. The FIT build is independent of Luban.
+The FIT build is independent of Luban.
 
 ```sh
 scripts/d21x-mainline.sh build
