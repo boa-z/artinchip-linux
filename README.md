@@ -1,7 +1,8 @@
 # ArtInChip Linux
 
 The maintained board is D213ECV-DEMO-V4-0 with 128 MiB DDR3 and 128 MiB SPI NAND.
-Linux 7.4.0-rc7 comes from [d21x/integration](https://github.com/boa-z/linux/tree/d21x/integration).
+The Linux 7.5 merge window snapshot comes from [d21x/integration](https://github.com/boa-z/linux/tree/d21x/integration).
+Its [upstream base](https://github.com/torvalds/linux/commit/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) predates v7.5-rc1 and reports 7.4.0.
 The smaller [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) series is for driver review and lacks the complete board DTS.
 
 | Component | Source or configuration | Output under output/ |
