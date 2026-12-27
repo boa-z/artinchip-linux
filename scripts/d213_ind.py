@@ -97,17 +97,27 @@ def trees(out, linux):
                     'read-only'], check=True)
     subprocess.run(['fdtput', '-t', 's', dtb, WDT, 'status', 'okay'], check=True)
 
-def fit_images(out, linux, uboot):
-    # Build a standalone inner Linux FIT and the outer SBI/U-Boot FIT.
+def fit_images(out, linux, uboot, fit_dir=None):
     image = linux / 'arch/riscv/boot/Image'
-    (out / 'Image.gz').write_bytes(gzip.compress(image.read_bytes(), compresslevel=9, mtime=0))
-    shutil.copyfile(linux / 'arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb', out / 'd213ecv.dtb')
-    shutil.copyfile(out / 'd213ecv.dtb', out / 'd213ecv-rw.dtb')
+    if fit_dir:
+        # Use the board DTs with the NAND layout and rootfs policy.
+        for name in ('Image.gz', 'd213ecv.dtb', 'd213ecv-rw.dtb'):
+            shutil.copyfile(fit_dir / name, out / name)
+        require(gzip.decompress((out / 'Image.gz').read_bytes()) == image.read_bytes(),
+                'Board FIT and Linux build differ')
+    else:
+        (out / 'Image.gz').write_bytes(gzip.compress(image.read_bytes(), compresslevel=9, mtime=0))
+        shutil.copyfile(linux / 'arch/riscv/boot/dts/artinchip/d213ecv-demo-v4-0.dtb', out / 'd213ecv.dtb')
+        shutil.copyfile(out / 'd213ecv.dtb', out / 'd213ecv-rw.dtb')
     (out / 'linux.its').write_text((SRC / 'linux.its').read_text())
     subprocess.run(['mkimage', '-f', out / 'linux.its', out / 'linux.itb'], cwd=out, check=True)
     shutil.copyfile(uboot / 'u-boot.dtb', out / 'opensbi.dtb')
     subprocess.run(['fdtput', '-t', 's', out / 'opensbi.dtb',
                     '/soc/interrupt-controller@20000000', 'compatible', 'thead,c900-plic'], check=True)
+    if fit_dir:
+        from d213_proper import _control_dtb
+        control = out / 'opensbi.dtb'
+        control.write_bytes(_control_dtb(control.read_bytes(), _Tree((fit_dir / 'opensbi.dtb').read_bytes())))
     shutil.copyfile(uboot / 'u-boot.bin', out / 'u-boot.bin')
     shutil.copyfile(uboot / 'u-boot.dtb', out / 'u-boot-control.dtb')
     (out / 'standalone.its').write_text((SRC / 'standalone.its').read_text())
@@ -122,7 +132,7 @@ def fit_images(out, linux, uboot):
  images {
   opensbi { description = "OpenSBI generic"; data = /incbin/("fw_dynamic.bin"); type = "firmware"; arch = "riscv"; os = "opensbi"; compression = "none"; load = <0x40000000>; entry = <0x40000000>; hash-1 { algo = "sha256"; }; };
   linux-fit { description = "Linux FIT for bootm"; data = /incbin/("linux.itb"); type = "firmware"; arch = "riscv"; os = "linux"; compression = "none"; load = <0x41200000>; hash-1 { algo = "sha256"; }; };
-  uboot { description = "U-Boot 2026.10"; data = /incbin/("u-boot.bin"); type = "standalone"; arch = "riscv"; os = "u-boot"; compression = "none"; load = <0x40200000>; entry = <0x40200000>; hash-1 { algo = "sha256"; }; };
+  uboot { description = "U-Boot Proper"; data = /incbin/("u-boot.bin"); type = "standalone"; arch = "riscv"; os = "u-boot"; compression = "none"; load = <0x40200000>; entry = <0x40200000>; hash-1 { algo = "sha256"; }; };
   fdt-1 { description = "OpenSBI control DTB"; data = /incbin/("opensbi.dtb"); type = "flat_dt"; arch = "riscv"; compression = "none"; load = <0x44000000>; hash-1 { algo = "sha256"; };
   };
  };
@@ -152,7 +162,7 @@ def build(args):
     with tempfile.TemporaryDirectory(dir=root / 'output') as temp:
         out = Path(temp)
         shutil.copyfile(sbi / 'fw_dynamic.bin', out / 'fw_dynamic.bin')
-        fit_images(out, linux, uboot)
+        fit_images(out, linux, uboot, args.linux_fit_dir)
         proper_env(out)
         # Explicitly imported USB updaters remain isolated from NAND targets.
         inputs = Path(args.updaters).resolve()
@@ -167,12 +177,13 @@ def build(args):
             'image.target.kernel': (out / 'kernel.itb').read_bytes(),
             'image.target.spl': nand_image((uboot / 'tpl/u-boot-tpl.bin').read_bytes(),
                                           (uboot / 'spl/u-boot-spl.bin').read_bytes()),
-            'image.target.uboot': up['image.updater.uboot'],
+            'image.target.uboot': (out / 'uboot.itb').read_bytes(),
             'image.target.env': (out / 'env.bin').read_bytes(),
-            'image.target.logo': up['image.updater.logo'],
+            'image.target.logo': (out / 'logo.itb').read_bytes(),
             'image.target.falcon': (out / 'd213ecv.dtb').read_bytes(),
         }
         check_rootfs(rootfs)
+        check_targets(payloads)
         image = encode(payloads, args.version)
         destination = root / args.output
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -192,6 +203,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--uboot', required=True)
     parser.add_argument('--linux', required=True)
+    parser.add_argument('--linux-fit-dir', type=Path, help='Board Falcon FIT directory')
     parser.add_argument('--sbi', required=True)
     parser.add_argument('--rootfs', required=True)
     parser.add_argument('--updaters', required=True)
