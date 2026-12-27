@@ -16,10 +16,13 @@ Use a Linux host with Python 3.11 or newer. Run as an ordinary user from this ch
 
 ~~~sh
 scripts/host-deps.sh --install
-scripts/nightly.sh
+make image
+make verify
 ~~~
 
 The image, manifest and SHA256SUMS are in `artifacts/nightly/`. The build downloads the verified board release once to extract the five stock USB components. It builds all seven NAND targets locally. See the [development guide](docs/development.md) for offline inputs and emulator tests.
+
+Run `make check` for host tests and `make upstream` for the [Linux driver review workflow](docs/development.md#linux-driver-review). Run `make help` for individual build stages.
 
 ## Source map
 

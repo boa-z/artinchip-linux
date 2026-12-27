@@ -8,9 +8,26 @@ python3 -m venv .cache/firmware-venv
 .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
 ~~~
 
+Run `make check` for shell syntax, DDR host tests and Python tests. Tests that corrupt a real FIT run after `make kernel`. The incremental targets `make rootfs`, `make kernel` and `make firmware` each include the preceding stage. CI uses `make assemble` after testing the default firmware. Run `make verify` to validate the packaged image and checksums.
+
+## Linux driver review
+
+The [review lock](../upstream.lock.json) pins the base, tip and patch count for d21x/mainline. Update all three after a rebase. Board builds use the [integration pins](../components.lock.json) independently.
+
+~~~sh
+sudo apt-get install gcc-riscv64-linux-gnu libelf-dev
+python3 -m venv .cache/dtvenv
+.cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
+make upstream
+~~~
+
+Set `UPSTREAM_SOURCE` to a local Git repository for offline fetching and `CROSS_COMPILE` to an absolute toolchain prefix if needed. The checker verifies linear history and whitespace, replays the mbox against the base and compares the resulting tree. It compiles changed drivers with W=1 using [the review configuration](../configs/upstream.config) and validates changed binding documents with dt-doc-validate.
+
+Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Strict checkpatch findings are advisory. Review them before submission. Full board DT validation and boot tests run on the integration kernel.
+
 ## Image and release workflow
 
-Run `scripts/nightly.sh` from the repository root with the default PIO profile. Use JOBS=1 through 8. A cold build needs Git and HTTPS access. LINUX_SOURCE and UBOOT_SOURCE can point to local Git repositories containing the locked commits. D213_UPDATERS can point to a directory containing the five original image.updater.* files. Their hashes must match the board lock. The default path extracts only those files from the SHA256-checked board release.
+Run `make image` from the repository root with the default PIO profile. Use JOBS=1 through 8. A cold build needs Git and HTTPS access. LINUX_SOURCE and UBOOT_SOURCE can point to local Git repositories containing the locked commits. D213_UPDATERS can point to a directory containing the five original image.updater.* files. Their hashes must match the board lock. The default path extracts only those files from the SHA256-checked board release.
 
 ~~~sh
 (cd artifacts/nightly && sha256sum -c SHA256SUMS)
@@ -19,7 +36,7 @@ python3 scripts/firmware.py verify --full-falcon artifacts/nightly/*.img
 
 The image contains five RAM components, image.info and seven NAND targets. The NAND bootloader is built independently of the stock USB updater. Keep the read-only root policy when comparing with the board baseline. UBIFS UUIDs can vary between builds. Compare the per-component hashes in the manifest.
 
-The main workflow runs on code pushes, pull requests, manual dispatch and daily at 18:17 UTC (02:17 China time the following day). Only the main branch in the project repository can update the rolling [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly). Both matrix jobs must succeed. The publisher checks the commit and image digest, then uploads the tested files without rebuilding. The fixed board release stays available.
+The main workflow runs on code pushes, pull requests, manual dispatch and daily at 18:17 UTC (02:17 China time the following day). Only the main branch in the project repository can update the rolling [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly). Host checks, the Linux driver job and both board jobs must pass. The publisher checks the commit and image digest, then uploads the tested files without rebuilding. The fixed board release stays available.
 
 | CI path | What it checks |
 |---|---|

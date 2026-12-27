@@ -18,6 +18,9 @@ policy; do not create PRs or merge branches without authorization.
 
 ## Upstream patches
 
+Run `make upstream` using the [driver review workflow](docs/development.md#linux-driver-review).
+Review every patch and its checkpatch findings. CI never adds sign-offs or sends patches.
+
 Research the current upstream implementation before reusing vendor code. Identify
 the correct subsystem and maintainers using the upstream `MAINTAINERS` file and
 `scripts/get_maintainer.pl`. Read Linux `Documentation/process/submitting-patches.rst`,

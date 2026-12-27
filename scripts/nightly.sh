@@ -3,16 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export SOURCE_DATE_EPOCH=1767225600 LC_ALL=C TZ=UTC
+for option in D21X_{SPI_DMA,TEST_SD_WRITE,LVDS,DISPLAY_TEST,BOARD_IO,TOUCH,PM,VE,GE,PRELOAD_ONLY}; do
+    if [[ ${!option:-0} != 0 ]]; then
+        echo "Unset $option for the default PIO image" >&2
+        exit 2
+    fi
+done
+if [[ -n ${LINUX_BUNDLE:-} || -n ${BSP_OUT:-} ]]; then
+    echo 'Unset LINUX_BUNDLE and BSP_OUT for the standard output layout' >&2
+    exit 2
+fi
 case "${1:-build}" in
-    build)
-        scripts/build.sh check-targets
-        scripts/build.sh build
-        scripts/d21x-mainline.sh build
-        scripts/d21x-mainline.sh pack
-        scripts/d21x-mainline.sh verify
-        scripts/d21x-modern.sh
-        scripts/d21x-mainline.sh falcon-fit
-        ;;
+    build) make firmware ;;
     assemble) ;; # CI has already built and tested the default profile.
     *) echo 'Usage: scripts/nightly.sh [build|assemble]' >&2; exit 2 ;;
 esac
