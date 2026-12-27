@@ -10,20 +10,31 @@ python3 -m venv .cache/firmware-venv
 
 Run `make check` for shell syntax, DDR host tests and Python tests. Tests that corrupt a real FIT run after `make kernel`. The incremental targets `make rootfs`, `make kernel` and `make firmware` each include the preceding stage. CI uses `make assemble` after testing the default firmware. Run `make verify` to validate the packaged image and checksums.
 
+## P0 serial console
+
+Run `make p0` from the repository root. The build selects the exact kernel in [upstream.lock.json](../upstream.lock.json), compiles the in-tree D213ECV DTB and links a BusyBox initramfs into Image. The custom NAND boot chain and five stock USB components use the same pins as nightly. `make p0-assemble` reuses Buildroot, OpenSBI and NAND U-Boot after a full build. Set `D21X_QEMU` to the patched emulator path to exercise the final image automatically.
+
+The CI artifact `d213ecv-p0` contains the image, source manifest and SHA256SUMS. This is a full disk upgrade. It replaces the seven NAND targets, including the UBIFS volume. P0 runs from RAM and has no Linux storage driver. Use the integration image to restore UBIFS boot.
+
+1. Check `sha256sum -c SHA256SUMS` in `artifacts/p0/`. Inspect `artinchip-flash burn d213ecv-p0.img --plan --json` for all 13 entries before flashing with AiBurn.
+2. Connect the debug UART at 115200 8N1. Capture the entire USB upgrade, reset and power-on boot. Look for `D213ECV P0 initramfs` and a root shell.
+3. Run `uname -r`, `cat /proc/interrupts`, `ls /dev/gpiochip*` and `cat /sys/kernel/debug/clk/clk_summary`. Check that ttyS0 uses source 76 and its count advances with input. Record the board revision and image hash with the log.
+4. The QEMU smoke test injects rising and falling edges on PF15. It verifies Linux GPIO v2 event order and confirms that offset 31 is unavailable. Physical edge and level tests require a verified free pad and an external signal source.
+
 ## Linux driver review
 
 The [review lock](../upstream.lock.json) pins the base, tip and patch count for d21x/mainline. Update all three after a rebase. Board builds use the [integration pins](../components.lock.json) independently.
 
 ~~~sh
-sudo apt-get install gcc-riscv64-linux-gnu libelf-dev
+sudo apt-get install gcc-riscv64-linux-gnu clang libelf-dev
 python3 -m venv .cache/dtvenv
 .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
-make upstream
+P0_CLANG=clang make upstream
 ~~~
 
 Set `UPSTREAM_SOURCE` to a local Git repository for offline fetching and `CROSS_COMPILE` to an absolute toolchain prefix if needed. The checker verifies linear history and whitespace, replays each exported patch and compares every intermediate Git tree. It builds changed drivers with `W=1e` using [the review configuration](../configs/upstream.config). It runs yamllint and dt-doc-validate on changed schemas, builds their examples with `dt_binding_check` and validates the compiled examples again with `dt-validate`.
 
-Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Checkpatch errors fail the build except missing DCO sign-offs. Authors must certify their own patches before submission. Review warnings and style findings in context. See the [D21x submission plan](../CONTRIBUTING.md#d21x-linux-series). Full board DT validation and boot tests run on the integration kernel.
+Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Checkpatch errors fail the build except missing DCO sign-offs. Authors must certify their own patches before submission. Review warnings and style findings in context. See the [D21x submission plan](../CONTRIBUTING.md#d21x-linux-series). The review job also builds Image, checks the D213ECV DTB with CHECK_DTBS and dt-validate, and compiles both drivers under RISC-V defconfig. P0_CLANG enables a second compiler pass. The PIO job boots both the candidate and the integration image. The per-patch recipient suggestions in maintainers.txt require review before use.
 
 ## Image and release workflow
 
@@ -40,6 +51,7 @@ The main workflow runs on code pushes, pull requests, manual dispatch and daily 
 
 | CI path | What it checks |
 |---|---|
+| P0 candidate | NAND boot to RAM shell, UART RX/TX, PLIC and GPIO edge events |
 | PIO and full image | CPU-driven SPI FIFO, U-Boot nandfit reread, device qtests, complete image, TPL NAND fixtures, USB upgrade entry, custom NAND SPL, root login, flash plan |
 | SPI RX DMA | Linux requests DMA channels for SPI0, boots the preloaded FIT and verifies DMA completion counts during NAND readback. Includes FIFO recovery and removable SD write tests |
 

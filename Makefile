@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-.PHONY: help check rootfs kernel firmware image assemble verify upstream
+.PHONY: help check rootfs kernel firmware image assemble verify upstream p0 p0-assemble
 
 help:
 	@echo 'check     Run host tests and syntax checks'
@@ -9,11 +9,14 @@ help:
 	@echo 'image     Build the full PIO NAND image with the stock USB updater'
 	@echo 'assemble  Package an already tested default firmware build'
 	@echo 'verify    Check the full image and checksums'
-	@echo 'upstream  Replay and compile the pinned Linux driver series'
+	@echo 'upstream  Check Linux patches, build Image and validate the D213 DTB'
+	@echo 'p0        Build the upstream candidate with a BusyBox RAM shell'
+	@echo 'p0-assemble  Reuse the built rootfs, NAND U-Boot and OpenSBI for P0'
 
 check:
 	python3 -m compileall -q scripts tests
 	@set -e; for script in scripts/*.sh; do bash -n "$$script"; done
+	sh -n scripts/p0-init
 	firmware/d213-ddr/tests/run.sh
 	python3 -m unittest discover -s tests
 
@@ -43,3 +46,17 @@ verify:
 
 upstream:
 	scripts/check-upstream.sh
+
+p0: rootfs
+	scripts/d21x-modern.sh opensbi
+	scripts/build-nand.sh
+	$(MAKE) p0-assemble
+
+p0-assemble: export CROSS_COMPILE := $(CURDIR)/output/d213ecv-demo128-nand/host/bin/riscv64-linux-
+p0-assemble: export PATH := $(CURDIR)/output/d213ecv-demo128-nand/host/bin:$(CURDIR)/output/d213ecv-demo128-nand/host/sbin:$(PATH)
+p0-assemble: export SOURCE_DATE_EPOCH := 1767225600
+p0-assemble:
+	scripts/check-upstream.sh --p0
+	python3 scripts/nightly.py --p0
+	cd artifacts/p0 && sha256sum -c SHA256SUMS
+	@if [ -n "$$D21X_QEMU" ]; then python3 scripts/nightly_smoke.py --p0 "$$D21X_QEMU"; fi

@@ -3,6 +3,7 @@
 """Exercise the downloaded USB stage and NAND SPL from the final image."""
 import argparse
 from pathlib import Path
+import socket
 import struct
 import subprocess
 import tempfile
@@ -14,11 +15,13 @@ from d213_ind import check_targets, check_updater
 from d213_spl_test import install_root, spl_entry
 from d21x_console import console
 from d21x_nand import install
-from nightly import BOOT, COMPONENTS, NAME, ROOT
+from components import LOCK as COMPONENTS
+from nightly import BOOT, NAME, ROOT
 
 
-def smoke(qemu, tpl_only):
-    image = (ROOT / 'artifacts/nightly' / (NAME + '.img')).read_bytes()
+def smoke(qemu, tpl_only, p0=False):
+    path = 'p0/d213ecv-p0.img' if p0 else 'nightly/' + NAME + '.img'
+    image = (ROOT / 'artifacts' / path).read_bytes()
     audit(image)
     parts = {c.name: c.payload for c in parse_aiburn(image)[1]}
     check_updater(parts)
@@ -56,9 +59,35 @@ def smoke(qemu, tpl_only):
                '-device', 'w25n01gv,bus=qspi0,drive=nand',
                '-device', f'loader,file={folder}/spl.bin,addr=0x42000100,force-raw=on',
                '-device', f'loader,file={spl_entry(folder)},cpu-num=0']
-        with console(cmd, timeout=300, reject=(b'failed to boot', b'Kernel panic', b'Unhandled exception')) as (expect, serial):
+        if p0:
+            cmd += ['-qtest', f'unix:{folder}/gpio.sock,server=on,wait=off', '-qtest-log', '/dev/null']
+        reject = (b'failed to boot', b'Kernel panic', b'Unhandled exception',
+                  b'ERROR: reserving fdt', b'OVERLAP DETECTED', b'job control turned off', b'PF15 event', b'GPIO setup:')
+        with console(cmd, timeout=300, reject=reject) as (expect, serial):
             expect(b'Trying to boot from SPI NAND')
             expect(b'Starting kernel')
+            if p0:
+                expect(b'D213ECV P0 initramfs ')
+                expect(b'# ')
+                serial.write(b'uname -r\r')
+                expect(b'-d213-p0\r')
+                serial.write(b'cat /proc/interrupts\r')
+                expect(b'76 Level')
+                expect(b'# ')
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.settimeout(5)
+                    sock.connect(str(folder / 'gpio.sock'))
+                    with sock.makefile('rb') as reply:
+                        # QEMU uses 32 lines per bank. PF15 is Linux offset 95.
+                        for level, event in ((0, b'armed'), (1, b'rising'), (0, b'falling')):
+                            sock.sendall(f'set_irq_in /machine/soc/gpio pin-in 175 {level}\n'.encode())
+                            require(reply.readline().strip() == b'OK', 'PF15 injection failed')
+                            if event == b'armed':
+                                serial.write(b'p0-gpio\r')
+                            expect(b'PF15 ' + event)
+                expect(b'# ')
+                print('P0 image boot passed')
+                return
             expect(b'Starting Buildroot on read-only ubi0:rootfs')
             expect(b'artinchip-linux login:')
             serial.write(b'root\r')
@@ -71,6 +100,7 @@ def smoke(qemu, tpl_only):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tpl-only', action='store_true')
+    parser.add_argument('--p0', action='store_true')
     parser.add_argument('qemu')
     args = parser.parse_args()
-    smoke(args.qemu, args.tpl_only)
+    smoke(args.qemu, args.tpl_only, args.p0)

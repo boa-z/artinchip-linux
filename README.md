@@ -24,6 +24,10 @@ The image, manifest and SHA256SUMS are in `artifacts/nightly/`. The build downlo
 
 Run `make check` for host tests and `make upstream` for the [Linux driver review workflow](docs/development.md#linux-driver-review). Run `make help` for individual build stages.
 
+## Test the Linux submission candidate
+
+Run `make p0` to build [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) with an embedded BusyBox shell. The full flash image is `artifacts/p0/d213ecv-p0.img`. It rewrites the NAND targets, including rootfs. Linux boots into RAM with UART0 and GPIO enabled. Use [the validation guide](docs/development.md#p0-serial-console) for the board and emulator checks. The nightly image continues to use the integration kernel and UBIFS.
+
 ## Source map
 
 | Component | Source and configuration |

@@ -31,11 +31,11 @@ jobs:
       - name: Install Linux driver build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-linux-gnu flex bison libssl-dev libelf-dev bc python3-venv
+          sudo apt-get install -y gcc-riscv64-linux-gnu clang flex bison libssl-dev libelf-dev bc python3-venv
           python3 -m venv .cache/dtvenv
           .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
-      - name: Replay Linux patches, compile drivers and validate bindings
-        run: make upstream
+      - name: Replay Linux patches, build the kernel and validate the board DTB
+        run: P0_CLANG=clang make upstream
       - name: Save patch series and review findings
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -166,6 +166,22 @@ jobs:
         with:
           name: d213ecv-nightly
           path: artifacts/nightly/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Boot the P0 candidate from NAND into its own initramfs
+        if: matrix.mode == 'pio'
+        env:
+          D21X_QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
+        run: |
+          make p0-assemble
+          .cache/flash/usr/bin/artinchip-flash burn artifacts/p0/d213ecv-p0.img --plan --json > output/p0-plan.json
+          jq -e '.mode == 0 and (.components | length == 13 and all(.selected))' output/p0-plan.json
+      - name: Save the tested P0 image separately from nightly
+        if: matrix.mode == 'pio'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: d213ecv-p0
+          path: artifacts/p0/
           if-no-files-found: error
           retention-days: 7
       - name: Check watchdog expiry and a disposable SD card

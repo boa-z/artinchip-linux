@@ -117,6 +117,13 @@ def fit_images(out, linux, uboot, fit_dir=None):
         from d213_proper import _control_dtb
         control = out / 'opensbi.dtb'
         control.write_bytes(_control_dtb(control.read_bytes(), _Tree((fit_dir / 'opensbi.dtb').read_bytes())))
+    else:
+        # OpenSBI inserts its actual firmware reservations during handoff.
+        control = out / 'opensbi.dtb'
+        subprocess.run(['fdtput', '-r', control, '/reserved-memory/firmware@40000000',
+                        '/reserved-memory/firmware@47fe0000'], check=True)
+        subprocess.run(['fdtput', '-p', '-t', 'x', control, '/reserved-memory/aic-logo@47700000',
+                        'reg', '0', '47700000', '0', '258000'], check=True)
     shutil.copyfile(uboot / 'u-boot.bin', out / 'u-boot.bin')
     shutil.copyfile(uboot / 'u-boot.dtb', out / 'u-boot-control.dtb')
     (out / 'standalone.its').write_text((SRC / 'standalone.its').read_text())

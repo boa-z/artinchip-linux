@@ -27,7 +27,7 @@ D211 和 D213 按同一 **D21x** 系列开发和维护。Linux 板级集成使�
 | `artinchip,d21x-sdmc` | `artinchip,d213-sdmc` | `artinchip-d21x-sdmc.c`、`MMC_ARTINCHIP_D21X` |
 | `artinchip,d21x-spi` | `artinchip,d213-spi` | 复用 `spi-sun6i.c`，按具体型号选择变体 |
 
-Linux 的 `include/dt-bindings/clock/artinchip,d213-cmu.h` 为时钟和复位共用编号。`D213_GPIO`、`D213_UART0`、`D213_SPI0`、`D213_DMA`、`D213_SDMC1` 依次固定为 **0、1、2、3、4**。后续扩展保留已有编号。U-Boot 兼容旧 `artinchip,d21x-cmu` 和 `artinchip,d21x-spi`，新 DT 使用具体型号。只有旧驱动可以正确处理新硬件且 binding 允许时，才加入 fallback。
+`d21x/mainline` 首批只公开 GPIO 和 UART0 时钟。`d21x/integration` 的 `include/dt-bindings/clock/artinchip,d213-cmu.h` 为时钟和复位共用编号。`D213_GPIO`、`D213_UART0`、`D213_SPI0`、`D213_DMA`、`D213_SDMC1` 依次固定为 **0、1、2、3、4**。后续扩展保留已有编号。U-Boot 兼容旧 `artinchip,d21x-cmu` 和 `artinchip,d21x-spi`，新 DT 使用具体型号。只有旧驱动可以正确处理新硬件且 binding 允许时，才加入 fallback。
 
 ## D211 与 D213 的封装资源
 
