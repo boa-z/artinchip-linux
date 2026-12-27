@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV Linux 6.18.67 RAM rescue / 内存救援版
 
 For the D213ECV-DEMO-V4-0 with the existing D21x BROM boot chain. The board

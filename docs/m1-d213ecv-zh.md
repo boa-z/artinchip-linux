@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV-DEMO-V4-0 操作说明
 
 唯一实板目标是 **D213ECV-DEMO-V4-0**。`d211_demo128_nand` 是原厂遗留配置名，

@@ -1,6 +1,6 @@
 # ArtInChip Linux 平台集成
 
-构建入口是仓库根目录的 Buildroot `BR2_EXTERNAL`。D213 主线使用 Buildroot 生成交叉工具链、用户空间与 UBIFS，Linux、OpenSBI 和 U-Boot 分开构建。QEMU virt 的 Buildroot 基线、5.10 和 6.18 对照配置保留原命令。新的 D21x 硬件工作使用 [Linux d213/p0](https://github.com/boa-z/linux/tree/d213/p0)。
+Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot 各自独立构建。D213ECV 板级源码来自 [d21x/integration](https://github.com/boa-z/linux/tree/d21x/integration)，以 [components.lock.json](../components.lock.json) 为准。
 
 | 层级 | 代码或数据 | 负责的决定 |
 | --- | --- | --- |

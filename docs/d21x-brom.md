@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV BROM candidate / 从 USB 启动 ROM 烧录
 
 `d213ecv-brom.img` is for D213ECV-DEMO-V4-0, 128 MiB DDR3 and 128 MiB

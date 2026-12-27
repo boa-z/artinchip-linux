@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV V7 Daily PIO / 实板 NAND 启动
 
 D213ECV-DEMO-V4-0 only. V6 has passed a physical reboot and persistence

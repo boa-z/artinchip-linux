@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # M2: D213ECV Linux 6.18 early boot / 早期启动调试
 
 Physical target: **ArtInChip D213ECV-DEMO-V4-0**, 128 MiB DDR3 and

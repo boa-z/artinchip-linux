@@ -1,7 +1,7 @@
 # Pinned component builds
 
 `components.lock.json` records the repository, commit and SHA256 of each
-GitHub source archive. Buildroot keeps its own `sources.lock.json`.
+source archive. Linux uses git archive with a linux-<commit>/ prefix and gzip -n. Set LINUX_SOURCE to use a local Git object store on cache misses. OpenSBI and U-Boot use GitHub archives. Buildroot keeps its own `sources.lock.json`.
 Run from the repository root as a normal user with Python 3.11+, curl and
 GNU tar. The following commands print only the revision, verified archive
 path or extracted source path on standard output.
@@ -12,8 +12,7 @@ python3 scripts/components.py fetch u-boot
 python3 scripts/components.py prepare opensbi "$PWD/output/experiment/src"
 ```
 
-`COMPONENT_CACHE` overrides `.cache/dl`. With the default cache, old
-`.cache/d21x` archives remain usable offline. A checksum mismatch stops the
+`COMPONENT_CACHE` overrides `.cache/dl`. A checksum mismatch stops the
 build. Check the pin and remove the damaged archive before retrying. Each
 `prepare` rechecks the archive and reuses an existing source directory for
 that revision. Use a fresh work directory for a clean build because local

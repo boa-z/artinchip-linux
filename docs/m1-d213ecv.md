@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # M1: D213ECV-DEMO-V4-0 NAND bring-up
 
 The only physical validation target is **ArtInChip D213ECV-DEMO-V4-0**.

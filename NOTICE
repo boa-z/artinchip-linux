@@ -1,18 +1,8 @@
 Original scripts and documentation: MIT, Copyright 2026 boa-z.
 
-configs/qemu_riscv64*_defconfig and board/qemu/patches/*/*.hash are derived
-from Buildroot 2026.08.1 (GPL-2.0-or-later). Their upstream source is
-https://github.com/buildroot/buildroot/tree/7fdeadb3b9f12f78e5fccca914d7fef47090ab9a
-at configs/qemu_riscv64_virt_defconfig and board/qemu/patches/.
-The Linux 7.3.5 hash is from the kernel.org published checksum list.
-The corresponding license text is in LICENSES/GPL-2.0-or-later.txt.
-
-M0 incorporates no Luban or d211-linux-6.18 source code. M1 includes selected
-board DTS files (GPL-2.0-or-later OR X11), a vendor pin encoding compatibility
-definition (GPL-2.0-or-later), and unmodified AIC image/pinmux tools (Apache-2.0).
-Copyright notices remain in the files. Exact origins, hashes and modifications
-are recorded in board/artinchip/d213ecv-demo128-nand/vendor-sources.json.
-Other reference sources are imported into ignored caches only.
+The AIC image and pinmux tools in tools/vendor/aic retain their Apache-2.0
+license and copyright notices. Their source revisions and digests are in
+tools/vendor/aic/sources.json.
 Research references retain their original licenses. Linux, BusyBox,
 OpenSBI, Buildroot and toolchain downloads are separately licensed;
 the repository's MIT license does not apply to them.

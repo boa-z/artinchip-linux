@@ -35,6 +35,8 @@ Stop on any error. Reset restores the installed boot path. Do not save the envir
 
 ## Current build
 
+Use the [BSP build instructions](../README.md) for Linux 7.4.0-rc7. Earlier serial results above apply to rc6.
+
 See [the current D213 series](d213-p0.md) and [platform build](architecture.md). The current kernel includes SPI NAND and SD support. The initial RAM measurements and M3.2 configuration below are historical.
 
 Use the project's host dependencies, `dtc`, `flex`, `bison`, `libssl-dev`,

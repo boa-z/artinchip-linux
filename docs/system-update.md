@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV single-file system update / 单镜像系统更新
 
 This package targets the existing **D213ECV-DEMO-V4-0**, 128 MiB SPI NAND,

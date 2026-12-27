@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # Hardware research and upstream strategy
 
 ## Scope and reference snapshots

@@ -8,7 +8,7 @@ Developer Certificate of Origin: <https://developercertificate.org/>.
 For platform changes, run host checks, build the affected profile, execute its
 QEMU smoke test and inspect the collected manifest. Keep a passing baseline when
 investigating another kernel. Report failures without treating experiments as
-verified support. CI runs both profiles independently and preserves failure logs.
+verified support. CI runs PIO and RX DMA jobs and uploads the default FIT and UBIFS.
 
 Before pushing, inspect `git diff --check`, the complete staged diff and the file
 list. Never commit build trees, SDK sources, credentials or private host settings.

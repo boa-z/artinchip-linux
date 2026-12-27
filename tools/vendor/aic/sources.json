@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/boa-z/luban",
+  "commit": "6812c56d060c7e88e5e5e831a7c915227485b788",
+  "files": [
+    {
+      "path": "tools/vendor/aic/mk_image.py",
+      "upstream_path": "tools/scripts/mk_image.py",
+      "sha256": "920da4478acec40e0583b6a49c8dc22901a8b2be784e156733b316e64a5215c2",
+      "license": "Apache-2.0"
+    },
+    {
+      "path": "tools/vendor/aic/pinmux_check.py",
+      "upstream_path": "tools/scripts/pinmux_check.py",
+      "sha256": "f126954b89f2829333af7e25918d041070bfbd2bfb6ed8a657f7b13883d16768",
+      "license": "Apache-2.0"
+    }
+  ]
+}

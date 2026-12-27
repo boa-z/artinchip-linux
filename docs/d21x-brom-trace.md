@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV-DEMO-V4-0 BROM diagnostic / BROM 诊断镜像
 
 For the 128 MiB DDR3 / W25N01GV board already reaching `Starting kernel ...`

@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # M0 validation
 
 M0 baseline evidence was collected on 2026-11-17. Hardware bring-up has separate

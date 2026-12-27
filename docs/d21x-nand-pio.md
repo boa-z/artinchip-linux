@@ -1,3 +1,5 @@
+> Historical record. For supported builds see the [current instructions](../README.md).
+
 # D213ECV V6 NAND boot / 从现有 NAND 启动
 
 For D213ECV-DEMO-V4-0 with the D21x BROM boot chain and the Buildroot
