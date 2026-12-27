@@ -21,7 +21,7 @@ if ! command -v "${CROSS_COMPILE}gcc" >/dev/null; then
 fi
 report=$out/report
 mkdir -p "$report"
-rm -f "$report"/{d21x.mbox,series.txt,checkpatch.log,bindings.log,build.log,kernel.config,upstream.lock.json}
+rm -f "$report"/{d21x.mbox,series.txt,checkpatch.log,bindings.log,examples.log,build.log,kernel.config,upstream.lock.json}
 cp "$root/upstream.lock.json" "$report/"
 if [[ ! -d $src/.git ]]; then git init -q "$src"; fi
 cd "$src"
@@ -35,16 +35,24 @@ test -z "$(git status --porcelain)" || { echo 'Dirty upstream build checkout' >&
 git checkout -q --detach "$tip"
 git diff --check "$base" "$tip"
 git log --check --format= "$base..$tip"
-git format-patch --stdout --no-signature --full-index --binary "$base..$tip" > "$report/d21x.mbox"
 # Apply the exported series to an isolated index, including mode changes.
 export GIT_INDEX_FILE=$out/replay.index
 trap 'rm -f "$out/replay.index"' EXIT
 git read-tree "$base"
-git apply --cached "$report/d21x.mbox"
+index=0
+while read -r commit; do
+    index=$((index + 1))
+    git format-patch -1 --subject-prefix="PATCH $index/$count" --stdout --no-signature --full-index --binary "$commit" |
+        tee -a "$report/d21x.mbox" | git apply --cached
+    if [[ $(git write-tree) != "$(git rev-parse "$commit^{tree}")" ]]; then
+        echo "Patch replay diverged at $commit" >&2
+        exit 1
+    fi
+done < <(git rev-list --reverse "$base..$tip")
 test "$(git write-tree)" = "$(git rev-parse "$tip^{tree}")"
 unset GIT_INDEX_FILE
 git log --reverse --format='%H %s' "$base..$tip" > "$report/series.txt"
-# Style and DCO findings need human review before sending any patches.
+# DCO certification requires human review before sending patches.
 ./scripts/checkpatch.pl --no-tree --strict --show-types --git "$base..$tip" > "$report/checkpatch.log" 2>&1 || test "$?" = 1
 test "$(grep -c '^total:' "$report/checkpatch.log")" = "$count"
 awk -F: '/^(ERROR|WARNING|CHECK):/ {print $1, $2}' "$report/checkpatch.log" | sort | uniq -c
@@ -57,10 +65,34 @@ while read -r option; do
 done < "$root/configs/upstream.config"
 mapfile -t objects < <(git diff --name-only --diff-filter=AM "$base" "$tip" -- 'drivers/*.c' | sed 's/[.]c$/.o/')
 (( ${#objects[@]} > 0 ))
-"${build[@]}" W=1 "${objects[@]}" 2>&1 | tee "$report/build.log"
+printf '%s\n' "${objects[@]}" > "$report/build.log"
+"${build[@]}" W=1e "${objects[@]}" 2>&1 | tee -a "$report/build.log"
 export PATH="$root/.cache/dtvenv/bin:$PATH"
 mapfile -t bindings < <(git diff --name-only --diff-filter=AM "$base" "$tip" -- 'Documentation/devicetree/bindings/*.yaml')
 (( ${#bindings[@]} > 0 ))
-dt-doc-validate "${bindings[@]}" 2>&1 | tee "$report/bindings.log"
+schemas=Documentation/devicetree/bindings
+dt-doc-validate -u "$schemas" "${bindings[@]}" 2>&1 | tee "$report/bindings.log"
 test ! -s "$report/bindings.log"
+yamllint -c "$schemas/.yamllint" "${bindings[@]}" 2>&1 | tee -a "$report/bindings.log"
+examples=()
+for binding in "${bindings[@]}"; do
+    if grep -q '^examples:' "$binding"; then
+        examples+=("$out/obj-$tip/${binding%.yaml}.example.dtb")
+    fi
+done
+if (( ${#examples[@]} )); then
+    filters=$(IFS=:; echo "${bindings[*]}")
+    "${build[@]}" DT_SCHEMA_FILES="$filters" dt_binding_check 2>&1 | tee -a "$report/bindings.log"
+    # Kbuild may report schema diagnostics without returning an error.
+    for example in "${examples[@]}"; do test -s "$example"; done
+    dt-validate -s "$out/obj-$tip/$schemas/processed-schema.json" "${examples[@]}" 2>&1 | tee "$report/examples.log"
+    test ! -s "$report/examples.log"
+fi
+if grep '^ERROR:' "$report/checkpatch.log" | grep -v '^ERROR:MISSING_SIGN_OFF:'; then
+    echo 'Resolve checkpatch errors before updating the review series' >&2
+    exit 1
+fi
+if grep -q '^ERROR:MISSING_SIGN_OFF:' "$report/checkpatch.log"; then
+    echo 'Submission blocked by missing DCO sign-offs. See checkpatch.log.' >&2
+fi
 echo "Verified $count patches on $base"

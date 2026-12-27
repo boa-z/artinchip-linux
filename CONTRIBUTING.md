@@ -41,3 +41,37 @@ prefer generic platform and FDT drivers over a private SoC platform fork.
 
 Third-party code retains its own license and attribution. The owner's permission
 to choose this project's license does not change third-party licensing.
+
+## D21x Linux series
+
+Start with a D213ECV serial console and an initramfs. Follow the small board and
+native I/O stages used in RT-Thread [#12058](https://github.com/RT-Thread/rt-thread/pull/12058)
+and [#12204](https://github.com/RT-Thread/rt-thread/pull/12204). Use Linux subsystem
+APIs and bindings. Check the D21x User Manual v2.0.6 against the board schematic
+and actual register behaviour. Keep board routing in the board DTS.
+
+1. Establish the vendor prefix, board compatible, interrupt controller, clock and
+   reset bindings, pin control and UART. Separate binding patches by subsystem.
+   Include MAINTAINERS, Kconfig, DT Makefile entries and a buildable board DTS.
+   Check whether the existing 8250 driver covers the UART. Test a cold boot,
+   console RX/TX and GPIO edge and level interrupts before adding storage.
+2. Add SPI PIO and NAND in a separate series. Explain any shared sun6i driver
+   changes and test existing compatibles. Keep generic NAND ID logging out of
+   the series. Compare repeated reads against a known image and exercise FIFO
+   boundaries, timeout recovery, ECC and bad blocks.
+3. Review DMA and SDMC independently. Check descriptor ownership after timeout,
+   stale interrupts on entry, fallback to PIO, card removal and error recovery.
+   Exercise writes on disposable media. Defer display and multimedia until the
+   underlying clocks, pin control and DMA interfaces are stable.
+
+For D213, the manual lists the C906 PLIC at `0x20000000`. The Linux
+`thead,c900-plic` binding takes two cells per source. Check both the number
+and trigger type. DMA, QSPI0, SDMC1, GPIO A–F and UART0 use sources 32, 44, 47,
+68–73 and 76 respectively. Verify CMU offsets in section 7.1.5 and GPIO IRQ
+mask, write-one-to-clear status and pin configuration in section 11.9.5.
+Compile the actual board DTB with `dtbs_check` to catch errors that isolated
+schema examples cannot expose.
+
+Test each series on its declared base with only its stated dependencies. Record
+the exact kernel revision, config, board revision, boot log and remaining gaps
+in the cover letter. Keep emulator results separate from measurements on silicon.

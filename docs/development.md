@@ -21,9 +21,9 @@ python3 -m venv .cache/dtvenv
 make upstream
 ~~~
 
-Set `UPSTREAM_SOURCE` to a local Git repository for offline fetching and `CROSS_COMPILE` to an absolute toolchain prefix if needed. The checker verifies linear history and whitespace, replays the mbox against the base and compares the resulting tree. It compiles changed drivers with W=1 using [the review configuration](../configs/upstream.config) and validates changed binding documents with dt-doc-validate.
+Set `UPSTREAM_SOURCE` to a local Git repository for offline fetching and `CROSS_COMPILE` to an absolute toolchain prefix if needed. The checker verifies linear history and whitespace, replays each exported patch and compares every intermediate Git tree. It builds changed drivers with `W=1e` using [the review configuration](../configs/upstream.config). It runs yamllint and dt-doc-validate on changed schemas, builds their examples with `dt_binding_check` and validates the compiled examples again with `dt-validate`.
 
-Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Strict checkpatch findings are advisory. Review them before submission. Full board DT validation and boot tests run on the integration kernel.
+Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Checkpatch errors fail the build except missing DCO sign-offs. Authors must certify their own patches before submission. Review warnings and style findings in context. See the [D21x submission plan](../CONTRIBUTING.md#d21x-linux-series). Full board DT validation and boot tests run on the integration kernel.
 
 ## Image and release workflow
 
