@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/* D213ECV-DEMO-V4-0 J22 and J24, with fixed 3.3 V transceivers. */
+&pinctrl {
+	can0_pad: can0-pad-pins {
+		pins = "PE16", "PE17";
+		bias-disable;
+		output-impedance-ohms = <45>;
+	};
+
+	can1_pad: can1-pad-pins {
+		pins = "PE18", "PE19";
+		bias-disable;
+		output-impedance-ohms = <45>;
+	};
+};
+
+&can0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&can0_pins &can0_pad>;
+	status = "okay";
+};
+
+&can1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&can1_pins &can1_pad>;
+	status = "okay";
+};
+
+/* J23 has a hardware-controlled VBUS switch. */
+&usbphy1 {
+	status = "okay";
+};
+
+&ehci1 {
+	status = "okay";
+};
+
+&ohci1 {
+	status = "okay";
+};

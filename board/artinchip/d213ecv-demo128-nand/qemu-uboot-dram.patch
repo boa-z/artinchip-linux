@@ -1,0 +1,11 @@
+Subject: [PATCH] riscv: use D21x DDR for the QEMU S-mode experiment
+
+GPL-2.0-or-later. Model-only adaptation of U-Boot v2026.10. The QEMU
+virt board header assumes DDR starts at 2 GiB. The D21x model supplies
+128 MiB starting at 1 GiB. Use explicit RAM boot commands in the test.
+
+--- a/include/configs/qemu-riscv.h
++++ b/include/configs/qemu-riscv.h
+@@ -11,1 +11,1 @@
+-#define CFG_SYS_SDRAM_BASE		0x80000000
++#define CFG_SYS_SDRAM_BASE		0x40000000

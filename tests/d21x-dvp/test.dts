@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+#include "d213ecv-demo-v4-0.dts"
+
+&gmac0 {
+	status = "disabled";
+};
+
+/ {
+	video-source {
+		compatible = "qemu,digital-video-input";
+
+		port {
+			video_out: endpoint {
+				remote-endpoint = <&dvp_in>;
+			};
+		};
+	};
+
+	soc {
+		video-capture@18830000 {
+			compatible = "artinchip,d213-dvp";
+			reg = <0 0x18830000 0 0x1000>;
+			interrupts-extended = <&plic 57 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&cmu D213_DVP>;
+			resets = <&cmu D213_DVP>;
+			assigned-clocks = <&cmu D213_DVP>;
+			assigned-clock-rates = <200000000>;
+			status = "okay";
+
+			port {
+				dvp_in: endpoint {
+					remote-endpoint = <&video_out>;
+					bus-type = <5>;
+					bus-width = <8>;
+					hsync-active = <1>;
+					vsync-active = <1>;
+					pclk-sample = <1>;
+				};
+			};
+		};
+	};
+};

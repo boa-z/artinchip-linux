@@ -1,0 +1,124 @@
+#!/bin/sh
+export PATH=/bin
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+echo 'D213ECV mainline RAM diagnostics'
+uname -a
+cat /proc/cmdline /proc/mounts /proc/cpuinfo
+export PS1='m3-ram# '
+mount -t debugfs debugfs /sys/kernel/debug
+if [ -d /sys/bus/platform/devices/18700000.pinctrl ]; then
+    echo 'D21x M3.4 clocks and GPIO'
+    grep -E 'pll-int1|pll-fra0|apb0|uart0 |spi0 |dma |sdmc1 |gpio ' /sys/kernel/debug/clk/clk_summary
+    cat /sys/kernel/debug/gpio /proc/interrupts
+fi
+# Keep the existing Buildroot root volume usable without reflashing it. Its
+# stock inittab requests a writable root. Bind temporary files from /run so
+# the normal init scripts and getty can run on the write-protected volume.
+boot_readonly() {
+    [ -x /mnt/linuxrc ] && [ -x /mnt/sbin/init ] &&
+        [ -x /mnt/bin/sh ] && [ -x /mnt/sbin/getty ] || return 1
+    grep -q '^ttyS0::respawn:' /mnt/etc/inittab || return 1
+    mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /mnt/run || return 1
+    busybox mkdir /mnt/run/board || return 1
+    busybox cp /bin/*-test /bin/*-check /mnt/run/board/ || return 1
+    grep -v '^::sysinit:/bin/mount -o remount,rw /$' /mnt/etc/inittab > /mnt/run/inittab || return 1
+    echo '::sysinit:/bin/mount -t debugfs debugfs /sys/kernel/debug' >> /mnt/run/inittab
+    cat /mnt/etc/profile > /mnt/run/profile || return 1
+    echo 'export PATH="$PATH:/run/board"' >> /mnt/run/profile
+    mount -o bind /mnt/run/inittab /mnt/etc/inittab || return 1
+    mount -o bind /mnt/run/profile /mnt/etc/profile || return 1
+    [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] || return 1
+    # rcS skips non-regular files. There is no persistent writable seed store.
+    if [ -f /mnt/etc/init.d/S01seedrng ]; then
+        mount -o bind /dev/null /mnt/etc/init.d/S01seedrng || return 1
+    fi
+    echo 'Starting Buildroot on read-only ubi0:rootfs'
+    umount /sys/kernel/debug && umount /sys && umount /proc &&
+        mount -o move /dev /mnt/dev || return 1
+    export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+    unset PS1
+    exec switch_root /mnt /linuxrc
+}
+
+boot_root() {
+    echo 'D213ECV writable UBIFS boot'
+    nand-check --writable-root || return 1
+    [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] || return 1
+    ubiattach /dev/ubi_ctrl -m 10 || return 1
+    [ "$(cat /sys/class/ubi/ubi0/ro_mode)" = 0 ] || return 1
+    mount -t ubifs -o ro ubi0:rootfs /mnt || return 1
+    [ -x /mnt/linuxrc ] && [ -x /mnt/sbin/init ] || return 1
+    chroot /mnt /bin/busybox uname -r || return 1
+    [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] || return 1
+    export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+    unset PS1
+    # Buildroot inittab mounts proc and sysfs and remounts / read-write.
+    umount /sys/kernel/debug && umount /sys && umount /proc &&
+        mount -o move /dev /mnt/dev && exec switch_root /mnt /linuxrc
+}
+
+if [ -e /dev/mtd10 ] && [ -d /sys/firmware/devicetree/base/soc/spi@10400000/flash@0/partitions/partition@2000000 ] &&
+   [ ! -e /sys/firmware/devicetree/base/soc/spi@10400000/flash@0/partitions/partition@2000000/read-only ]; then
+    boot_root || echo 'UBIFS startup stopped, returning to RAM diagnostics'
+elif [ -e /dev/mtd10 ]; then
+    if [ -d /sys/firmware/devicetree/base/soc/spi@10400000 ] &&
+       [ -e /sys/firmware/devicetree/base/soc/spi@10400000/dmas ]; then
+        echo 'M3.4 SPI NAND read-only probe (RX DMA requested)'
+    else
+        echo 'M3.4 SPI NAND read-only probe (PIO)'
+    fi
+    cat /proc/mtd
+    cat /sys/class/mtd/mtd10/flags
+    if nand-check && ubiattach /dev/ubi_ctrl -m 10; then
+        ubinfo -a
+        if mount -t ubifs -o ro ubi0:rootfs /mnt; then
+            grep ' /mnt ' /proc/mounts
+            ls -l /mnt/linuxrc /mnt/sbin/init
+            sha256sum /mnt/bin/busybox
+            if chroot /mnt /bin/busybox uname -r &&
+               [ "$(cat /sys/class/mtd/mtd10/ecc_failures)" = 0 ] &&
+               [ "$(cat /sys/class/ubi/ubi0/ro_mode)" = 1 ]; then
+                echo 'Press r then Enter within 2 seconds for RAM diagnostics'
+                if ! read -r -t 2 choice </dev/ttyS0 || [ "$choice" != r ]; then
+                    boot_readonly || echo 'Read-only startup stopped, returning to RAM diagnostics'
+                fi
+                echo 'Use exit 33 to switch to the read-only UBIFS shell'
+                ready=yes
+            fi
+            for stat in ecc_strength ecc_step_size corrected_bits ecc_failures; do
+                echo "$stat=$(cat /sys/class/mtd/mtd10/$stat)"
+            done
+        fi
+    fi
+fi
+if [ -d /sys/bus/platform/devices/10450000.mmc ]; then
+    echo 'M3.4 SDMC1 read-only diagnostics'
+    cat /proc/interrupts
+    if [ -b /dev/mmcblk0 ]; then
+        echo "mmcblk0 ro=$(cat /sys/block/mmcblk0/ro) sectors=$(cat /sys/block/mmcblk0/size)"
+        if dd if=/dev/mmcblk0 of=/tmp/sd-head bs=4096 count=1; then
+            sha256sum /tmp/sd-head
+        fi
+    else
+        echo 'No microSD block device'
+    fi
+fi
+if [ -e /dev/mtd8 ]; then
+    echo 'Optional read-only kernel FIT and ECC check: nand-check --fit'
+fi
+while :; do
+    setsid sh -c 'exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1'
+    if [ "$?" = 33 ] && [ "$ready" = yes ] && grep -q '^ubi0:rootfs /mnt ubifs ro,' /proc/mounts; then
+        export PATH=/bin:/sbin:/usr/bin:/usr/sbin PS1='m3-ubifs-ro# '
+        mount -o move /sys /mnt/sys && mount -o move /proc /mnt/proc &&
+            mount -o move /dev /mnt/dev && exec switch_root /mnt /bin/sh -c '
+                while :; do
+                    /bin/busybox setsid sh -c "exec sh -i </dev/ttyS0 >/dev/ttyS0 2>&1"
+                    sleep 1
+                done'
+    fi
+    sleep 1
+done
