@@ -23,15 +23,25 @@ def verify(archive, expected):
             raise ValueError(f'{archive}: SHA256 mismatch')
 
 
+def export_linux(part, url, rev):
+    # Keep the archive identical for CI and local Git checkouts.
+    source = os.environ.get('LINUX_SOURCE')
+    if not source:
+        source = part.parent / 'git'
+        subprocess.run(['git', 'init', '-q', '--bare', source], check=True)
+        subprocess.run(['git', '-C', source, 'fetch', '--depth=1', '--no-tags', url, rev], check=True)
+    cmd = ['git', '-C', source, 'archive', '--format=tar', f'--prefix=linux-{rev}/', rev]
+    with part.open('wb') as dst, subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+        subprocess.run(['gzip', '-n'], stdin=proc.stdout, stdout=dst, check=True)
+        if proc.wait():
+            raise ValueError(f'Cannot export Linux commit {rev}')
+
+
 def fetch(component):
     pin = LOCK[component]
     rev = revision(component)
     cache = Path(os.environ.get('COMPONENT_CACHE', ROOT / '.cache/dl')).resolve()
     archive = cache / component / f'{rev}.tar.gz'
-    # Allow offline use of archives from the original firmware build script.
-    legacy = ROOT / '.cache/d21x' / f'{component}-{rev}.tar.gz'
-    if 'COMPONENT_CACHE' not in os.environ and not archive.exists() and legacy.is_file():
-        archive = legacy
     if archive.exists():
         verify(archive, pin['sha256'])
         return archive
@@ -40,7 +50,10 @@ def fetch(component):
     url = f"https://codeload.github.com/{pin['repo']}/tar.gz/{rev}"
     with tempfile.TemporaryDirectory(dir=archive.parent) as staging:
         part = Path(staging) / archive.name
-        subprocess.run(['curl', '-fsSL', '--retry', '5', '-o', part, url], check=True)
+        if component == 'linux':
+            export_linux(part, f"https://github.com/{pin['repo']}.git", rev)
+        else:
+            subprocess.run(['curl', '-fsSL', '--retry', '5', '-o', part, url], check=True)
         verify(part, pin['sha256'])
         part.replace(archive)
     return archive

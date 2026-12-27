@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import zlib
 
+from components import revision
 from aic_firmware import require, sha256
 from d213_aicfw import encode
 from d213_falcon_audit import audit
@@ -198,7 +199,7 @@ def main():
     parser.add_argument('--output', default='artifacts/d213ecv-independent.img')
     parser.add_argument('--version', default='ind-01-07')
     parser.add_argument('--uboot-rev', default='51ce106b41909923147f8667cfe4be7b985f255e')
-    parser.add_argument('--linux-rev', default='eed4d5478bb7e3e6463ce3463fa706b99c0f8d94')
+    parser.add_argument('--linux-rev', default=revision('linux'))
     parser.add_argument('--opensbi-rev', default='cbf9f6734dd85a982c63e3cb5db7ffe09da839ca')
     parser.add_argument('--buildroot-rev', default='7fdeadb3b9f12f78e5fccca914d7fef47090ab9a')
     args = parser.parse_args()

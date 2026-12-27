@@ -23,14 +23,8 @@ jobs:
         with:
           path: .cache/dl/linux
           key: d21x-linux-${{ hashFiles('components.lock.json') }}
-      - name: Export and verify the pinned Linux 7.4-rc7 source once
-        run: |
-          mkdir -p .cache/dl/linux
-          git clone --filter=blob:none https://github.com/boa-z/linux.git .cache/linux-main
-          git -C .cache/linux-main fetch --depth=1 origin 47b576da0e1b49f1615310e2332f280e955e2c9c
-          git -C .cache/linux-main checkout --detach 47b576da0e1b49f1615310e2332f280e955e2c9c
-          git -C .cache/linux-main archive --format=tar --prefix=linux-47b576da0e1b49f1615310e2332f280e955e2c9c/ 47b576da0e1b49f1615310e2332f280e955e2c9c | gzip -n > .cache/dl/linux/47b576da0e1b49f1615310e2332f280e955e2c9c.tar.gz
-          sha256sum .cache/dl/linux/47b576da0e1b49f1615310e2332f280e955e2c9c.tar.gz
+      - name: Fetch and verify the locked Linux archive
+        run: python3 scripts/components.py fetch linux
   boot:
     needs: sources
     name: ${{ matrix.board }} ${{ matrix.mode }}
@@ -71,16 +65,17 @@ jobs:
       - name: Prepare host tools
         run: |
           scripts/host-deps.sh --install
-          sudo apt-get install -y bison flex libssl-dev python3-dev python3-venv swig device-tree-compiler ninja-build libglib2.0-dev libpixman-1-dev libjpeg-dev libslirp-dev zlib1g-dev libfdt-dev
+          sudo apt-get install -y ninja-build libglib2.0-dev libpixman-1-dev libjpeg-dev libslirp-dev zlib1g-dev libfdt-dev
           python3 -m venv .cache/dtvenv
           .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
           python3 -m venv .cache/firmware-venv
           .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
-      - name: Check native Buildroot targets and host tests
+      - name: Check Buildroot targets and script syntax
         if: matrix.mode == 'pio'
         run: |
+          python3 -m compileall -q scripts tests
+          for script in scripts/*.sh; do bash -n "$script"; done
           scripts/build.sh check-targets
-          python3 -m unittest discover -s tests -v
       - name: Build Buildroot userspace and check the D21x Linux FIT
         run: |
           scripts/build.sh build "$TARGET"
@@ -88,6 +83,18 @@ jobs:
           "$MAINLINE" build
           "$MAINLINE" pack
           "$MAINLINE" verify
+      - name: Test real FIT corruption and host contracts
+        if: matrix.mode == 'pio'
+        run: python3 -m unittest discover -s tests -v
+      - name: Save the verified default FIT and root filesystem
+        if: matrix.mode == 'pio'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: d213ecv-pio
+          if-no-files-found: error
+          path: |
+            output/d21x-d213-p0-initramfs/
+            output/d213ecv-demo128-nand/images/rootfs.ubifs
       - name: Boot the Image on QEMU virt
         if: matrix.mode == 'pio'
         run: |

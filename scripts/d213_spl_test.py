@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-import runpy
 import struct
 import subprocess
 import tempfile
@@ -12,6 +11,7 @@ import tempfile
 from d213_bundle import components
 from d213_falcon_audit import audit
 from d21x_console import console
+from d21x_nand import install
 from firmware import require, sha256
 
 
@@ -157,7 +157,6 @@ def check_media(expect, serial, case, integrated=False):
 
 
 def install_root(folder, out, ubifs):
-    install = runpy.run_path(str(Path(__file__).with_name('d21x-smoke.py')))['install']
     (folder / 'root.ubifs').write_bytes(ubifs)
     (folder / 'ubi.cfg').write_text('[rootfs]\nmode=ubi\nimage=root.ubifs\nvol_id=0\n'
                                     'vol_type=dynamic\nvol_name=rootfs\nvol_size=63234048\n')

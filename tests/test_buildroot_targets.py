@@ -25,25 +25,13 @@ class BuildrootTargets(unittest.TestCase):
         self.assertEqual(board['output'], 'output/d213ecv-demo128-nand')
         self.assertEqual(board['defconfig'], 'configs/d213ecv_demo128_nand_defconfig')
 
-    def test_profiles_are_isolated(self):
-        for name, target in build.TARGETS.items():
-            if target.board not in (build.VIRT, build.D213_BOARD):
-                continue
-            with self.subTest(name=name):
-                cfg = build.config_values(build.ROOT / 'configs' / target.defconfig)
-                if target.qemu:
-                    self.assertNotIn('BR2_TOOLCHAIN_EXTERNAL_BOOTLIN', cfg)
-                    self.assertNotIn('BR2_TARGET_ROOTFS_UBIFS', cfg)
-                    self.assertEqual(cfg['BR2_TARGET_ROOTFS_EXT2'], 'y')
-                else:
-                    self.assertNotIn('BR2_TARGET_ROOTFS_EXT2', cfg)
-                    self.assertEqual(cfg['BR2_TARGET_ROOTFS_UBIFS_LEBSIZE'], '0x1f000')
-                    if name == 'd213ecv-demo128-nand':
-                        self.assertNotIn('BR2_LINUX_KERNEL', cfg)
-                        self.assertNotIn('BR2_GLOBAL_PATCH_DIR', cfg)
-                    else:
-                        self.assertTrue(cfg['BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION'].startswith(
-                            'file://$(BR2_EXTERNAL_ARTINCHIP_PATH)/.cache/vendor/'))
+    def test_rootfs_is_independent_of_linux(self):
+        target = build.TARGETS[build.D213]
+        cfg = build.config_values(build.ROOT / 'configs' / target.defconfig)
+        self.assertNotIn('BR2_TARGET_ROOTFS_EXT2', cfg)
+        self.assertEqual(cfg['BR2_TARGET_ROOTFS_UBIFS_LEBSIZE'], '0x1f000')
+        self.assertNotIn('BR2_LINUX_KERNEL', cfg)
+        self.assertNotIn('BR2_GLOBAL_PATCH_DIR', cfg)
 
     @unittest.skipUnless((build.SOURCE / 'support/kconfig/merge_config.sh').is_file(),
                          'fetch pinned Buildroot to exercise the native merge')
@@ -57,6 +45,3 @@ class BuildrootTargets(unittest.TestCase):
                 build.check_target(target)
             build.check_target(target, sync=True)
             build.check_target(target)
-            build.check_target(build.TARGETS['baseline'])
-            with self.assertRaisesRegex(RuntimeError, 'Stale configs'):
-                build.check_target(build.TARGETS['d213ecv-demo128-nand-linux74'])

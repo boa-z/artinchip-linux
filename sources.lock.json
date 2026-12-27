@@ -5,11 +5,5 @@
     "url": "https://buildroot.org/downloads/buildroot-2026.08.1.tar.xz",
     "sha256": "34fb7bea8a213ffde39cc02e61703391560f26e0850f03138c722d0b09880f2b"
   },
-  "source_date_epoch": 1767225600,
-  "linux": {
-    "repository": "https://github.com/boa-z/linux.git",
-    "revision": "47b576da0e1b49f1615310e2332f280e955e2c9c",
-    "version": "7.4-rc7"
-  },
-  "opensbi": "1.6"
+  "source_date_epoch": 1767225600
 }

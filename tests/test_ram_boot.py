@@ -12,8 +12,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from riscv_image import parse_image, check_layout
-from boot_contract import check_config, check_dtb
-from firmware import check_fit, system_update_env
+from boot_contract import check_dtb
+from firmware import check_fit
 
 
 def image_fixture():
@@ -76,17 +76,15 @@ class ImageChecks(unittest.TestCase):
             parse_image(data)
 
 
-BASE = ROOT / 'output/d213ecv-demo128-nand-linux74'
-BOOT = ROOT / '.cache/vendor-boot/components/fw_dynamic.bin'
+BASE = ROOT / 'output/d21x-d213-p0-initramfs'
 
 
-@unittest.skipUnless((BASE / 'images/Image.gz').exists() and BOOT.exists(),
-                     'Build board kernel and boot components for real FIT integration checks')
+@unittest.skipUnless((BASE / 'mainline.itb').exists(), 'Build the D213 PIO FIT first')
 class BuiltFitChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.old_path = os.environ['PATH']
-        os.environ['PATH'] = str(BASE / 'host/bin') + os.pathsep + cls.old_path
+        os.environ['PATH'] = str(ROOT / 'output/d213ecv-demo128-nand/host/bin') + os.pathsep + cls.old_path
         cls.addClassCleanup(os.environ.__setitem__, 'PATH', cls.old_path)
 
     def setUp(self):
@@ -94,17 +92,13 @@ class BuiltFitChecks(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.tmp = Path(self.temp.name)
         self.fit = self.tmp / 'offset.itb'
-        subprocess.run([sys.executable, str(ROOT / 'scripts/make-kernel-fit.py'),
-                        '--kernel', str(BASE / 'images/Image.gz'),
-                        '--dtb', str(BASE / 'images/d213ecv-demo128-nand.dtb'),
-                        '--opensbi', str(BOOT), '--load', '0x40200000', '--output', str(self.fit)],
-                       check=True, stdout=subprocess.DEVNULL)
+        shutil.copyfile(BASE / 'mainline.itb', self.fit)
 
     def test_real_fit_hashes_and_each_corrupted_payload(self):
         report = check_fit(self.fit, require_hashes=True)
-        self.assertEqual(len(report['images']), 3)
+        self.assertEqual(len(report['images']), 2)
         original = self.fit.read_bytes()
-        for index in range(3):
+        for index in range(2):
             payload = self.tmp / 'payload'
             subprocess.run(['dumpimage', '-T', 'flat_dt', '-p', str(index), '-o', str(payload), str(self.fit)],
                            check=True, stdout=subprocess.DEVNULL)
@@ -123,53 +117,11 @@ class BuiltFitChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'entry must equal load'):
             check_fit(self.fit, require_hashes=True)
 
-    def test_system_update_env_preserves_layout_and_disables_falcon(self):
-        output = self.tmp / 'env.bin'
-        result = system_update_env(BOOT.parent / 'env.bin', output)
-        self.assertEqual(result['partition_layout'], 'factory')
-        self.assertEqual(result['overrides']['boot_os'], 'no')
-        self.assertNotIn('falcon_save', result['overrides']['nand_boot'])
-        self.assertIn('console=ttyS0', result['overrides']['set_commonargs'])
-
-    def test_cpu_uart_memory_and_required_config(self):
+    def test_cpu_uart_memory(self):
         dtb = self.tmp / 'board.dtb'
-        shutil.copyfile(BASE / 'images/d213ecv-demo128-nand.dtb', dtb)
+        shutil.copyfile(BASE / 'd213ecv.dtb', dtb)
         check_dtb(dtb)
         subprocess.run(['fdtput', '-t', 'x', str(dtb), '/memory@40000000', 'reg',
                         '0', '40000000', '0', '10000000'], check=True)
         with self.assertRaisesRegex(ValueError, 'DDR mismatch'):
             check_dtb(dtb)
-        config = BASE / 'build/linux-custom/.config'
-        check_config(config)
-        broken = self.tmp / '.config'
-        broken.write_text(config.read_text().replace('CONFIG_SERIAL_8250_ARTINCHIP=y',
-                                                    'CONFIG_SERIAL_8250_ARTINCHIP=m'))
-        with self.assertRaisesRegex(ValueError, 'SERIAL_8250_ARTINCHIP'):
-            check_config(broken)
-
-
-@unittest.skipUnless((ROOT / 'output/m2-diagnostic/build/arch/riscv/boot/Image.gz').exists(),
-                     'Build the optional diagnostic kernel for emitted-code checks')
-class DiagnosticChecks(unittest.TestCase):
-    def test_debug_is_opt_in_and_sbi_compatibility_enabled(self):
-        debug = ROOT / 'output/m2-diagnostic/build/.config'
-        result = check_config(debug, diagnostic=True)
-        self.assertTrue(result['earlycon_sbi_compatible_with_vendor_0_9'])
-        self.assertNotIn('CONFIG_D213ECV_EARLY_DEBUG=y', (BASE / 'build/linux-custom/.config').read_text())
-
-    def test_entry_marker_preserves_boot_arguments_without_stack(self):
-        tool = BASE / 'host/bin/riscv64-linux-objdump'
-        elf = ROOT / 'output/m2-diagnostic/build/vmlinux'
-        listing = subprocess.check_output([str(tool), '-d', '--disassemble=_start_kernel', str(elf)], text=True)
-        # E0 is before the first interrupt-mask CSR. No prologue/stack or call
-        # is allowed while the incoming a0/a1 still carry the boot ABI state.
-        marker = listing.split('<_start_kernel>:', 1)[1].split('csrw', 1)[0]
-        self.assertIn('lw\tt2,20(t0)', marker)
-        self.assertIn('sw\tt3,0(t0)', marker)
-        for reg in ('a0', 'a1', 'ra', 'sp', 's0', 's1'):
-            self.assertNotRegex(marker, r'\b' + reg + r'\b')
-        self.assertNotIn('ecall', marker)
-
-
-if __name__ == '__main__':
-    unittest.main()

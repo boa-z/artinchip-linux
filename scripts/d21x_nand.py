@@ -41,3 +41,12 @@ def check_recovery(serial, expect):
     read(FAILED + 1, 2, 1, 1)
     read(CORRECTED - 1, 4, 2, 2)
     print('SPI NAND recovery ECC correction, failure and clean-page recovery OK')
+
+
+def install(nand, name, payload):
+    part = partitions()[name]
+    page = LAYOUT['page_size']
+    require(len(payload) <= part['size'], 'NAND partition overflow')
+    nand.seek(part['offset'] // page * (page + 64))
+    for pos in range(0, part['size'], page):
+        nand.write(payload[pos:pos + page].ljust(page + 64, b'\xff'))

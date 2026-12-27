@@ -13,10 +13,11 @@ import tempfile
 from pathlib import Path
 
 from build import D213, D213_BOARD
-from components import revision
+from components import LOCK, revision
 from d213_pdat import generate as generate_pdat
 from boot_contract import check_dtb
 from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_command
+from d21x_nand import install
 from firmware import BOARD, ROOT, check_env, check_fit, check_rootfs, fdtget, nand_config, partitions, require, sha256, verify_image, write_image
 from riscv_image import check_layout, parse_image
 
@@ -175,6 +176,7 @@ def pack(rev):
     shutil.copyfile(BOARD / 'mainline/boot.its', OUT / 'boot.its')
     subprocess.run(['mkimage', '-f', 'boot.its', FIT], cwd=OUT, check=True)
     release = (BUILD / 'include/config/kernel.release').read_text().strip()
+    require(release == LOCK['linux']['release'], f'Unexpected kernel release {release}')
     fit, memory = validate(release)
     elf = output(CROSS + 'readelf', '-lhW', BUILD / 'vmlinux')
     symbols = {row[2]: int(row[0], 16) for row in (l.split() for l in (OUT / 'System.map').read_text().splitlines())
@@ -611,7 +613,6 @@ def check_auto_boot(cmd, raw, before, mode):
 
 def smoke(mode, qemu, rom=None):
     from d21x_console import console
-    import runpy
     import socket
     validate()
     require(not SD_WRITE or (mode == 'modern' and not DISPLAY and
@@ -669,7 +670,6 @@ def smoke(mode, qemu, rom=None):
             subprocess.run(['ubinize', '-m', '2048', '-p', '128KiB', '-s', '2048', '-o', 'root.ubi',
                             'ubi.cfg'], cwd=d, check=True)
             raw = d / 'nand.raw'
-            install = runpy.run_path(str(ROOT / 'scripts/d21x-smoke.py'))['install']
             with raw.open('wb') as stream:
                 for _ in range(128):
                     stream.write(b'\xff' * (1024 * 1024 + 32768))

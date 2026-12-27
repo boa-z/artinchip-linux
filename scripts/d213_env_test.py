@@ -3,7 +3,6 @@
 import argparse
 from hashlib import sha256
 from pathlib import Path
-import runpy
 import struct
 import tempfile
 import zlib
@@ -13,6 +12,7 @@ from d213_proper import proper_fit
 from d213_spl_test import spl_entry
 from d213_tpl_wdt import watchdog_fit
 from d21x_console import console
+from d21x_nand import install
 from firmware import LAYOUT, ROOT, partitions, require
 
 PAGE = 2048
@@ -80,7 +80,6 @@ def run(args, folder):
         fit = proper_fit(watchdog_fit(fit), (args.build / 'u-boot.bin').read_bytes(),
                          (args.build / 'u-boot.dtb').read_bytes())
     print('Temporary outer FIT SHA256', sha256(fit).hexdigest())
-    install = runpy.run_path(str(ROOT / 'scripts/d21x-smoke.py'))['install']
     entry = spl_entry(folder)
     raw = folder / 'nand.raw'
     with raw.open('wb') as nand:

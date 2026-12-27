@@ -5,11 +5,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import zlib
 
 from aic_firmware import fdtget, inspect_fit, parse_aiburn, partition_map, require, sha256
@@ -48,10 +46,10 @@ def check_rootfs(path):
     require(0 < count <= maximum <= LAYOUT['max_leb_count'], 'UBIFS exceeds reserved LEB budget')
     require(size <= maximum * leb and size % leb == 0, 'Invalid UBIFS capacity/alignment')
     require(fmt <= 5 and ro_compat == 0 and compression == 2,
-            'UBIFS format/compression is outside the Linux 5.10 compatibility contract')
+            'UBIFS format/compression is outside the D213 NAND compatibility contract')
     return {'bytes': size, 'min_io': minimum, 'leb_size': leb, 'leb_count': count,
             'max_leb_count': maximum, 'format': fmt, 'compression': 'zlib', 'sha256': sha256(path),
-            'linux_5_10_static_contract': 'passed', 'hardware_mount': 'not_verified'}
+            'ubifs_static_contract': 'passed', 'hardware_mount': 'not_verified'}
 
 
 def check_fit(path, require_hashes=False, *, chain_binary=None):
@@ -219,113 +217,3 @@ def write_image(stage, cfg, system_update=False, *, kernel_only=False, full_falc
     result = verify_image(images[0], allow_system_update=system_update, kernel_only=kernel_only,
                           full_falcon=full_falcon)
     return images[0], result
-
-
-def pack(args):
-    parts = partitions()
-    system_update = getattr(args, 'system_update', False)
-    require(not system_update or args.kernel, 'System update requires a kernel FIT')
-    vendor510 = False
-    require(not vendor510 or system_update, 'Vendor Linux 5.10 requires a system update')
-    pins = json.loads((BOARD / 'vendor-sources.json').read_text())
-    brom = getattr(args, 'd21x_brom', None)
-    components = args.components.resolve()
-    provenance = json.loads((components / 'components.json').read_text())
-    require(provenance['board'] == LAYOUT['board'], 'Components are for another board')
-    require(provenance.get('source_revision'), 'Component source revision is required')
-    rootfs = check_rootfs(args.rootfs)
-    if brom:
-        require(system_update and not vendor510, 'D21x BROM requires a Linux system update')
-        os_build = json.loads(brom.read_text())
-        require(provenance['source_revision'] == pins['commit'] == os_build['luban_opensbi'],
-                'Vendor source revision mismatch')
-        require(rootfs == os_build['rootfs'], 'Rootfs differs from D21x build')
-    environment = check_env(components / 'env.bin')
-    names = {'ddr': 'usbupg-ddr-init.aic', 'env': 'env.bin', 'uboot': 'u-boot.itb',
-             'logo': 'logo.itb', 'spl': 'u-boot-spl-dtb.aic'}
-    fits = {}
-    for name in names.values():
-        require(sha256(components / name) == provenance['sha256'][name], 'Component provenance hash mismatch')
-        if name.endswith('.itb'):
-            fits[name] = check_fit(components / name)
-            partition = 'uboot' if name == 'u-boot.itb' else 'logo'
-            require((components / name).stat().st_size <= parts[partition]['size'], 'Oversized boot component')
-    if args.kernel:
-        fits['kernel.itb'] = check_fit(args.kernel, require_hashes=True)
-        if brom:
-            require(fits['kernel.itb'] == os_build['fit'] and
-                    fdtget(args.kernel, '/images/kernel', 'compression') == 'none' and
-                    fdtget(args.kernel, '/configurations/conf-1', 'description'), 'Unexpected D21x FIT')
-            require([r['sha256'] for r in fits['u-boot.itb']['images'] if r['type'] == 'firmware'] ==
-                    [provenance['sha256']['fw_dynamic.bin']], 'U-Boot FIT OpenSBI mismatch')
-        if vendor510:
-            releases = [r.get('release') for r in fits['kernel.itb']['images'] if r['type'] == 'kernel']
-            require(releases == [pins['vendor_kernel']['release']], 'Expected the pinned vendor Linux release')
-        if system_update:
-            sbi = [r for r in fits['kernel.itb']['images'] if r['type'] == 'firmware']
-            require(len(sbi) == 1 and sbi[0]['sha256'] == provenance['sha256']['fw_dynamic.bin'],
-                    'Kernel FIT OpenSBI differs from bundled U-Boot firmware')
-    args.output.mkdir(parents=True, exist_ok=True)
-    require(not any(args.output.glob('*.img')), 'Use a fresh output directory for a new package')
-    with tempfile.TemporaryDirectory(dir=args.output, prefix='staging-') as tmp:
-        stage = Path(tmp)
-        for name in names.values():
-            shutil.copyfile(components / name, stage / name)
-        if system_update:
-            # USB U-Boot imports the RAM environment before entering aicupg.
-            # Apply normal-boot overrides only to the NAND environment.
-            environment = system_update_env(components / 'env.bin', stage / 'nand-env.bin',
-                                            daily=brom and os_build.get('profile') == 'daily-pio')
-        target = {'rootfs': {'file': 'rootfs*.ubifs', 'attr': ['ubi', 'required'], 'part': [TARGETS['rootfs']]}}
-        if args.kernel:
-            shutil.copyfile(args.kernel, stage / 'kernel.itb')
-            target['kernel'] = {'file': 'kernel.itb', 'attr': ['mtd', 'required'], 'part': [TARGETS['kernel']]}
-        if system_update:
-            for key in ('spl', 'uboot', 'env', 'logo'):
-                filename = 'nand-env.bin' if key == 'env' else names[key]
-                target[key] = {'file': filename, 'attr': ['mtd', 'required'], 'part': TARGETS[key].split(';')}
-        cfg = nand_config(target, os_build['linux'] if brom else '1.0.0')
-        geometry = cfg['image']['info']['media']['array_organization'][0]
-        shutil.copyfile(args.rootfs, stage / 'rootfs_page_{page}_block_{block}.ubifs'.format(**geometry))
-        for key, address in UPDATER.items():
-            cfg['image']['updater'][key] = {'file': names[key], 'ram': f'{address:#010x}',
-                                            'attr': ['required', 'run'] if key in RUN_UPDATERS else ['required']}
-        image, result = write_image(stage, cfg, system_update)
-        if system_update:
-            payloads = {record['name']: record['sha256'] for record in result['components']}
-            require(payloads.get('image.updater.env') == provenance['sha256']['env.bin'],
-                    'USB updater must use the original RAM environment')
-            require(payloads.get('image.target.env') == environment['sha256'],
-                    'NAND update must use the normal-boot environment')
-        filename = ('d213ecv-brom.img' if brom else 'd213ecv-system-update.img' if system_update else 'd213ecv-demo128-nand.img')
-        final = args.output / filename
-        shutil.copyfile(image, final)
-        shutil.copyfile(stage / 'image_cfg.json', args.output / 'image_cfg.json')
-    commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
-    dirty = bool(subprocess.check_output(['git', '-C', str(ROOT), 'status', '--porcelain'], text=True))
-    manifest = {'board': LAYOUT['board'], 'vendor_compatibility_name': LAYOUT['vendor_profile'],
-                'project_commit': commit, 'working_tree_dirty': dirty,
-                'image_kind': 'experimental-system-update' if system_update else 'selective-update',
-                'boot_environment': environment,
-                'kernel_policy': ('rebuilt_vendor_5_10' if vendor510 else
-                                  'experimental_6_18' if args.kernel else 'retain_factory_5_10'),
-                'buildroot_source': json.loads((ROOT / 'sources.lock.json').read_text())['buildroot'],
-                'kernel_source': (pins['vendor_kernel'] if vendor510 else pins['kernel_reference']
-                                  if args.kernel else 'existing factory NAND kernel; unchanged by this image'),
-                'rootfs': rootfs, 'fits': fits, 'environment': environment, 'firmware': result,
-                'component_provenance': provenance, 'packaging': 'passed',
-                'hardware_boot': 'not_verified', 'recovery_policy': 'never targeted'}
-    if brom:
-        manifest.update(image_kind='d21x-brom-candidate', kernel_source=os_build,
-                        usb_transfer='not_verified', ddr_training='not_verified')
-    (args.output / 'firmware-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    if system_update:
-        guide = 'd21x-brom.md' if brom else 'system-update.md'
-        if brom and 'diagnostic' in os_build:
-            guide = 'd21x-rescue.md' if os_build['diagnostic'].get('rescue') else 'd21x-brom-trace.md'
-        if brom and os_build.get('diagnostic', {}).get('nand_root'):
-            guide = 'd21x-daily.md' if os_build.get('profile') == 'daily-pio' else 'd21x-nand-pio.md'
-        shutil.copyfile(ROOT / 'docs' / guide, args.output / 'README.md')
-    (args.output / 'SHA256SUMS').write_text(''.join(f'{sha256(p)}  {p.name}\n' for p in sorted(args.output.iterdir())
-                                                if p.is_file() and p.name != 'SHA256SUMS'))
-    print('Packaging passed; hardware boot is NOT verified.')

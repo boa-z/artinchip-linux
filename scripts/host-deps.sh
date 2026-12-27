@@ -10,6 +10,7 @@ case "$mode" in
             debian|ubuntu)
                 sudo apt-get update
                 sudo apt-get install --no-install-recommends -y \
+                    bison flex libssl-dev python3-dev python3-venv swig device-tree-compiler \
                     build-essential bash bc binutils bzip2 ca-certificates cpio curl \
                     debianutils file findutils gawk git gzip libncurses-dev patch perl python3 \
                     qemu-system-misc rsync sed tar unzip wget xz-utils
@@ -20,7 +21,7 @@ case "$mode" in
     *) echo "Usage: $0 [--check|--install]" >&2; exit 2 ;;
 esac
 missing=0
-for tool in gcc g++ make bash bc bzip2 cpio curl file find awk git gzip patch perl \
+for tool in bison flex dtc gcc g++ make bash bc bzip2 cpio curl file find awk git gzip patch perl \
             python3 qemu-system-riscv64 rsync sed tar unzip wget which xz; do
     if ! command -v "$tool" >/dev/null; then
         echo "Missing: $tool" >&2

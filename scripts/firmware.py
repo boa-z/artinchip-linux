@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Validate and package recovery-preserving D213ECV NAND updates."""
+"""Validate recovery-preserving D213ECV NAND updates."""
 import argparse
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ if scripts not in sys.path:
 
 from aic_firmware import fdtget, require, sha256
 from d213_firmware import (BOARD, LAYOUT, ROOT, check_env, check_fit, check_rootfs, nand_config,
-                           pack, partitions, system_update_env, verify_image, write_image)
+                           partitions, system_update_env, verify_image, write_image)
 
 
 def main():
@@ -27,23 +27,12 @@ def main():
         if name == 'verify':
             p.add_argument('--system-update', action='store_true',
                            help='Explicitly verify the complete system-update target set')
-    p = sub.add_parser('pack')
-    p.add_argument('--components', type=Path, required=True)
-    p.add_argument('--rootfs', type=Path, required=True)
-    p.add_argument('--kernel', type=Path)
-    p.add_argument('--d21x-brom', type=Path, help='Validate against a D21x stage-1 manifest')
-    p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--system-update', action='store_true',
-                   help='Update SPL/U-Boot/env/logo/kernel/rootfs; preserve Recovery and device data')
     args = parser.parse_args()
-    if args.command == 'pack':
-        pack(args)
-    else:
-        fn = {'layout': partitions, 'rootfs': check_rootfs, 'fit': check_fit, 'verify': verify_image}[args.command]
-        result = (fn() if args.command == 'layout' else
-                  fn(args.path, allow_system_update=args.system_update) if args.command == 'verify' else
-                  fn(args.path))
-        print(json.dumps(result, indent=2))
+    fn = {'layout': partitions, 'rootfs': check_rootfs, 'fit': check_fit, 'verify': verify_image}[args.command]
+    result = (fn() if args.command == 'layout' else
+              fn(args.path, allow_system_update=args.system_update) if args.command == 'verify' else
+              fn(args.path))
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':

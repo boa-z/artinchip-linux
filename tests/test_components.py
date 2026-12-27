@@ -3,7 +3,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -45,19 +47,40 @@ class FirmwareChecks(unittest.TestCase):
 
 
 class ArchiveChecks(unittest.TestCase):
+    def test_linux_export_uses_committed_tree_and_checks_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            subprocess.run(['git', 'init', '-q', repo], check=True)
+            (repo / 'Makefile').write_text('original')
+            subprocess.run(['git', 'add', 'Makefile'], cwd=repo, check=True)
+            subprocess.run(['git', '-c', 'user.name=test', '-c', 'user.email=test@example.org',
+                            'commit', '-qm', 'fixture'], cwd=repo, check=True)
+            rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
+            (repo / 'Makefile').write_text('local changes')
+            cache = repo / 'cache'
+            with (patch.dict(os.environ, COMPONENT_CACHE=str(cache), LINUX_SOURCE=tmp),
+                  patch.dict(components.LOCK['linux'], revision=rev, sha256='incorrect')):
+                with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
+                    components.fetch('linux')
+                self.assertFalse((cache / 'linux' / (rev + '.tar.gz')).exists())
+                archive = repo / 'test.tar.gz'
+                components.export_linux(archive, '', rev)
+                with tarfile.open(archive) as tar:
+                    self.assertEqual(tar.extractfile(f'linux-{rev}/Makefile').read(), b'original')
+
     def test_reject_corrupt_download_and_cache(self):
         def download(cmd, check):
             Path(cmd[cmd.index('-o') + 1]).write_bytes(b'truncated')
 
         with tempfile.TemporaryDirectory() as cache, patch.dict(os.environ, COMPONENT_CACHE=cache):
-            path = Path(cache) / 'linux' / (components.revision('linux') + '.tar.gz')
+            path = Path(cache) / 'opensbi' / (components.revision('opensbi') + '.tar.gz')
             with patch('components.subprocess.run', side_effect=download) as curl:
                 with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
-                    components.fetch('linux')
+                    components.fetch('opensbi')
                 self.assertFalse(path.exists())
                 path.write_bytes(b'damaged')
                 with self.assertRaisesRegex(ValueError, 'SHA256 mismatch'):
-                    components.fetch('linux')
+                    components.fetch('opensbi')
                 curl.assert_called_once()
 
     def test_extraction_failure_does_not_publish_a_source_tree(self):
