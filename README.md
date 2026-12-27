@@ -1,0 +1,36 @@
+# ArtInChip Linux
+
+Build and flash Linux on the **D213ECV-DEMO-V4-0** with 128 MiB DDR3 and 128 MiB SPI NAND.
+
+[Download the nightly image](https://github.com/boa-z/artinchip-linux/releases/download/nightly/d213ecv-demo-v4-0-spinand.img) · [Checksums and manifest](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) · [Board-tested release](https://github.com/boa-z/artinchip-linux/releases/tag/d213ecv-20261227)
+
+## Flash a board
+
+Download the image, JSON manifest and SHA256SUMS from the same release. Run `sha256sum -c SHA256SUMS` in the download directory. Select the complete image in AiBurn or inspect the plan with `artinchip-flash burn d213ecv-demo-v4-0-spinand.img --plan --json`. Full flashing replaces the installed system.
+
+Connect the console at 115200 8N1. The stock USB updater runs in RAM. After reset, TPL-05 initializes DDR and the custom SPL loads the NAND FIT. U-Boot starts Linux through OpenSBI. Allow the diagnostic prompt to time out for a read-only UBIFS root and log in as `root`. Press `r` then Enter at the prompt for a RAM shell. See the [board report](docs/d213-stock-usb.md) for the UBI reserve warning.
+
+## Build a full image
+
+Use a Linux host with Python 3.11 or newer. Run as an ordinary user from this checkout. The dependency installer supports Debian and Ubuntu.
+
+~~~sh
+scripts/host-deps.sh --install
+scripts/nightly.sh
+~~~
+
+The image, manifest and SHA256SUMS are in `artifacts/nightly/`. The build downloads the verified board release once to extract the five stock USB components. It builds all seven NAND targets locally. See the [development guide](docs/development.md) for offline inputs and emulator tests.
+
+## Source map
+
+| Component | Source and configuration |
+|---|---|
+| Buildroot, toolchain, BusyBox and UBIFS | [Buildroot pin](sources.lock.json), [target fragments](docs/buildroot-targets.md) |
+| Linux and OpenSBI | [Component pins](components.lock.json), [board files](board/artinchip/d213ecv-demo128-nand/mainline/) |
+| NAND TPL, SPL and U-Boot | [Boot pin and updater hashes](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
+| Full AIC.FW container | [Assembler](scripts/nightly.py), [encoder](scripts/d213_aicfw.py), [layout](docs/firmware-layout.md) |
+| QEMU and release jobs | [Workflow](.github/workflows/mainline.yml), [D21x model](https://github.com/boa-z/qemu-artinchip) |
+
+The [Linux integration branch](https://github.com/boa-z/linux/tree/d21x/integration) includes the board DTS. The pinned [7.5 merge window snapshot](https://github.com/torvalds/linux/commit/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) reports 7.4.0. [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) carries a smaller series for review.
+
+[Architecture](docs/architecture.md) · [Component builds](docs/components.md) · [Hardware naming](docs/hardware-naming.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Notices](NOTICE)

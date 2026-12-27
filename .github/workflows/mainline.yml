@@ -1,0 +1,234 @@
+name: D213ECV build, regression and nightly release
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  pull_request:
+    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mainline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .cache/dl/linux
+          key: d21x-linux-${{ hashFiles('components.lock.json') }}
+      - name: Fetch and verify the locked Linux archive
+        run: python3 scripts/components.py fetch linux
+  boot:
+    needs: sources
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [d213ecv-demo-v4-0]
+        mode: [pio, rx-dma]
+        include:
+          - board: d213ecv-demo-v4-0
+            target: d213ecv-demo128-nand
+            build: scripts/d21x-mainline.sh
+            firmware: scripts/d21x-modern.sh
+            qtest: artinchip-d21x-test
+          - mode: pio
+            label: D213ECV full flash, NAND boot and PIO
+            dma: '0'
+            preload: '0'
+          - mode: rx-dma
+            label: D213ECV SPI RX DMA and peripheral regressions
+            dma: '1'
+            preload: '1'
+    env:
+      TARGET: ${{ matrix.target }}
+      MAINLINE: ${{ matrix.build }}
+      FIRMWARE: ${{ matrix.firmware }}
+      QTEST: ${{ matrix.qtest }}
+      D21X_SPI_DMA: ${{ matrix.dma }}
+      D21X_PRELOAD_ONLY: ${{ matrix.preload }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .cache/dl/linux
+          key: d21x-linux-${{ hashFiles('components.lock.json') }}
+      - name: Prepare host tools
+        run: |
+          scripts/host-deps.sh --install
+          sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf ninja-build libglib2.0-dev libpixman-1-dev libjpeg-dev libslirp-dev zlib1g-dev libfdt-dev
+          python3 -m venv .cache/dtvenv
+          .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
+          python3 -m venv .cache/firmware-venv
+          .cache/firmware-venv/bin/pip install -r scripts/requirements-firmware.txt
+      - name: Check Buildroot targets and script syntax
+        if: matrix.mode == 'pio'
+        run: |
+          python3 -m compileall -q scripts tests
+          for script in scripts/*.sh; do bash -n "$script"; done
+          scripts/build.sh check-targets
+      - name: Build Buildroot userspace and check the D21x Linux FIT
+        run: |
+          scripts/build.sh build "$TARGET"
+          python3 scripts/firmware.py rootfs "output/$TARGET/images/rootfs.ubifs"
+          "$MAINLINE" build
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+      - name: Test real FIT corruption and host contracts
+        if: matrix.mode == 'pio'
+        run: python3 -m unittest discover -s tests -v
+      - name: Save the verified default FIT and root filesystem
+        if: matrix.mode == 'pio'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: d213ecv-pio
+          if-no-files-found: error
+          path: |
+            output/d21x-d213-p0-initramfs/
+            output/d213ecv-demo128-nand/images/rootfs.ubifs
+      - name: Boot the Image on QEMU virt
+        if: matrix.mode == 'pio'
+        run: |
+          "$MAINLINE" test virt qemu-system-riscv64
+      - name: Build D21x with the board's C906 IDs
+        run: |
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git 5e32fea553fc3238d47662a4ba4038d98aaa17d3 .cache/qemu
+          patch --batch --fuzz=0 -d .cache/qemu -p1 < "board/artinchip/$TARGET/qemu-c906-id.patch"
+          mkdir .cache/emulator
+          cd .cache/emulator
+          ../qemu/configure --target-list=riscv64-softmmu --disable-docs --disable-werror --enable-fdt=system --enable-artinchip-ve-jpeg --enable-slirp
+          ninja -j4 qemu-system-riscv64
+      - name: Run D21x device qtests
+        if: matrix.mode == 'pio'
+        working-directory: .cache/emulator
+        run: |
+          ninja -j4 "tests/qtest/$QTEST"
+          QTEST_QEMU_BINARY=./qemu-system-riscv64 "tests/qtest/$QTEST"
+      - name: Verify U-Boot FIT loading, SD and read-only UBIFS
+        run: |
+          "$FIRMWARE"
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          D21X_NAND_ECC=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Build NAND TPL, SPL and U-Boot and boot the complete AiBurn image
+        if: matrix.mode == 'pio'
+        env:
+          D21X_QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
+        run: |
+          scripts/nightly.sh assemble
+          python3 scripts/nightly_smoke.py --tpl-only "$D21X_QEMU"
+      - name: Verify the full flash plan with artinchip-flash
+        if: matrix.mode == 'pio'
+        run: |
+          curl -fsSL --retry 3 https://github.com/boa-z/artinchip-flash/releases/download/v0.2.2/artinchip-flash-cli-linux-x64.deb -o .cache/flash.deb
+          echo '913d45eeeac5ee8c869235298c6a9d1763e3b2a12e192e7322ed5fdfd962fb7b  .cache/flash.deb' | sha256sum -c
+          dpkg-deb -x .cache/flash.deb .cache/flash
+          .cache/flash/usr/bin/artinchip-flash burn artifacts/nightly/*.img --plan --json > output/plan.json
+          jq -e '.mode == 0 and (.components | length == 13 and all(.selected))' output/plan.json
+      - name: Save the tested full image
+        if: matrix.mode == 'pio'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: d213ecv-nightly
+          path: artifacts/nightly/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check watchdog expiry and a disposable SD card
+        if: matrix.mode == 'rx-dma'
+        run: |
+          "$MAINLINE" test-watchdog .cache/emulator/qemu-system-riscv64
+          export D21X_TEST_SD_WRITE=1
+          "$MAINLINE" build
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Check the D213 kit LVDS link with NAND readback
+        env:
+          D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
+          D21X_BOARD_IO: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
+          D21X_LVDS: '1'
+          D21X_VE: '1'
+          D21X_GE: '1'
+          D21X_PRELOAD_ONLY: '1'
+        run: |
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          if [ "$D21X_SPI_DMA" = 1 ]; then
+            D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          fi
+      - name: Check the optional GT911 module with LVDS and video scanout
+        if: matrix.mode == 'rx-dma'
+        env:
+          D21X_LVDS: '1'
+          D21X_BOARD_IO: '1'
+          D21X_PM: '1'
+          D21X_VE: '1'
+          D21X_GE: '1'
+          D21X_TOUCH: '1'
+        run: |
+          for step in build pack verify falcon-fit; do "$MAINLINE" "$step"; done
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Verify D213 CPU selection, SID filtering and thermal calibration
+        if: matrix.mode == 'pio'
+        env:
+          D21X_PM: '1'
+        run: |
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          "$MAINLINE" test-pm .cache/emulator/qemu-system-riscv64
+      - name: Check D213 graphics, codecs, audio and peripheral I/O in QEMU
+        if: matrix.mode == 'pio'
+        env:
+          D21X_DISPLAY_TEST: '1'
+          D21X_PRELOAD_ONLY: '1'
+        run: |
+          "$MAINLINE" pack
+          "$MAINLINE" verify
+          "$MAINLINE" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
+          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+      - name: Exercise SPI FIFO boundaries and DMA recovery on the disposable runner
+        if: matrix.mode == 'rx-dma'
+        run: '"$MAINLINE" test-spi .cache/emulator/qemu-system-riscv64'
+      - name: Check DVP frame contents and short-frame recovery with a synthetic source
+        if: matrix.mode == 'pio'
+        run: '"$MAINLINE" test-dvp .cache/emulator/qemu-system-riscv64'
+  nightly-release:
+    needs: boot
+    if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: d213ecv-nightly
+          path: artifacts/nightly
+      - name: Publish the verified image as a rolling prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-nightly.sh
