@@ -1,0 +1,18 @@
+{
+  "linux": {
+    "repo": "boa-z/linux",
+    "revision": "88d8d2afa7d86e925753db240a144f6915e6f1e6",
+    "sha256": "f79b2cd2e366165aeb8cedf39db40b719c4e776a14341349bfb74c493639e6ca",
+    "release": "7.4.0"
+  },
+  "opensbi": {
+    "repo": "boa-z/opensbi",
+    "revision": "cbf9f6734dd85a982c63e3cb5db7ffe09da839ca",
+    "sha256": "dfd29ffac0a8f650ad6590eaac6190da48a62e7c5a9f7d30ba0ae2f16be8f0e4"
+  },
+  "u-boot": {
+    "repo": "boa-z/u-boot",
+    "revision": "34608d672ed99b7a7683734b93615efe1fc6bdb1",
+    "sha256": "b03a4ac421d1f1fcaf3771a00617b5203eea8008eddf13a33204ba091a4d1a1a"
+  }
+}
