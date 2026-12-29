@@ -19,6 +19,23 @@ Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot �
 
 设备回归使用 components.lock.json 的 U-Boot 和预加载 FIT，支持 nandfit 二次读取与故障注入。发布验证从整包提取 USB 和 NAND 组件，分别测试升级模式、TPL 加载器与 SPL 到 Linux 登录。实机验证范围见[板测记录](d213-stock-usb.md)。具体命令见[开发指南](development.md)。
 
+## ArtInChip 多 SoC 支持
+
+Linux 的首个补丁在 RISC-V 平台选择和通用 defconfig 中启用 `ARCH_ARTINCHIP`。该选项面向有 MMU 的 64 位应用处理器，允许同一个内核包含多个系列的驱动。核数、PLIC 上下文、时钟树和引脚配置由具体型号的 DTSI 和驱动匹配数据决定。板级 DTS 选择调试串口、内存和接线。P0 精简配置关闭 SMP，仅适用于 D213 板测。
+
+下表根据 Luban D33x SDK `2c1c076377b4` 的 `target/d33x/common/d33x.dtsi` 与 D213 候选树对照。D33x 一列用于规划，尚未完成上游绑定或板测。
+
+| 项目 | D213 | D33x 接入时需核实 |
+| --- | --- | --- |
+| Linux CPU | 单核 C906 | 两颗 C907，启用 SMP，验证 SBI HSM、核间中断和两个 CPU 的时钟 |
+| 实时核 | P0 无独立实时核 | E907 由实时子系统管理，单独验证固件、保留内存及 mailbox，不能列作第三个 Linux hart |
+| 中断与定时器 | PLIC 0x20000000，CLINT 0x24000000 | 地址相同，SDK 为每个应用核分别指定上下文。需验证委托、Sstc 和时基 |
+| UART0 | 0x18710000，IRQ 76 | 同地址，IRQ 120，SDK 指定 60 MHz。先核对标准 8250 能力和时钟源 |
+| CMU | 0x18020000，GPIO 和 UART0 共用时钟及复位编号 | SDK 使用 0x18020000 和 0x08020000 两个区域，分开描述时钟和复位 |
+| 引脚控制 | 0x18700000 | 应用域 0x10700000，实时域 0x01700000，需明确引脚所有权 |
+
+后续按实际型号新增设备树和兼容字符串。仅在寄存器语义及复位时序一致时复用驱动。D33x 首次验证以双核串口和 initramfs 启动为目标，再独立接入 E907 通信。
+
 ## 扩展规则
 
 1. 新 Profile 在 `configs/profile/` 添加片段，在 `TARGETS` 注册组合、原生 defconfig 名和预期文件，运行 `sync-targets` 与 `check-targets`。板级文件共用。需要文件覆盖时用 Buildroot overlay，需要生成动作时用其标准构建钩子。
