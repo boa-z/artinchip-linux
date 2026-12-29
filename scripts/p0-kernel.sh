@@ -42,4 +42,5 @@ fi
 "${build[@]}" headers
 "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s -I"$obj/usr/include" tests/p0-gpio.c -o "$obj/p0-gpio"
 touch -d @1767225600 "$obj/p0-gpio"
-"${build[@]}" Image artinchip/d213ecv-demo-v4-0.dtb
+"${build[@]}" Image
+"${build[@]}" artinchip/d213ecv-demo-v4-0.dtb

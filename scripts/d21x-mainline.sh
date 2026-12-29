@@ -123,7 +123,12 @@ case ${1:-build} in
         bash tests/d21x-dvp/ci.sh "$src" "$build" "${FIRMWARE_OUT:-$PWD/output/d21x-modern-spl}/fw_dynamic.bin" \
             "${2:?specify the D21x QEMU binary}" ;;
     config) prepare ;;
-    build) prepare; make -C "$src" O="$build" LOCALVERSION= -j"$jobs" Image dtbs ;;
+    build)
+        prepare
+        # A parallel dtbs submake can read .asm-offsets.s.cmd while Image writes it.
+        for goal in Image dtbs; do
+            make -C "$src" O="$build" LOCALVERSION= -j"$jobs" "$goal"
+        done ;;
     schema)
         make -C "$src" O="$build" LOCALVERSION= -j"$jobs" W=1 \
             DT_SCHEMA_FILES='artinchip:sifive,plic-1.0.0:sifive,clint:vendor-prefixes.yaml:generic-ehci:generic-ohci:sun4i-a10-i2s:trivial-codec:panel-simple.yaml:goodix.yaml:thermal-zones.yaml' \

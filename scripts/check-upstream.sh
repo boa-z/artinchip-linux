@@ -75,7 +75,7 @@ mapfile -t objects < <(git diff --name-only --diff-filter=AM "$base" "$tip" -- '
 printf '%s\n' "${objects[@]}" > "$report/build.log"
 "${build[@]}" W=1e "${objects[@]}" 2>&1 | tee -a "$report/build.log"
 board=artinchip/d213ecv-demo-v4-0.dtb
-"${build[@]}" Image "$board" 2>&1 | tee -a "$report/build.log"
+"${build[@]}" Image 2>&1 | tee -a "$report/build.log"
 export PATH="$root/.cache/dtvenv/bin:$PATH"
 mapfile -t bindings < <(git diff --name-only --diff-filter=AM "$base" "$tip" -- 'Documentation/devicetree/bindings/*.yaml')
 (( ${#bindings[@]} > 0 ))
@@ -106,7 +106,8 @@ def=(make -s O="$out/defconfig-$tip" -j"${JOBS:-4}" LOCALVERSION=)
 for option in ARCH_ARTINCHIP COMMON_CLK_ARTINCHIP_D21X PINCTRL_ARTINCHIP_D21X SERIAL_OF_PLATFORM; do
     grep -Fxq "CONFIG_$option=y" "$out/defconfig-$tip/.config"
 done
-"${def[@]}" W=1e "${objects[@]}" "$board" 2>&1 | tee -a "$report/build.log"
+"${def[@]}" W=1e "${objects[@]}" 2>&1 | tee -a "$report/build.log"
+"${def[@]}" W=1e "$board" 2>&1 | tee -a "$report/build.log"
 if [[ -n ${P0_CLANG:-} ]]; then
     clang_build=(make -s O="$out/clang-$tip" -j"${JOBS:-4}" LOCALVERSION= CC="$P0_CLANG")
     "${clang_build[@]}" KCONFIG_ALLCONFIG="$root/configs/upstream.config" alldefconfig

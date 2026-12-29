@@ -61,6 +61,7 @@ jobs:
       - name: Fetch and verify the locked Linux archive
         run: python3 scripts/components.py fetch linux
   rootfs:
+    name: Buildroot (${{ matrix.board.board }})
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -97,6 +98,7 @@ jobs:
           retention-days: 1
           include-hidden-files: true
   emulator:
+    name: QEMU (${{ matrix.board.board }})
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -207,7 +209,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_ram_boot.py -v
       - name: Save the verified default FIT and root filesystem
         if: matrix.mode == 'pio'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: d213ecv-pio
           if-no-files-found: error
