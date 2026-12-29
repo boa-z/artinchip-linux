@@ -49,17 +49,19 @@ The image contains five RAM components, image.info and seven NAND targets. The N
 
 ## Kernel validation and nightly builds
 
-[D21x CI](../.github/workflows/ci.yml) runs the kernel suite on code pushes to main and pull requests. Pushes track the two Linux branches. Pull requests use the committed locks. Every 30 minutes a scheduled check looks for new Linux revisions and skips the builds when the same BSP and Linux revisions already passed and the cache marker is available.
+[ArtInChip CI](../.github/workflows/ci.yml) runs the kernel suite on code pushes to main and pull requests. Pushes track the two Linux branches. Pull requests use the committed locks. Every 30 minutes a scheduled check looks for new Linux revisions and skips the builds when the same BSP and Linux revisions already passed and the cache marker is available.
 
-Run either suite on demand from Actions or with GitHub CLI.
+Run a suite on demand from Actions or with GitHub CLI.
 
 ~~~sh
+gh workflow run ci.yml -f suite=models
 gh workflow run ci.yml -f source=tracking -f suite=kernel
 gh workflow run ci.yml -f source=locked -f suite=full
 ~~~
 
 - **tracking** resolves both branch tips together and finds the mainline merge base with torvalds/linux. CI checks the linear base → mainline → integration history and freezes the source archive and Git history before building. Download the two files in the linux-locks artifact to reproduce the run locally. They include the exact revisions, patch count, kernel version and archive digest. The source and history artifacts are available for one day, the locks for 30 days.
 - **locked** uses the revisions and digest committed to this BSP checkout. Local make targets use these files by default.
+- **models** runs host checks and the shared RISC-V emulator tests for D21x and D33x, including the D33x DDR model. This suite skips Linux selection, SDK builds and image publication. D33x Linux boot and physical board support are pending.
 - **kernel** reviews the mainline series, runs device qtests and boots the integration FIT on the board emulator with NAND ECC, SD and read-only UBIFS checks.
 - **full** runs the complete PIO and DMA matrix below, including both NAND images. Only the daily tracking run at 18:17 UTC on main publishes the [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) after review and both board jobs pass. The publisher checks the BSP commit and image digest before uploading the tested files.
 
@@ -73,7 +75,7 @@ The two jobs also cover display and peripheral profiles. The full image uses the
 
 ## CI build reuse
 
-Buildroot and the board emulator build in parallel. Each job passes one tested input to both board jobs using a one-day artifact. The SDK tarball preserves toolchain symlinks and executable modes. Its cache key covers the target, Buildroot pin, configuration, overlay, package definitions and build scripts. The emulator key covers the QEMU pin, build options, board patch and qtest. Both use exact keys. The native fragment drift test and device qtests run on cache hits too.
+Buildroot and the board emulator build in parallel. CI shares one RISC-V emulator across the board matrix and one SDK per Buildroot target using one-day artifacts. The SDK tarball preserves toolchain symlinks and executable modes. Its cache key covers the target, Buildroot pin, configuration, overlay, package definitions and build scripts. The emulator key covers the QEMU pin, build options, C906 patch and qtest selection. Both use exact keys. The current D213ECV regression commands live in the [board CI script](../board/artinchip/d213ecv-demo128-nand/ci.sh). The native fragment drift test and device qtests run on cache hits too.
 
 The board jobs verify the restored root filesystem and compiler, then run `make kernel-from-rootfs`. Each mode keeps its own compiler cache with a 512 MiB limit. The compiler cache can reuse entries from previous kernel revisions with the same toolchain inputs. Check the job summary for hit rates. Local builds remain unchanged unless you set `D21X_CCACHE=1` and install ccache. Use `make kernel` for a normal local build.
 

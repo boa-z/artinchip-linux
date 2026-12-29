@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 .DEFAULT_GOAL := help
-.PHONY: help check targets rootfs
+.PHONY: help check targets rootfs check-rootfs
 
 TARGET ?= d213ecv-demo128-nand
 supported := $(shell scripts/build.sh targets)
@@ -29,7 +29,7 @@ help:
 
 check:
 	python3 -m compileall -q scripts tests
-	@set -e; for script in scripts/*.sh scripts/ci/*.sh; do bash -n "$$script"; done
+	@set -e; for script in scripts/*.sh scripts/ci/*.sh board/artinchip/*/ci.sh; do bash -n "$$script"; done
 	sh -n scripts/p0-init
 	firmware/d213-ddr/tests/run.sh
 	python3 -m unittest discover -s tests
@@ -40,4 +40,7 @@ targets:
 rootfs:
 	scripts/build.sh check-targets $(TARGET)
 	scripts/build.sh build $(TARGET)
+	$(MAKE) check-rootfs
+
+check-rootfs:
 	$(CHECK_ROOTFS)

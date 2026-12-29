@@ -29,10 +29,12 @@ class Board:
     kernel: str
     firmware: str
     qtest: str
+    machine: str
 
 
 D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'd213ecv',
-                   'scripts/d21x-mainline.sh', 'scripts/d21x-modern.sh', 'artinchip-d21x-test')
+                   'scripts/d21x-mainline.sh', 'scripts/d21x-modern.sh', 'artinchip-d21x-test',
+                   'artinchip-d21x-d213ecv-demo')
 
 
 @dataclass(frozen=True)
@@ -42,7 +44,7 @@ class Target:
     profiles: tuple[str, ...]
     defconfig: str
     images: tuple[str, ...]
-    ci: bool = False
+    ci_modes: tuple[str, ...] = ()
 
     @property
     def fragments(self):
@@ -54,8 +56,24 @@ class Target:
 NAND_IMAGES = ('rootfs.ubifs', 'rootfs.ubi', 'rootfs.tar')
 D213 = 'd213ecv-demo128-nand'
 TARGETS = {
-    D213: Target(D213_BOARD, 'spi-nand', ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES, ci=True),
+    D213: Target(D213_BOARD, 'spi-nand', ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES,
+                 ci_modes=('pio', 'rx-dma')),
 }
+
+
+def ci_boards():
+    return [dict(target=name, family=t.board.family, soc=t.board.soc, board=t.board.name,
+                 build=t.board.kernel, firmware=t.board.firmware, qtest=t.board.qtest,
+                 machine=t.board.machine)
+            for name, t in TARGETS.items() if t.ci_modes]
+
+
+def ci_jobs(full):
+    jobs = []
+    for board in ci_boards():
+        modes = TARGETS[board['target']].ci_modes if full else ('kernel',)
+        jobs.extend(dict(board, mode=mode) for mode in modes)
+    return jobs
 
 
 def target_info(name):
@@ -203,16 +221,18 @@ def artifacts(output, profile):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('fetch', 'configure', 'build', 'clean', 'distclean', 'artifacts',
-                                            'targets', 'show-target', 'ci-boards', 'check-targets', 'sync-targets'))
+                                            'targets', 'show-target', 'ci-boards', 'ci-jobs', 'check-targets', 'sync-targets'))
     parser.add_argument('profile', nargs='?', choices=TARGETS)
+    parser.add_argument('--full', action='store_true', help='Expand all target-specific CI modes')
     args = parser.parse_args()
     if args.command == 'targets':
         print('\n'.join(TARGETS))
         return
     if args.command == 'ci-boards':
-        print(json.dumps([dict(target=name, board=t.board.name, build=t.board.kernel,
-                               firmware=t.board.firmware, qtest=t.board.qtest)
-                          for name, t in TARGETS.items() if t.ci]))
+        print(json.dumps(ci_boards()))
+        return
+    if args.command == 'ci-jobs':
+        print(json.dumps(ci_jobs(args.full)))
         return
     if args.command == 'show-target':
         print(json.dumps(target_info(args.profile or D213), indent=2))

@@ -9,14 +9,14 @@ archive=.cache/ci/$TARGET.tar.zst
 case "$1" in
     pack)
         mkdir -p .cache/ci
-        tar -I 'zstd -T2 -3' -cf "$archive" -C "$out" host target images/rootfs.ubifs
+        tar -I 'zstd -T2 -3' -cf "$archive" -C "$out" host target images
         ;;
     restore)
         mkdir -p "$out"
         tar --zstd -xf "$archive" -C "$out"
         "$out/host/bin/riscv64-linux-gcc" -dumpfullversion
         test -x "$out/target/bin/busybox"
-        python3 scripts/firmware.py rootfs "$out/images/rootfs.ubifs"
+        make check-rootfs
         ;;
     *) exit 2 ;;
 esac

@@ -1,5 +1,5 @@
-name: D21x CI
-run-name: D21x · ${{ inputs.suite || (github.event.schedule == '17 18 * * *' && 'nightly') || 'kernel' }} · ${{ inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
+name: ArtInChip CI
+run-name: ArtInChip · ${{ inputs.suite || (github.event.schedule == '17 18 * * *' && 'nightly') || 'kernel' }} · ${{ inputs.suite == 'models' && 'QEMU' || inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
 on:
   push:
     branches: [main]
@@ -19,16 +19,16 @@ on:
       suite:
         description: Validation scope
         type: choice
-        options: [kernel, full]
+        options: [kernel, full, models]
         default: kernel
 permissions:
   contents: read
 concurrency:
-  group: d21x-${{ github.ref }}-${{ github.event.schedule || github.event_name }}-${{ inputs.source }}-${{ inputs.suite }}
+  group: artinchip-${{ github.ref }}-${{ github.event.schedule || github.event_name }}-${{ inputs.source }}-${{ inputs.suite }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 jobs:
   plan:
-    name: Select Linux revisions
+    name: Select validation inputs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -44,6 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - id: refs
+        if: inputs.suite != 'models'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
@@ -67,6 +68,7 @@ jobs:
     name: BSP host checks
     outputs:
       boards: ${{ steps.boards.outputs.targets }}
+      jobs: ${{ steps.boards.outputs.jobs }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -75,10 +77,18 @@ jobs:
           persist-credentials: false
       - run: make check
       - id: boards
-        run: echo "targets=$(scripts/build.sh ci-boards)" >> "$GITHUB_OUTPUT"
+        env:
+          FULL: ${{ needs.plan.outputs.full }}
+        run: |
+          echo "targets=$(scripts/build.sh ci-boards)" >> "$GITHUB_OUTPUT"
+          if [[ "$FULL" == true ]]; then
+            echo "jobs=$(scripts/build.sh ci-jobs --full)" >> "$GITHUB_OUTPUT"
+          else
+            echo "jobs=$(scripts/build.sh ci-jobs)" >> "$GITHUB_OUTPUT"
+          fi
   review:
     needs: sources
-    name: Linux mainline patch review
+    name: D21x Linux mainline patch review
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,9 +121,9 @@ jobs:
           path: output/upstream/report/
           retention-days: 7
   sources:
-    name: Verify Linux history and freeze sources
+    name: Verify D21x Linux history and freeze sources
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: inputs.suite != 'models' && needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -161,7 +171,8 @@ jobs:
           compression-level: 0
           retention-days: 1
   rootfs:
-    name: Buildroot (${{ matrix.board.board }})
+    name: Buildroot (${{ matrix.board.target }})
+    if: inputs.suite != 'models'
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -198,16 +209,10 @@ jobs:
           retention-days: 1
           include-hidden-files: true
   emulator:
-    name: QEMU (${{ matrix.board.board }})
+    name: RISC-V QEMU and SoC device tests
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    strategy:
-      matrix:
-        board: ${{ fromJSON(needs.checks.outputs.boards) }}
-    env:
-      TARGET: ${{ matrix.board.target }}
-      QTEST: ${{ matrix.board.qtest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -217,43 +222,41 @@ jobs:
         with:
           path: |
             .cache/emulator/qemu-system-riscv64
-            .cache/emulator/tests/qtest/${{ env.QTEST }}
-          key: qemu-v1-ubuntu24-${{ runner.arch }}-${{ env.TARGET }}-${{ env.QTEST }}-${{ hashFiles('scripts/ci/qemu.sh', 'scripts/fetch-ci-reference.sh', 'board/**/qemu-c906-id.patch') }}
+            .cache/emulator/tests/qtest/artinchip-*-test
+          key: qemu-riscv64-v2-ubuntu24-${{ runner.arch }}-${{ hashFiles('scripts/ci/qemu.sh', 'scripts/fetch-ci-reference.sh', 'board/**/qemu-c906-id.patch') }}
       - name: Install emulator dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libglib2.0-dev libpixman-1-dev libjpeg-dev libslirp-dev zlib1g-dev libfdt-dev python3-venv
-      - name: Build the D21x emulator and qtests
+      - name: Build the shared RISC-V emulator and qtests
         if: steps.qemu.outputs.cache-hit != 'true'
         run: scripts/ci/qemu.sh
-      - name: Run D21x device qtests
-        working-directory: .cache/emulator
-        run: QTEST_QEMU_BINARY=./qemu-system-riscv64 "tests/qtest/$QTEST"
+      - name: Run D21x and D33x device and DDR tests
+        run: scripts/ci/qemu.sh test
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: emulator-${{ env.TARGET }}
+          name: emulator-riscv64
           path: .cache/emulator/qemu-system-riscv64
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
   boot:
     needs: [plan, checks, sources, rootfs, emulator]
-    name: Linux integration (${{ matrix.board.board }}, ${{ matrix.mode }})
+    name: Linux integration (${{ matrix.soc }}, ${{ matrix.target }}, ${{ matrix.mode }})
     strategy:
       fail-fast: false
       matrix:
-        board: ${{ fromJSON(needs.checks.outputs.boards) }}
-        mode: ${{ fromJSON(needs.plan.outputs.full == 'true' && '["pio","rx-dma"]' || '["kernel"]') }}
+        include: ${{ fromJSON(needs.checks.outputs.jobs) }}
     env:
-      TARGET: ${{ matrix.board.target }}
-      KERNEL: ${{ matrix.board.build }}
-      FIRMWARE: ${{ matrix.board.firmware }}
-      D21X_CCACHE: '1'
+      TARGET: ${{ matrix.target }}
+      MODE: ${{ matrix.mode }}
+      MACHINE: ${{ matrix.machine }}
+      QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
+      KERNEL: ${{ matrix.build }}
+      FIRMWARE: ${{ matrix.firmware }}
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 512M
       CCACHE_COMPILERCHECK: content
-      D21X_SPI_DMA: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
-      D21X_PRELOAD_ONLY: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -263,16 +266,18 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: linux-locks
+        if: matrix.family == 'd21x'
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        if: matrix.mode == 'pio'
+        if: matrix.target == 'd213ecv-demo128-nand' && matrix.mode == 'pio'
         with:
           name: linux-history
       - name: Restore the mainline review repository
-        if: matrix.mode == 'pio'
+        if: matrix.target == 'd213ecv-demo128-nand' && matrix.mode == 'pio'
         run: |
           tar -xf linux.git.tar
           echo "UPSTREAM_SOURCE=$PWD/linux" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.family == 'd21x'
         with:
           name: linux-integration-source
           path: .cache/dl/linux
@@ -290,12 +295,12 @@ jobs:
           path: .cache/ci
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: emulator-${{ env.TARGET }}
+          name: emulator-riscv64
           path: .cache/emulator
       - name: Verify shared build inputs
         run: |
-          chmod +x .cache/emulator/qemu-system-riscv64
-          .cache/emulator/qemu-system-riscv64 -machine help | grep artinchip-d21x-d213ecv-demo
+          chmod +x "$QEMU"
+          "$QEMU" -machine help | awk '{print $1}' | grep -Fx "$MACHINE"
           scripts/ci/buildroot.sh restore
       - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
         with:
@@ -303,140 +308,36 @@ jobs:
           key: cc-v1-${{ runner.arch }}-${{ env.TARGET }}-${{ matrix.mode }}-${{ hashFiles('sources.lock.json', 'configs/soc/**') }}-${{ hashFiles('components.lock.json', 'upstream.lock.json', 'configs/upstream.config', 'board/**/mainline/**', 'scripts/d21x-mainline.sh', 'scripts/p0-kernel.sh') }}
           restore-keys: |
             cc-v1-${{ runner.arch }}-${{ env.TARGET }}-${{ matrix.mode }}-${{ hashFiles('sources.lock.json', 'configs/soc/**') }}-
-      - name: Build and verify the Linux FIT
-        run: make kernel-from-rootfs
-      - name: Test real FIT corruption
-        if: matrix.mode == 'pio'
-        run: |
-          test -s output/d21x-d213-p0-initramfs/mainline.itb
-          python3 -m unittest discover -s tests -p test_ram_boot.py -v
-      - name: Save the verified default FIT and root filesystem
-        if: matrix.mode != 'rx-dma'
+      - name: Build and verify board kernel
+        id: kernel
+        run: bash "board/artinchip/$TARGET/ci.sh" "$MODE" build
+      - name: Save integration kernel and root filesystem
+        if: steps.kernel.outputs.bundle != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: d213ecv-integration-pio
+          name: integration-${{ matrix.target }}-${{ matrix.mode }}
           if-no-files-found: error
           path: |
-            output/d21x-d213-p0-initramfs/
-            output/${{ matrix.board.target }}/images/rootfs.ubifs
-      - name: Boot the Image on QEMU virt
-        if: matrix.mode == 'pio'
-        run: |
-          "$KERNEL" test virt qemu-system-riscv64
-      - name: Verify U-Boot FIT loading, SD and read-only UBIFS
-        run: |
-          "$FIRMWARE"
-          "$KERNEL" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
-          D21X_NAND_ECC=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-      - name: Build NAND TPL, SPL and U-Boot and boot the complete AiBurn image
-        if: matrix.mode == 'pio'
-        env:
-          D21X_QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
-        run: |
-          make assemble
-          make verify
-          python3 scripts/nightly_smoke.py --tpl-only "$D21X_QEMU"
-      - name: Verify the full flash plan with artinchip-flash
-        if: matrix.mode == 'pio'
-        run: |
-          curl -fsSL --retry 3 https://github.com/boa-z/artinchip-flash/releases/download/v0.2.2/artinchip-flash-cli-linux-x64.deb -o .cache/flash.deb
-          echo '913d45eeeac5ee8c869235298c6a9d1763e3b2a12e192e7322ed5fdfd962fb7b  .cache/flash.deb' | sha256sum -c
-          dpkg-deb -x .cache/flash.deb .cache/flash
-          .cache/flash/usr/bin/artinchip-flash burn artifacts/nightly/*.img --plan --json > output/plan.json
-          jq -e '.mode == 0 and (.components | length == 13 and all(.selected))' output/plan.json
-      - name: Save the tested full image
-        if: matrix.mode == 'pio'
+            ${{ steps.kernel.outputs.bundle }}
+            ${{ steps.kernel.outputs.rootfs }}
+      - name: Run board boot and peripheral tests
+        run: bash "board/artinchip/$TARGET/ci.sh" "$MODE" test
+      - name: Save the tested D213ECV image
+        if: matrix.target == 'd213ecv-demo128-nand' && matrix.mode == 'pio'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: d213ecv-nightly
           path: artifacts/nightly/
           if-no-files-found: error
           retention-days: 7
-      - name: Boot the mainline candidate from NAND into its own initramfs
-        if: matrix.mode == 'pio'
-        env:
-          D21X_QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
-        run: |
-          make p0-assemble
-          .cache/flash/usr/bin/artinchip-flash burn artifacts/p0/d213ecv-p0.img --plan --json > output/p0-plan.json
-          jq -e '.mode == 0 and (.components | length == 13 and all(.selected))' output/p0-plan.json
-      - name: Save the mainline console image
-        if: matrix.mode == 'pio'
+      - name: Save the D213ECV mainline console image
+        if: matrix.target == 'd213ecv-demo128-nand' && matrix.mode == 'pio'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: d213ecv-mainline
           path: artifacts/p0/
           if-no-files-found: error
           retention-days: 7
-      - name: Check watchdog expiry and a disposable SD card
-        if: matrix.mode == 'rx-dma'
-        run: |
-          "$KERNEL" test-watchdog .cache/emulator/qemu-system-riscv64
-          export D21X_TEST_SD_WRITE=1
-          "$KERNEL" build
-          "$KERNEL" pack
-          "$KERNEL" verify
-          "$KERNEL" falcon-fit
-          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-      - name: Check the D213 kit LVDS link with NAND readback
-        if: matrix.mode != 'kernel'
-        env:
-          D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
-          D21X_BOARD_IO: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
-          D21X_LVDS: '1'
-          D21X_VE: '1'
-          D21X_GE: '1'
-          D21X_PRELOAD_ONLY: '1'
-        run: |
-          "$KERNEL" pack
-          "$KERNEL" verify
-          "$KERNEL" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
-          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-          if [ "$D21X_SPI_DMA" = 1 ]; then
-            D21X_TEST_AUTO=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-          fi
-      - name: Check the optional GT911 module with LVDS and video scanout
-        if: matrix.mode == 'rx-dma'
-        env:
-          D21X_LVDS: '1'
-          D21X_BOARD_IO: '1'
-          D21X_PM: '1'
-          D21X_VE: '1'
-          D21X_GE: '1'
-          D21X_TOUCH: '1'
-        run: |
-          for step in build pack verify falcon-fit; do "$KERNEL" "$step"; done
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
-          D21X_TEST_AUTO=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-      - name: Verify D213 CPU selection, SID filtering and thermal calibration
-        if: matrix.mode == 'pio'
-        env:
-          D21X_PM: '1'
-        run: |
-          "$KERNEL" pack
-          "$KERNEL" verify
-          "$KERNEL" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
-          "$KERNEL" test-pm .cache/emulator/qemu-system-riscv64
-      - name: Check D213 graphics, codecs, audio and peripheral I/O in QEMU
-        if: matrix.mode == 'pio'
-        env:
-          D21X_DISPLAY_TEST: '1'
-          D21X_PRELOAD_ONLY: '1'
-        run: |
-          "$KERNEL" pack
-          "$KERNEL" verify
-          "$KERNEL" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
-          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
-      - name: Exercise SPI FIFO boundaries and DMA recovery on the disposable runner
-        if: matrix.mode == 'rx-dma'
-        run: '"$KERNEL" test-spi .cache/emulator/qemu-system-riscv64'
-      - name: Check DVP frame contents and short-frame recovery with a synthetic source
-        if: matrix.mode == 'pio'
-        run: '"$KERNEL" test-dvp .cache/emulator/qemu-system-riscv64'
       - name: Report kernel compiler cache usage
         if: always()
         run: |
@@ -453,7 +354,7 @@ jobs:
           path: linux-refs
           key: ${{ needs.plan.outputs.key }}
   publish:
-    name: Publish nightly image
+    name: Publish D213ECV nightly image
     needs: [checks, review, boot]
     if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event.schedule == '17 18 * * *'
     runs-on: ubuntu-24.04
