@@ -14,7 +14,7 @@ Run `make check` for shell syntax, DDR host tests and Python tests. Tests that c
 
 Run `make p0` from the repository root. The build selects the exact kernel in [upstream.lock.json](../upstream.lock.json), compiles the in-tree D213ECV DTB and links a BusyBox initramfs into Image. The custom NAND boot chain and five stock USB components use the same pins as nightly. `make p0-assemble` reuses Buildroot, OpenSBI and NAND U-Boot after a full build. Set `D21X_QEMU` to the patched emulator path to exercise the final image automatically.
 
-The CI artifact `d213ecv-p0` contains the image, source manifest and SHA256SUMS. This is a full disk upgrade. It replaces the seven NAND targets, including the UBIFS volume. P0 runs from RAM and has no Linux storage driver. Use the integration image to restore UBIFS boot.
+The CI artifact `d213ecv-mainline` contains the image, source manifest and SHA256SUMS. This is a full disk upgrade. It replaces the seven NAND targets, including the UBIFS volume. P0 runs from RAM and has no Linux storage driver. Use the integration image to restore UBIFS boot.
 
 1. Check `sha256sum -c SHA256SUMS` in `artifacts/p0/`. Inspect `artinchip-flash burn d213ecv-p0.img --plan --json` for all 13 entries before flashing with AiBurn.
 2. Connect the debug UART at 115200 8N1. Capture the entire USB upgrade, reset and power-on boot. Look for `D213ECV P0 initramfs` and a root shell.
@@ -34,7 +34,7 @@ P0_CLANG=clang make upstream
 
 Set `UPSTREAM_SOURCE` to a local Git repository for offline fetching and `CROSS_COMPILE` to an absolute toolchain prefix if needed. The checker verifies linear history and whitespace, replays each exported patch and compares every intermediate Git tree. It builds changed drivers with `W=1e` using [the review configuration](../configs/upstream.config). It runs yamllint and dt-doc-validate on changed schemas, builds their examples with `dt_binding_check` and validates the compiled examples again with `dt-validate`.
 
-Inspect `output/upstream/report/` or the CI artifact `d21x-upstream` for the series, build configuration and logs. Checkpatch errors fail the build except missing DCO sign-offs. Authors must certify their own patches before submission. Review warnings and style findings in context. See the [D21x submission plan](../CONTRIBUTING.md#d21x-linux-series). The review job also builds Image, checks the D213ECV DTB with CHECK_DTBS and dt-validate, and compiles both drivers under RISC-V defconfig. P0_CLANG enables a second compiler pass. The PIO job boots both the candidate and the integration image. The per-patch recipient suggestions in maintainers.txt require review before use.
+Inspect `output/upstream/report/` or the CI artifact `linux-mainline-review` for the series, build configuration and logs. Checkpatch errors fail the build except missing DCO sign-offs. Authors must certify their own patches before submission. Review warnings and style findings in context. See the [D21x submission plan](../CONTRIBUTING.md#d21x-linux-series). The review job also builds Image, checks the D213ECV DTB with CHECK_DTBS and dt-validate, and compiles both drivers under RISC-V defconfig. P0_CLANG enables a second compiler pass. The PIO job boots both the candidate and the integration image. The per-patch recipient suggestions in maintainers.txt require review before use.
 
 ## Image and release workflow
 
@@ -47,7 +47,7 @@ python3 scripts/firmware.py verify --full-falcon artifacts/nightly/*.img
 
 The image contains five RAM components, image.info and seven NAND targets. The NAND bootloader is built independently of the stock USB updater. Keep the read-only root policy when comparing with the board baseline. UBIFS UUIDs can vary between builds. Compare the per-component hashes in the manifest.
 
-The main workflow runs on code pushes, pull requests, manual dispatch and daily at 18:17 UTC (02:17 China time the following day). Only the main branch in the project repository can update the rolling [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly). Host checks, the Linux driver job and both board jobs must pass. The publisher checks the commit and image digest, then uploads the tested files without rebuilding. The fixed board release stays available.
+The main workflow runs on code pushes, pull requests, manual dispatch and daily at 18:17 UTC (02:17 China time the following day). Only the daily run on the main branch of the project repository can update the rolling [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly). Host checks, the Linux driver job and both board jobs must pass. The publisher checks the commit and image digest, then uploads the tested files without rebuilding. The fixed board release stays available.
 
 | CI path | What it checks |
 |---|---|

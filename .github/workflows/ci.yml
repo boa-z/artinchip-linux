@@ -1,4 +1,4 @@
-name: D213ECV build, regression and nightly release
+name: D21x CI
 on:
   push:
     branches: [main]
@@ -10,10 +10,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mainline-${{ github.ref }}
+  group: d21x-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   checks:
+    name: BSP host checks
     outputs:
       boards: ${{ steps.boards.outputs.targets }}
     runs-on: ubuntu-24.04
@@ -25,7 +26,8 @@ jobs:
       - run: make check
       - id: boards
         run: echo "targets=$(scripts/build.sh ci-boards)" >> "$GITHUB_OUTPUT"
-  upstream:
+  review:
+    name: Linux mainline patch review
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,10 +46,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: d21x-upstream
+          name: linux-mainline-review
           path: output/upstream/report/
           retention-days: 7
   sources:
+    name: Linux integration sources
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -155,7 +158,7 @@ jobs:
             preload: '1'
     env:
       TARGET: ${{ matrix.board.target }}
-      MAINLINE: ${{ matrix.board.build }}
+      KERNEL: ${{ matrix.board.build }}
       FIRMWARE: ${{ matrix.board.firmware }}
       D21X_CCACHE: '1'
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
@@ -211,7 +214,7 @@ jobs:
         if: matrix.mode == 'pio'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: d213ecv-pio
+          name: d213ecv-integration-pio
           if-no-files-found: error
           path: |
             output/d21x-d213-p0-initramfs/
@@ -219,13 +222,13 @@ jobs:
       - name: Boot the Image on QEMU virt
         if: matrix.mode == 'pio'
         run: |
-          "$MAINLINE" test virt qemu-system-riscv64
+          "$KERNEL" test virt qemu-system-riscv64
       - name: Verify U-Boot FIT loading, SD and read-only UBIFS
         run: |
           "$FIRMWARE"
-          "$MAINLINE" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
-          D21X_NAND_ECC=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          "$KERNEL" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
+          D21X_NAND_ECC=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
       - name: Build NAND TPL, SPL and U-Boot and boot the complete AiBurn image
         if: matrix.mode == 'pio'
         env:
@@ -250,7 +253,7 @@ jobs:
           path: artifacts/nightly/
           if-no-files-found: error
           retention-days: 7
-      - name: Boot the P0 candidate from NAND into its own initramfs
+      - name: Boot the mainline candidate from NAND into its own initramfs
         if: matrix.mode == 'pio'
         env:
           D21X_QEMU: ${{ github.workspace }}/.cache/emulator/qemu-system-riscv64
@@ -258,24 +261,24 @@ jobs:
           make p0-assemble
           .cache/flash/usr/bin/artinchip-flash burn artifacts/p0/d213ecv-p0.img --plan --json > output/p0-plan.json
           jq -e '.mode == 0 and (.components | length == 13 and all(.selected))' output/p0-plan.json
-      - name: Save the tested P0 image separately from nightly
+      - name: Save the mainline console image
         if: matrix.mode == 'pio'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: d213ecv-p0
+          name: d213ecv-mainline
           path: artifacts/p0/
           if-no-files-found: error
           retention-days: 7
       - name: Check watchdog expiry and a disposable SD card
         if: matrix.mode == 'rx-dma'
         run: |
-          "$MAINLINE" test-watchdog .cache/emulator/qemu-system-riscv64
+          "$KERNEL" test-watchdog .cache/emulator/qemu-system-riscv64
           export D21X_TEST_SD_WRITE=1
-          "$MAINLINE" build
-          "$MAINLINE" pack
-          "$MAINLINE" verify
-          "$MAINLINE" falcon-fit
-          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          "$KERNEL" build
+          "$KERNEL" pack
+          "$KERNEL" verify
+          "$KERNEL" falcon-fit
+          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
       - name: Check the D213 kit LVDS link with NAND readback
         env:
           D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
@@ -285,13 +288,13 @@ jobs:
           D21X_GE: '1'
           D21X_PRELOAD_ONLY: '1'
         run: |
-          "$MAINLINE" pack
-          "$MAINLINE" verify
-          "$MAINLINE" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
-          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          "$KERNEL" pack
+          "$KERNEL" verify
+          "$KERNEL" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
+          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
           if [ "$D21X_SPI_DMA" = 1 ]; then
-            D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+            D21X_TEST_AUTO=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
           fi
       - name: Check the optional GT911 module with LVDS and video scanout
         if: matrix.mode == 'rx-dma'
@@ -303,43 +306,44 @@ jobs:
           D21X_GE: '1'
           D21X_TOUCH: '1'
         run: |
-          for step in build pack verify falcon-fit; do "$MAINLINE" "$step"; done
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
-          D21X_TEST_AUTO=1 "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          for step in build pack verify falcon-fit; do "$KERNEL" "$step"; done
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
+          D21X_TEST_AUTO=1 "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
       - name: Verify D213 CPU selection, SID filtering and thermal calibration
         if: matrix.mode == 'pio'
         env:
           D21X_PM: '1'
         run: |
-          "$MAINLINE" pack
-          "$MAINLINE" verify
-          "$MAINLINE" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
-          "$MAINLINE" test-pm .cache/emulator/qemu-system-riscv64
+          "$KERNEL" pack
+          "$KERNEL" verify
+          "$KERNEL" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
+          "$KERNEL" test-pm .cache/emulator/qemu-system-riscv64
       - name: Check D213 graphics, codecs, audio and peripheral I/O in QEMU
         if: matrix.mode == 'pio'
         env:
           D21X_DISPLAY_TEST: '1'
           D21X_PRELOAD_ONLY: '1'
         run: |
-          "$MAINLINE" pack
-          "$MAINLINE" verify
-          "$MAINLINE" falcon-fit
-          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$MAINLINE" schema falcon
-          "$MAINLINE" test modern .cache/emulator/qemu-system-riscv64
+          "$KERNEL" pack
+          "$KERNEL" verify
+          "$KERNEL" falcon-fit
+          PATH="$PWD/.cache/dtvenv/bin:$PATH" "$KERNEL" schema falcon
+          "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
       - name: Exercise SPI FIFO boundaries and DMA recovery on the disposable runner
         if: matrix.mode == 'rx-dma'
-        run: '"$MAINLINE" test-spi .cache/emulator/qemu-system-riscv64'
+        run: '"$KERNEL" test-spi .cache/emulator/qemu-system-riscv64'
       - name: Check DVP frame contents and short-frame recovery with a synthetic source
         if: matrix.mode == 'pio'
-        run: '"$MAINLINE" test-dvp .cache/emulator/qemu-system-riscv64'
+        run: '"$KERNEL" test-dvp .cache/emulator/qemu-system-riscv64'
       - name: Report kernel compiler cache usage
         if: always()
         run: |
           if command -v ccache >/dev/null; then ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"; fi
-  nightly-release:
-    needs: [checks, upstream, boot]
-    if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+  publish:
+    name: Publish nightly image
+    needs: [checks, review, boot]
+    if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

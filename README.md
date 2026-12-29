@@ -36,8 +36,8 @@ Run `make p0` to build [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/
 | Linux and OpenSBI | [Component pins](components.lock.json), [board files](board/artinchip/d213ecv-demo128-nand/mainline/) |
 | NAND TPL, SPL and U-Boot | [Boot pin and updater hashes](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
 | Full AIC.FW container | [Assembler](scripts/nightly.py), [encoder](scripts/d213_aicfw.py), [layout](docs/firmware-layout.md) |
-| QEMU and release jobs | [Workflow](.github/workflows/mainline.yml), [D21x model](https://github.com/boa-z/qemu-artinchip) |
+| QEMU and release jobs | [Workflow](.github/workflows/ci.yml), [D21x model](https://github.com/boa-z/qemu-artinchip) |
 
-The [Linux integration branch](https://github.com/boa-z/linux/tree/d21x/integration) includes the board DTS. The pinned [7.5 merge window snapshot](https://github.com/torvalds/linux/commit/a79543c10b2022bbe6bc557a4c2f945f3b959e9e) reports 7.4.0. [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) carries a smaller series for review.
+The [Linux integration branch](https://github.com/boa-z/linux/tree/d21x/integration) includes the board DTS. The pinned [7.5 merge window snapshot](https://github.com/torvalds/linux/commit/ec4bfec84a86f7dc056c3d44d7bf27e394e2c2d7) reports 7.4.0. [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) carries a smaller series for review.
 
 [Architecture](docs/architecture.md) · [Component builds](docs/components.md) · [Hardware naming](docs/hardware-naming.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE) · [Notices](NOTICE)

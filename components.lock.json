@@ -1,8 +1,8 @@
 {
   "linux": {
     "repo": "boa-z/linux",
-    "revision": "88d8d2afa7d86e925753db240a144f6915e6f1e6",
-    "sha256": "f79b2cd2e366165aeb8cedf39db40b719c4e776a14341349bfb74c493639e6ca",
+    "revision": "68cec8885c28adb700b25b47fa73f084b99958b8",
+    "sha256": "b94f3c7859d9aa128be5efd89b196c963004544776962a7c836b46412faeb562",
     "release": "7.4.0"
   },
   "opensbi": {
