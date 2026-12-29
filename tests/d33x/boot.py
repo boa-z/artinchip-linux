@@ -113,6 +113,17 @@ def boot(qemu, out, folder, uboot, medium):
                     if reply.readline().strip() != b'OK':
                         raise RuntimeError('Cannot drive PH1')
                     expect(b'PH1 ' + edge)
+                sock.sendall(b'readl 0x1802020c\n')
+                status, value = reply.readline().split()
+                # CMU watchdog reset, APB and module gates.
+                if status != b'OK' or int(value, 0) & 0x1110000 != 0x1110000:
+                    raise RuntimeError('Watchdog CMU gates or reset not enabled')
+                expect(b'watchdog0: pretimeout event')
+                expect(b'Watchdog reload passed')
+                sock.sendall(b'readl 0x19000000\n')
+                status, value = reply.readline().split()
+                if status != b'OK' or int(value, 0) & 1:
+                    raise RuntimeError('Watchdog still active after magic close')
         expect(b'Demo132 CPU hotplug passed')
         expect(b'SD writes flushed')
     # Inspect the raw card after QEMU exits, including every surrounding sector.

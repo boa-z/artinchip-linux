@@ -25,17 +25,19 @@ file /init demo-init 0755 0 0
 RAMFS
 "${build[@]}" W=1e arch/riscv/kernel/cpu_ops_sbi.o drivers/clk/clk-artinchip-d33x.o \
     drivers/pinctrl/pinctrl-artinchip-d21x.o drivers/i2c/busses/i2c-artinchip.o \
-    drivers/mmc/host/artinchip-d21x-sdmc.o drivers/spi/spi-sun6i.o
+    drivers/mmc/host/artinchip-d21x-sdmc.o drivers/spi/spi-sun6i.o \
+    drivers/watchdog/artinchip-d21x-wdt.o
 "${build[@]}" Image
 board=artinchip/d33x-demo132-nand.dtb
 "${build[@]}" "$board"
 if [[ ${D33X_CHECK_DT:-0} == 1 ]]; then
     schemas=Documentation/devicetree/bindings
-    "${build[@]}" DT_SCHEMA_FILES='artinchip,d33x' dt_binding_check
+    "${build[@]}" DT_SCHEMA_FILES='artinchip,d33x:artinchip,d213-wdt' dt_binding_check
     dt-validate -m -s "$obj/$schemas/processed-schema.json" \
         "$obj/arch/riscv/boot/dts/$board" \
         "$obj/$schemas/clock/artinchip,d33x-cmu.example.dtb" \
-        "$obj/$schemas/pinctrl/artinchip,d33x-pinctrl.example.dtb" 2>&1 | tee "$out/schema.log"
+        "$obj/$schemas/pinctrl/artinchip,d33x-pinctrl.example.dtb" \
+        "$obj/$schemas/watchdog/artinchip,d213-wdt.example.dtb" 2>&1 | tee "$out/schema.log"
     test ! -s "$out/schema.log"
 fi
 scripts/build-firmware.sh opensbi generic "$out/firmware"

@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/gpio.h>
+#include <linux/watchdog.h>
 #include <poll.h>
 #include <sched.h>
 #include <stdint.h>
@@ -92,6 +93,25 @@ static void check_gpio(void)
 	close(fd);
 }
 
+static void check_watchdog(void)
+{
+	int fd = open_device("/dev/watchdog0", O_RDWR);
+	int timeout = 10, pretimeout = 9, left;
+
+	check(!ioctl(fd, WDIOC_SETTIMEOUT, &timeout) && timeout == 10, "watchdog timeout");
+	check(!ioctl(fd, WDIOC_SETPRETIMEOUT, &pretimeout) && pretimeout == 9,
+	      "watchdog pretimeout");
+	/* Let the IRQ fire one second into the ten-second reset window. */
+	usleep(1500000);
+	check(!ioctl(fd, WDIOC_GETTIMELEFT, &left) && left > 0 && left < timeout,
+	      "watchdog counter");
+	check(!ioctl(fd, WDIOC_KEEPALIVE, 0), "watchdog feed");
+	check(!ioctl(fd, WDIOC_GETTIMELEFT, &left) && left == timeout, "watchdog reload");
+	check(write(fd, "V", 1) == 1, "watchdog magic close");
+	close(fd);
+	puts("Watchdog reload passed");
+}
+
 static void run_on_cpu(int cpu)
 {
 	cpu_set_t set;
@@ -148,6 +168,7 @@ int main(void)
 	check_eeprom(fd);
 	close(fd);
 	check_gpio();
+	check_watchdog();
 	check_smp();
 	puts("Demo132 CPU hotplug passed");
 	check_sd_writes();
