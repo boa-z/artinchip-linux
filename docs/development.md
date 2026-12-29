@@ -57,9 +57,17 @@ The main workflow runs on code pushes, pull requests, manual dispatch and daily 
 
 The two jobs also cover display and peripheral profiles. The full image uses the PIO profile. The USB test begins after DDR setup and the NAND boot test begins at SPL. Physical USB transport, cold DDR training and power cycling require a board.
 
+## CI build reuse
+
+Buildroot and the board emulator build in parallel. Each job passes one tested input to both board jobs using a one-day artifact. The SDK tarball preserves toolchain symlinks and executable modes. Its cache key covers the target, Buildroot pin, configuration, overlay, package definitions and build scripts. The emulator key covers the QEMU pin, build options, board patch and qtest. Both use exact keys. The native fragment drift test and device qtests run on cache hits too.
+
+The board jobs verify the restored root filesystem and compiler, then run `make kernel-from-rootfs`. Each mode keeps its own compiler cache with a 512 MiB limit. The compiler cache can reuse entries from previous kernel revisions with the same toolchain inputs. Check the job summary for hit rates. Local builds remain unchanged unless you set `D21X_CCACHE=1` and install ccache. Use `make kernel` for a normal local build.
+
+To force a cold run, delete the relevant SDK, emulator or compiler cache via GitHub Actions. Changes to the QEMU revision or flags belong in `scripts/ci/qemu.sh`. The nightly publisher uses only the tested image from the current run.
+
 ## QEMU targets
 
-Use the distribution emulator for the generic virt smoke test. The board test requires the ArtInChip fork and the artinchip-d21x-d213ecv-demo machine. Use the revision from [mainline.yml](../.github/workflows/mainline.yml). Apply the C906 ID patch only to a disposable source copy. The model must report zero marchid and mimpid to exercise the T-Head cache operations in this kernel.
+Use the distribution emulator for the generic virt smoke test. The board test requires the ArtInChip fork and the artinchip-d21x-d213ecv-demo machine. Use the revision from [the emulator builder](../scripts/ci/qemu.sh). Apply the C906 ID patch only to a disposable source copy. The model must report zero marchid and mimpid to exercise the T-Head cache operations in this kernel.
 
 After building the Falcon FIT, set D21X_QEMU to the absolute path of the patched binary and run these checks.
 

@@ -49,6 +49,13 @@ br=${BUILDROOT_OUT:-$PWD/output/d213ecv-demo128-nand}
 export PATH="$br/host/bin:$br/host/sbin:$PATH" ARCH=riscv CROSS_COMPILE=${CROSS_COMPILE:-riscv64-linux-} LC_ALL=C TZ=UTC
 export SOURCE_DATE_EPOCH=1767225600 KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC'
 export KBUILD_BUILD_USER=buildroot KBUILD_BUILD_HOST=buildroot KBUILD_BUILD_VERSION=1
+# Masquerade only as the kernel cross compiler. Keep Kbuild's compiler
+# command stable for the disposable DVP and SPI builds.
+if [[ ${D21X_CCACHE:-0} == 1 ]]; then
+    mkdir -p "$BSP_OUT/ccache-bin"
+    ln -sf "$(command -v ccache)" "$BSP_OUT/ccache-bin/${CROSS_COMPILE##*/}gcc"
+    export PATH="$BSP_OUT/ccache-bin:$PATH"
+fi
 prepare() {
     local tools=(nand-check kms-check qemu-peripherals can-test ve-test ge-test i2s-test touch-test)
     mkdir -p "$build"

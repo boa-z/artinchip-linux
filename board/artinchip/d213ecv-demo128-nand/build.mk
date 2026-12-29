@@ -3,7 +3,11 @@
 .PHONY: kernel firmware image assemble verify upstream p0 p0-assemble
 CHECK_ROOTFS = python3 scripts/firmware.py rootfs $(BR_OUT)/images/rootfs.ubifs
 
+# Both entry points use the same recipe. CI restores a verified rootfs first.
+.PHONY: kernel-from-rootfs
 kernel: rootfs
+kernel kernel-from-rootfs:
+	test -x "$(BR_OUT)/target/bin/busybox"
 	scripts/d21x-mainline.sh build
 	scripts/d21x-mainline.sh pack
 	scripts/d21x-mainline.sh verify

@@ -29,7 +29,7 @@ help:
 
 check:
 	python3 -m compileall -q scripts tests
-	@set -e; for script in scripts/*.sh; do bash -n "$$script"; done
+	@set -e; for script in scripts/*.sh scripts/ci/*.sh; do bash -n "$$script"; done
 	sh -n scripts/p0-init
 	firmware/d213-ddr/tests/run.sh
 	python3 -m unittest discover -s tests

@@ -35,6 +35,9 @@ export ARCH=riscv CROSS_COMPILE="$br/host/bin/riscv64-linux-"
 export KBUILD_BUILD_TIMESTAMP='2026-01-01 00:00:00 UTC' KBUILD_BUILD_USER=artinchip KBUILD_BUILD_HOST=linux
 export KBUILD_BUILD_VERSION=1
 build=(make -s -C "$src" O="$obj" -j"${JOBS:-6}" LOCALVERSION=-d213-p0)
+if [[ ${D21X_CCACHE:-0} == 1 ]]; then
+    build+=("CC=ccache ${CROSS_COMPILE}gcc")
+fi
 "${build[@]}" KCONFIG_ALLCONFIG="$obj/p0.config" alldefconfig
 "${build[@]}" headers
 "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s -I"$obj/usr/include" tests/p0-gpio.c -o "$obj/p0-gpio"
