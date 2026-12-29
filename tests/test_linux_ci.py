@@ -40,7 +40,8 @@ EXTRAVERSION = -rc1
     def test_tracking_freezes_tip_even_after_branch_moves(self):
         self.commit('newer')
         out = self.repo / 'locks'
-        with patch.dict(os.environ, LINUX_SOURCE=str(self.repo), COMPONENT_CACHE=str(self.repo)):
+        with (patch.dict(os.environ, LINUX_SOURCE=str(self.repo), COMPONENT_CACHE=str(self.repo)),
+              patch('builtins.print')):
             linux.freeze('tracking', self.base, self.mainline, self.integration, out)
         pin = json.loads((out / 'components.lock.json').read_text())['linux']
         self.assertEqual(pin['revision'], self.integration)

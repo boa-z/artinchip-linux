@@ -266,15 +266,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-linux-gnu libc6-dev-riscv64-cross flex bison bc \
             rsync libssl-dev libelf-dev device-tree-compiler libfdt-dev libslirp-dev libpixman-1-dev libjpeg-dev \
-            python3-dev swig libgnutls28-dev
+            python3-dev python3-venv swig libgnutls28-dev
+          python3 -m venv .cache/dtvenv
+          .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
+          echo "$PWD/.cache/dtvenv/bin" >> "$GITHUB_PATH"
           chmod +x .cache/emulator/qemu-system-riscv64
       - name: Verify Demo132 direct boot and U-Boot handoff on two C907 harts
         shell: bash
-        run: |
-          scripts/ci/d33x.sh 2>&1 | tee demo132.log
-          if grep -q 'may not have stopped' demo132.log; then
-            echo '::warning::SBI reported a pending hart stop during CPU hotplug. Check the serial log.'
-          fi
+        env:
+          D33X_CHECK_DT: '1'
+        run: scripts/ci/d33x.sh 2>&1 | tee demo132.log
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -285,6 +286,7 @@ jobs:
             output/d33x/kernel/arch/riscv/boot/Image
             output/d33x/kernel/arch/riscv/boot/dts/artinchip/d33x-demo132-nand.dtb
             output/d33x/firmware/opensbi.json
+            output/d33x/schema.log
             output/d33x/firmware/entry.bin
             output/d33x/firmware/u-boot.bin
             output/d33x/firmware/u-boot-demo132.json

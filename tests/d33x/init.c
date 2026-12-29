@@ -113,20 +113,25 @@ static void check_online(const char *expected)
 	close(fd);
 }
 
+static void set_cpu1_online(int online)
+{
+	int fd = open_device("/sys/devices/system/cpu/cpu1/online", O_WRONLY);
+
+	check(write(fd, online ? "1" : "0", 1) == 1, "CPU1 hotplug");
+	close(fd);
+	check_online(online ? "0-1\n" : "0\n");
+}
+
 static void check_smp(void)
 {
-	int fd;
-
 	check_online("0-1\n");
 	run_on_cpu(1);
-	run_on_cpu(0);
-	for (int i = 0; i < 2; i++) {
-		fd = open_device("/sys/devices/system/cpu/cpu1/online", O_WRONLY);
-		check(write(fd, i ? "1" : "0", 1) == 1, "CPU1 hotplug");
-		close(fd);
-		check_online(i ? "0-1\n" : "0\n");
+	for (int i = 0; i < 10; i++) {
+		run_on_cpu(0);
+		set_cpu1_online(0);
+		set_cpu1_online(1);
+		run_on_cpu(1);
 	}
-	run_on_cpu(1);
 }
 
 int main(void)

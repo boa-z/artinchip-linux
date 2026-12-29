@@ -91,7 +91,8 @@ def boot(qemu, out, folder, uboot, medium):
            '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256',
            '-qtest', f'unix:{gpio},server=on,wait=off', '-qtest-log', '/dev/null']
     reject = (b'Kernel panic', b'BUG:', b'WARNING:', b'Demo132 failure', b'failed with error',
-              b'Unhandled exception', b'ERROR: reserving fdt', b'OVERLAP DETECTED')
+              b'Unhandled exception', b'ERROR: reserving fdt', b'OVERLAP DETECTED',
+              b'may not have stopped')
     with console(cmd, reject=reject, timeout=180) as (expect, serial):
         if uboot:
             uboot_handoff(expect, serial, image, medium)
