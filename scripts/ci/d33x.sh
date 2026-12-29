@@ -14,7 +14,7 @@ mkdir -p "$obj"
 build=(make -s -C "$src" O="$obj" -j"${JOBS:-4}" LOCALVERSION=-demo132)
 "${build[@]}" KCONFIG_ALLCONFIG="$fixture/kernel.config" alldefconfig
 "${build[@]}" headers
-"${CROSS_COMPILE}gcc" -static -Os -Wall -Wextra -Werror -I"$obj/usr/include" \
+"${CROSS_COMPILE}gcc" -static -Os -Wall -Wextra -Werror -Itests -I"$obj/usr/include" \
     "$fixture/init.c" -o "$obj/demo-init"
 cat > "$obj/ramfs.list" <<'RAMFS'
 dir /dev 0755 0 0

@@ -67,7 +67,7 @@ prepare() {
     cp "$board/pwm-test.sh" "$build/pwm-test"
     cp "$board/init" "$build/ram-init"
     for tool in "${tools[@]}"; do
-        "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/$tool.c" -o "$build/$tool"
+        "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -Itests -s "$board/$tool.c" -o "$build/$tool"
         touch -d "@$SOURCE_DATE_EPOCH" "$build/$tool"
     done
     cp "$br/target/usr/sbin/"{ubiattach,ubinfo} "$build/"

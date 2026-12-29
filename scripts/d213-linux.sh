@@ -25,7 +25,7 @@ cp "$board/pwm-test.sh" "$build/pwm-test"
 cp scripts/d213-sid.sh "$build/sid-check"
 tools=(nand-check kms-check qemu-peripherals can-test ve-test ge-test i2s-test touch-test)
 for tool in "${tools[@]}"; do
-    "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -s "$board/$tool.c" -o "$build/$tool"
+    "${CROSS_COMPILE}gcc" -Os -Wall -Wextra -Werror -Itests -s "$board/$tool.c" -o "$build/$tool"
 done
 (
     cd "$build"

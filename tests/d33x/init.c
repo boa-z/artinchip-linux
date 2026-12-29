@@ -3,8 +3,6 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <linux/gpio.h>
-#include <linux/i2c.h>
-#include <linux/i2c-dev.h>
 #include <poll.h>
 #include <sched.h>
 #include <stdint.h>
@@ -22,6 +20,10 @@ static void check(int ok, const char *what)
 			pause();
 	}
 }
+
+#define CHECK(expr) check((expr), #expr)
+#include "qemu-eeprom.h"
+#undef CHECK
 
 static int open_device(const char *path, int mode)
 {
@@ -47,21 +49,18 @@ static void check_storage(const char *path, uint8_t seed)
 	close(fd);
 }
 
-static void check_i2c(void)
+static void check_sd_writes(void)
 {
-	uint8_t payload[] = { 0x20, 0xa5, 0x5a };
-	uint8_t data[2];
-	struct i2c_msg messages[] = {
-		{ .addr = 0x50, .len = 1, .buf = payload },
-		{ .addr = 0x50, .flags = I2C_M_RD, .len = sizeof(data), .buf = data },
-	};
-	struct i2c_rdwr_ioctl_data xfer = { .msgs = messages, .nmsgs = 2 };
-	int fd = open_device("/dev/i2c-0", O_RDWR);
+	static uint8_t data[4096] __attribute__((aligned(4096)));
+	int fd = open_device("/dev/mmcblk0", O_RDWR | O_DIRECT);
 
-	check(ioctl(fd, I2C_SLAVE, 0x50) == 0, "select EEPROM");
-	check(write(fd, payload, sizeof(payload)) == sizeof(payload), "write EEPROM");
-	check(ioctl(fd, I2C_RDWR, &xfer) == 2, "I2C repeated start");
-	check(!memcmp(data, payload + 1, sizeof(data)), "EEPROM readback");
+	/* Sectors 16 and 32..39 are scratch space in the QEMU fixture. */
+	memset(data, 0xa5, 512);
+	check(pwrite(fd, data, 512, 16 * 512) == 512, "SD single block");
+	for (size_t i = 0; i < sizeof(data); i++)
+		data[i] = 71 + i * 17 + i / 512;
+	check(pwrite(fd, data, sizeof(data), 32 * 512) == sizeof(data), "SD multiple blocks");
+	check(!fsync(fd), "SD flush");
 	close(fd);
 }
 
@@ -136,6 +135,8 @@ static void check_smp(void)
 
 int main(void)
 {
+	int fd;
+
 	setbuf(stdout, NULL);
 	check(!mount("devtmpfs", "/dev", "devtmpfs", 0, NULL), "devtmpfs");
 	check(!mount("proc", "/proc", "proc", 0, NULL), "proc");
@@ -143,11 +144,14 @@ int main(void)
 	check_storage("/dev/mtd0", 29);
 	check_storage("/dev/mmcblk0", 53);
 	puts("NAND and SD readback passed");
-	check_i2c();
-	puts("I2C repeated start passed");
+	fd = open_device("/dev/i2c-0", O_RDWR);
+	check_eeprom(fd);
+	close(fd);
 	check_gpio();
 	check_smp();
 	puts("Demo132 CPU hotplug passed");
+	check_sd_writes();
+	puts("SD writes flushed");
 	for (;;)
 		pause();
 }

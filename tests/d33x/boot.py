@@ -100,7 +100,8 @@ def boot(qemu, out, folder, uboot, medium):
         expect(b'2 handlers for 4 contexts')
         expect(b'base_baud = 3750000')
         expect(b'NAND and SD readback passed')
-        expect(b'I2C repeated start passed')
+        expect(b'I2C3 FIFO, SMBus block, PEC and recovery OK')
+        expect(b'I2C3 NACK and repeated START OK')
         expect(b'PH1 armed')
         with socket.socket(socket.AF_UNIX) as sock:
             sock.settimeout(5)
@@ -113,6 +114,18 @@ def boot(qemu, out, folder, uboot, medium):
                         raise RuntimeError('Cannot drive PH1')
                     expect(b'PH1 ' + edge)
         expect(b'Demo132 CPU hotplug passed')
+        expect(b'SD writes flushed')
+    # Inspect the raw card after QEMU exits, including every surrounding sector.
+    expected = bytearray(SD_KERNEL_BLOCK * 512)
+    expected[:4096] = pattern(53)
+    expected[16 * 512:17 * 512] = bytes([0xa5]) * 512
+    expected[32 * 512:40 * 512] = pattern(71)
+    with sd.open('rb') as stream:
+        if stream.read(len(expected)) != expected:
+            raise RuntimeError('SD write mismatch before kernel offset')
+        if medium == 'sd' and stream.read(len(image)) != image:
+            raise RuntimeError('SD write corrupted the kernel image')
+    print('\nSD single and multiple block writes verified', flush=True)
 
 
 if __name__ == '__main__':
