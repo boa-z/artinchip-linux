@@ -1,8 +1,22 @@
 # SPDX-License-Identifier: MIT
-.PHONY: help check rootfs kernel firmware image assemble verify upstream p0 p0-assemble
+.DEFAULT_GOAL := help
+.PHONY: help check targets rootfs
+
+TARGET ?= d213ecv-demo128-nand
+supported := $(shell scripts/build.sh targets)
+ifneq ($(words $(TARGET)),1)
+$(error Select one target from $(supported))
+endif
+ifeq ($(filter $(supported),$(TARGET)),)
+$(error Unsupported TARGET. Choose from $(supported))
+endif
+BOARD_DIR := board/artinchip/$(TARGET)
+BR_OUT := $(CURDIR)/output/$(TARGET)
+include $(BOARD_DIR)/build.mk
 
 help:
 	@echo 'check     Run host tests and syntax checks'
+	@echo 'targets   List supported build targets'
 	@echo 'rootfs    Build and check the Buildroot UBIFS'
 	@echo 'kernel    Build rootfs, then pack and check the Linux FIT'
 	@echo 'firmware  Build kernel and the OpenSBI/U-Boot Falcon FIT'
@@ -20,43 +34,10 @@ check:
 	firmware/d213-ddr/tests/run.sh
 	python3 -m unittest discover -s tests
 
+targets:
+	scripts/build.sh targets
+
 rootfs:
-	scripts/build.sh check-targets
-	scripts/build.sh build d213ecv-demo128-nand
-	python3 scripts/firmware.py rootfs output/d213ecv-demo128-nand/images/rootfs.ubifs
-
-kernel: rootfs
-	scripts/d21x-mainline.sh build
-	scripts/d21x-mainline.sh pack
-	scripts/d21x-mainline.sh verify
-
-firmware: kernel
-	scripts/d21x-modern.sh
-	scripts/d21x-mainline.sh falcon-fit
-
-image:
-	scripts/nightly.sh build
-
-assemble:
-	scripts/nightly.sh assemble
-
-verify:
-	cd artifacts/nightly && sha256sum -c SHA256SUMS
-	PATH="$(CURDIR)/output/d213ecv-demo128-nand/host/bin:$$PATH" python3 scripts/firmware.py verify --full-falcon artifacts/nightly/d213ecv-demo-v4-0-spinand.img
-
-upstream:
-	scripts/check-upstream.sh
-
-p0: rootfs
-	scripts/d21x-modern.sh opensbi
-	scripts/build-nand.sh
-	$(MAKE) p0-assemble
-
-p0-assemble: export CROSS_COMPILE := $(CURDIR)/output/d213ecv-demo128-nand/host/bin/riscv64-linux-
-p0-assemble: export PATH := $(CURDIR)/output/d213ecv-demo128-nand/host/bin:$(CURDIR)/output/d213ecv-demo128-nand/host/sbin:$(PATH)
-p0-assemble: export SOURCE_DATE_EPOCH := 1767225600
-p0-assemble:
-	scripts/check-upstream.sh --p0
-	python3 scripts/nightly.py --p0
-	cd artifacts/p0 && sha256sum -c SHA256SUMS
-	@if [ -n "$$D21X_QEMU" ]; then python3 scripts/nightly_smoke.py --p0 "$$D21X_QEMU"; fi
+	scripts/build.sh check-targets $(TARGET)
+	scripts/build.sh build $(TARGET)
+	$(CHECK_ROOTFS)

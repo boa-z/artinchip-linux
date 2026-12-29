@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   checks:
+    outputs:
+      boards: ${{ steps.boards.outputs.targets }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -21,6 +23,8 @@ jobs:
         with:
           persist-credentials: false
       - run: make check
+      - id: boards
+        run: echo "targets=$(scripts/build.sh ci-boards)" >> "$GITHUB_OUTPUT"
   upstream:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -62,14 +66,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        board: [d213ecv-demo-v4-0]
+        board: ${{ fromJSON(needs.checks.outputs.boards) }}
         mode: [pio, rx-dma]
         include:
-          - board: d213ecv-demo-v4-0
-            target: d213ecv-demo128-nand
-            build: scripts/d21x-mainline.sh
-            firmware: scripts/d21x-modern.sh
-            qtest: artinchip-d21x-test
           - mode: pio
             label: D213ECV full flash, NAND boot and PIO
             dma: '0'
@@ -79,10 +78,10 @@ jobs:
             dma: '1'
             preload: '1'
     env:
-      TARGET: ${{ matrix.target }}
-      MAINLINE: ${{ matrix.build }}
-      FIRMWARE: ${{ matrix.firmware }}
-      QTEST: ${{ matrix.qtest }}
+      TARGET: ${{ matrix.board.target }}
+      MAINLINE: ${{ matrix.board.build }}
+      FIRMWARE: ${{ matrix.board.firmware }}
+      QTEST: ${{ matrix.board.qtest }}
       D21X_SPI_DMA: ${{ matrix.dma }}
       D21X_PRELOAD_ONLY: ${{ matrix.preload }}
     runs-on: ubuntu-24.04
@@ -119,7 +118,7 @@ jobs:
           if-no-files-found: error
           path: |
             output/d21x-d213-p0-initramfs/
-            output/d213ecv-demo128-nand/images/rootfs.ubifs
+            output/${{ matrix.board.target }}/images/rootfs.ubifs
       - name: Boot the Image on QEMU virt
         if: matrix.mode == 'pio'
         run: |

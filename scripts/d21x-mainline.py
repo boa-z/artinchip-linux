@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from build import D213, D213_BOARD
+from build import D213, D213_BOARD, target_info
 from components import LOCK, revision
 from d213_pdat import generate as generate_pdat
 from boot_contract import check_dtb
@@ -42,7 +42,8 @@ BR = Path(os.getenv('BUILDROOT_OUT', ROOT / 'output' / D213)).resolve()
 OUT = Path(os.getenv('LINUX_BUNDLE', BSP / f'd21x-{PROFILE}-initramfs')).resolve()
 BUILD = BSP / 'd213-p0' / ('build-' + revision('linux') + ('-touch' if TOUCH else '') + ('-sd-write' if SD_WRITE else ''))
 CROSS = os.getenv('CROSS_COMPILE', 'riscv64-linux-')
-IDENTITY = dict(board=D213_BOARD.name, soc=D213_BOARD.soc, family=D213_BOARD.family, media=D213_BOARD.media)
+TARGET_INFO = target_info(D213)
+IDENTITY = {k: TARGET_INFO[k] for k in ('board', 'soc', 'family', 'media')}
 FIT = OUT / 'mainline.itb'
 CURRENT = ROOT / 'artifacts/d213ecv-full-brom.img'
 DEFAULT_IMG = BSP / f'{PROFILE}.img'

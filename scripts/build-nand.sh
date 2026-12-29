@@ -3,7 +3,18 @@
 # Build the NAND boot chain separately from the QEMU preload firmware.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-rev=$(python3 -c 'import json; print(json.load(open("board/artinchip/d213ecv-demo128-nand/ind.lock.json"))["u-boot"])')
+read -r target board rev < <(PYTHONPATH=scripts python3 - <<'PYTHON'
+import json
+import os
+from pathlib import Path
+from build import D213, target_info
+info = target_info(os.environ.get('TARGET', D213))
+if info['media'] != 'spi-nand':
+    raise SystemExit('The NAND builder requires a SPI NAND target')
+lock = json.loads((Path(info['directory']) / 'ind.lock.json').read_text())
+print(info['target'], info['uboot'], lock['u-boot'])
+PYTHON
+)
 base="$PWD/output/nand-$rev"
 src="$base/source-git"
 if [[ ! -d $src/.git ]]; then
@@ -15,11 +26,11 @@ if ! git -C "$src" cat-file -e "$rev^{commit}" 2>/dev/null; then
 fi
 git -C "$src" checkout -q --detach "$rev"
 test -z "$(git -C "$src" status --porcelain)"
-export PATH="$PWD/output/d213ecv-demo128-nand/host/bin:$PATH"
+export PATH="$PWD/output/$target/host/bin:$PATH"
 export SOURCE_DATE_EPOCH=1767225600 ARCH=riscv CROSS_COMPILE=riscv64-linux- LC_ALL=C TZ=UTC
 build=(make -s -C "$src" O="$base/obj" -j"${JOBS:-6}")
-"${build[@]}" d213ecv_defconfig
+"${build[@]}" "${board}_defconfig"
 scripts_dir="$src/scripts/kconfig"
-KCONFIG_CONFIG="$base/obj/.config" "$scripts_dir/merge_config.sh" -m -O "$base/obj" "$base/obj/.config" "$src/configs/d213ecv_tpl.config"
+KCONFIG_CONFIG="$base/obj/.config" "$scripts_dir/merge_config.sh" -m -O "$base/obj" "$base/obj/.config" "$src/configs/${board}_tpl.config"
 "${build[@]}" olddefconfig
-"${build[@]}" CONFIG_DEFAULT_DEVICE_TREE=d213ecv DEVICE_TREE=d213ecv u-boot.bin u-boot.dtb spl/u-boot-spl.bin tpl/u-boot-tpl.bin
+"${build[@]}" CONFIG_DEFAULT_DEVICE_TREE="$board" DEVICE_TREE="$board" u-boot.bin u-boot.dtb spl/u-boot-spl.bin tpl/u-boot-tpl.bin

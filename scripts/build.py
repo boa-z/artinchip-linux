@@ -25,20 +25,24 @@ class Board:
     family: str
     soc: str
     name: str
-    media: str
-    directory: str
+    uboot: str
+    kernel: str
+    firmware: str
+    qtest: str
 
 
-D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'spi-nand',
-                   'board/artinchip/d213ecv-demo128-nand')
+D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'd213ecv',
+                   'scripts/d21x-mainline.sh', 'scripts/d21x-modern.sh', 'artinchip-d21x-test')
 
 
 @dataclass(frozen=True)
 class Target:
     board: Board
+    media: str
     profiles: tuple[str, ...]
     defconfig: str
     images: tuple[str, ...]
+    ci: bool = False
 
     @property
     def fragments(self):
@@ -50,7 +54,7 @@ class Target:
 NAND_IMAGES = ('rootfs.ubifs', 'rootfs.ubi', 'rootfs.tar')
 D213 = 'd213ecv-demo128-nand'
 TARGETS = {
-    D213: Target(D213_BOARD, ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES),
+    D213: Target(D213_BOARD, 'spi-nand', ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES, ci=True),
 }
 
 
@@ -58,7 +62,9 @@ def target_info(name):
     target = TARGETS[name]
     board = target.board
     return dict(target=name, family=board.family, soc=board.soc, board=board.name,
-                media=board.media, profile=target.profiles[-1],
+                media=target.media, directory=f'board/artinchip/{name}',
+                uboot=board.uboot, kernel=board.kernel, firmware=board.firmware, qtest=board.qtest,
+                profile=target.profiles[-1],
                 defconfig=f'configs/{target.defconfig}', output=f'output/{name}',
                 fragments=target.fragments)
 
@@ -197,11 +203,16 @@ def artifacts(output, profile):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=('fetch', 'configure', 'build', 'clean', 'distclean', 'artifacts',
-                                            'targets', 'show-target', 'check-targets', 'sync-targets'))
+                                            'targets', 'show-target', 'ci-boards', 'check-targets', 'sync-targets'))
     parser.add_argument('profile', nargs='?', choices=TARGETS)
     args = parser.parse_args()
     if args.command == 'targets':
         print('\n'.join(TARGETS))
+        return
+    if args.command == 'ci-boards':
+        print(json.dumps([dict(target=name, board=t.board.name, build=t.board.kernel,
+                               firmware=t.board.firmware, qtest=t.board.qtest)
+                          for name, t in TARGETS.items() if t.ci]))
         return
     if args.command == 'show-target':
         print(json.dumps(target_info(args.profile or D213), indent=2))

@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from aic_firmware import parse_aiburn, require, sha256
+from build import D213, target_info
 from components import revision
 from d213_aicfw import encode
 from d213_firmware import ROOT, check_env, verify_image
@@ -16,7 +17,8 @@ from d213_ind import LOCK, check_updater, nand_targets, updater_files
 
 OUTPUT = ROOT / 'output'
 BOOT = OUTPUT / ('nand-' + LOCK['u-boot'])
-NAME = 'd213ecv-demo-v4-0-spinand'
+TARGET = target_info(D213)
+NAME = TARGET['board'] + '-spinand'
 
 
 def stock():
@@ -49,7 +51,7 @@ def build():
     fit = OUTPUT / 'd21x-d213-p0-falcon'
     sbi = OUTPUT / 'd21x-modern-spl'
     boot = BOOT / 'obj'
-    rootfs = OUTPUT / 'd213ecv-demo128-nand/images/rootfs.ubifs'
+    rootfs = ROOT / TARGET['output'] / 'images/rootfs.ubifs'
     meta = json.loads((fit / 'manifest.json').read_text())
     require(meta['profile'] == 'd213-p0' and meta['linux_commit'] == revision('linux') and
             meta['linux'] == sha256(linux / 'arch/riscv/boot/Image'), 'Rebuild default Linux FIT')
@@ -72,7 +74,8 @@ def package(linux, fit, sbi, boot, rootfs, kernel_commit, name, profile):
         report = verify_image(path, allow_system_update=True, full_falcon=True)
         sources = json.loads((ROOT / 'sources.lock.json').read_text())
         project = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        report.update(board='D213ECV-DEMO-V4-0', project=project, uboot_release=release,
+        report.update(board=TARGET['board'].upper(), project=project, uboot_release=release,
+                      family=TARGET['family'], soc=TARGET['soc'], media=TARGET['media'], target=D213,
                       kernel_release=(linux / 'include/config/kernel.release').read_text().strip(),
                       profile=profile, updater=LOCK['updater'],
                       source=dict(linux=kernel_commit, uboot=LOCK['u-boot'],
@@ -94,7 +97,7 @@ def p0_image():
             meta['sha256']['fw_dynamic.bin'] == sha256(sbi / 'fw_dynamic.bin'), 'Stale OpenSBI')
     require((linux / 'include/config/kernel.release').read_text().strip().endswith('-d213-p0'),
             'Expected the D213 P0 initramfs kernel')
-    package(linux, None, sbi, BOOT / 'obj', OUTPUT / 'd213ecv-demo128-nand/images/rootfs.ubifs',
+    package(linux, None, sbi, BOOT / 'obj', ROOT / TARGET['output'] / 'images/rootfs.ubifs',
             pin['tip'], 'd213ecv-p0', 'p0')
 
 

@@ -25,6 +25,22 @@ class BuildrootTargets(unittest.TestCase):
         self.assertEqual(board['output'], 'output/d213ecv-demo128-nand')
         self.assertEqual(board['defconfig'], 'configs/d213ecv_demo128_nand_defconfig')
 
+    def test_build_dispatch_rejects_unregistered_boards(self):
+        result = subprocess.run(['make', '-n', 'TARGET=unknown-board', 'image'],
+                                cwd=build.ROOT, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Unsupported TARGET', result.stderr)
+        self.assertNotIn('nightly.sh', result.stdout)
+
+    def test_ci_targets_have_board_recipes(self):
+        boards = json.loads(subprocess.check_output([build.ROOT / 'scripts/build.sh', 'ci-boards']))
+        self.assertTrue(boards)
+        for entry in boards:
+            info = build.target_info(entry['target'])
+            self.assertEqual(entry['board'], info['board'])
+            for path in (entry['build'], entry['firmware'], info['directory'] + '/build.mk'):
+                self.assertTrue((build.ROOT / path).is_file(), path)
+
     def test_rootfs_is_independent_of_linux(self):
         target = build.TARGETS[build.D213]
         cfg = build.config_values(build.ROOT / 'configs' / target.defconfig)
