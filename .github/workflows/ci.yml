@@ -121,7 +121,7 @@ jobs:
           path: output/upstream/report/
           retention-days: 7
   sources:
-    name: Verify D21x Linux history and freeze sources
+    name: Verify Linux history and freeze sources
     needs: plan
     if: inputs.suite != 'models' && needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
@@ -240,6 +240,50 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
+  demo132:
+    name: D33x Demo132 Linux SMP and I/O
+    needs: [sources, emulator]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-locks
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-integration-source
+          path: .cache/dl/linux
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: emulator-riscv64
+          path: .cache/emulator
+      - name: Install the RISC-V cross compiler and emulator libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-linux-gnu libc6-dev-riscv64-cross flex bison bc \
+            rsync libssl-dev libelf-dev device-tree-compiler libfdt-dev libslirp-dev libpixman-1-dev libjpeg-dev
+          chmod +x .cache/emulator/qemu-system-riscv64
+      - name: Boot both C907 harts and verify storage, I2C, GPIO and CPU hotplug
+        shell: bash
+        run: |
+          scripts/ci/d33x.sh 2>&1 | tee demo132.log
+          if grep -q 'may not have stopped' demo132.log; then
+            echo '::warning::SBI reported a pending hart stop during CPU hotplug. Check the serial log.'
+          fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: d33x-demo132-validation
+          retention-days: 7
+          path: |
+            demo132.log
+            output/d33x/kernel/arch/riscv/boot/Image
+            output/d33x/kernel/arch/riscv/boot/dts/artinchip/d33x-demo132-nand.dtb
+            output/d33x/firmware/opensbi.json
+            output/d33x/firmware/entry.bin
   boot:
     needs: [plan, checks, sources, rootfs, emulator]
     name: Linux integration (${{ matrix.soc }}, ${{ matrix.target }}, ${{ matrix.mode }})
@@ -344,7 +388,7 @@ jobs:
           if command -v ccache >/dev/null; then ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"; fi
   validated:
     name: Record successful Linux revisions
-    needs: [plan, review, boot]
+    needs: [plan, review, boot, demo132]
     if: github.ref == 'refs/heads/main' && needs.plan.outputs.source == 'tracking'
     runs-on: ubuntu-24.04
     steps:

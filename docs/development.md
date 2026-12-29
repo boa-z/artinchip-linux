@@ -61,7 +61,7 @@ gh workflow run ci.yml -f source=locked -f suite=full
 
 - **tracking** resolves both branch tips together and finds the mainline merge base with torvalds/linux. CI checks the linear base → mainline → integration history and freezes the source archive and Git history before building. Download the two files in the linux-locks artifact to reproduce the run locally. They include the exact revisions, patch count, kernel version and archive digest. The source and history artifacts are available for one day, the locks for 30 days.
 - **locked** uses the revisions and digest committed to this BSP checkout. Local make targets use these files by default.
-- **models** runs host checks and the shared RISC-V emulator tests for D21x and D33x, including the D33x DDR model. This suite skips Linux selection, SDK builds and image publication. D33x Linux boot and physical board support are pending.
+- **models** runs host checks and the shared RISC-V emulator tests for D21x and D33x, including the D33x DDR model. This suite skips Linux selection, SDK builds and image publication.
 - **kernel** reviews the mainline series, runs device qtests and boots the integration FIT on the board emulator with NAND ECC, SD and read-only UBIFS checks.
 - **full** runs the complete PIO and DMA matrix below, including both NAND images. Only the daily tracking run at 18:17 UTC on main publishes the [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) after review and both board jobs pass. The publisher checks the BSP commit and image digest before uploading the tested files.
 
@@ -72,6 +72,14 @@ gh workflow run ci.yml -f source=locked -f suite=full
 | SPI RX DMA | Linux requests DMA channels for SPI0, boots the preloaded FIT and verifies DMA completion counts during NAND readback. Includes FIFO recovery and removable SD write tests |
 
 The two jobs also cover display and peripheral profiles. The full image uses the PIO profile. The USB test begins after DDR setup and the NAND boot test begins at SPL. Physical USB transport, cold DDR training and power cycling require a board.
+
+## D33x Demo132 Linux validation
+
+The kernel and full suites also build a separate two-hart Linux image from the same integration snapshot. The Demo132 job uses generic OpenSBI, the system RISC-V cross compiler and a static test init. Run `QEMU=/path/to/qemu-system-riscv64 scripts/ci/d33x.sh` from the repository root with the pinned ArtInChip emulator. Set `CROSS_COMPILE` to override the default `riscv64-linux-gnu-` prefix or `D33X_LINUX_TREE` to use a local Linux source tree.
+
+The QEMU-only entry stub starts in initialized DDR, sets up the AP clock parents and releases hart 1 through the emulated reset vector. The test reads known patterns from synthetic NAND and SD media, checks a repeated-start EEPROM transaction on I2C3 and injects both GPIO edges on PH1. It verifies the online CPU list and executes on CPU1 before and after hotplug. A transient SBI STOP_PENDING diagnostic can appear during teardown. The CI log records it separately from the execution checks.
+
+The E907 memory window is reserved. Physical DDR training, boot media selection, pad electrical characteristics and interprocessor communication require separate validation. The D213ECV release job consumes only D213ECV images.
 
 ## CI build reuse
 

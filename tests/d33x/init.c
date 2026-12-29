@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT
+/* Userspace checks for the disposable QEMU Demo132 peripherals. */
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <linux/gpio.h>
+#include <linux/i2c.h>
+#include <linux/i2c-dev.h>
+#include <poll.h>
+#include <sched.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mount.h>
+#include <unistd.h>
+
+static void check(int ok, const char *what)
+{
+	if (!ok) {
+		printf("%s: Demo132 failure\n", what);
+		for (;;)
+			pause();
+	}
+}
+
+static int open_device(const char *path, int mode)
+{
+	for (int i = 0; i < 100; i++) {
+		int fd = open(path, mode);
+
+		if (fd >= 0)
+			return fd;
+		usleep(50000);
+	}
+	check(0, path);
+	return -1;
+}
+
+static void check_storage(const char *path, uint8_t seed)
+{
+	uint8_t buf[4096];
+	int fd = open_device(path, O_RDONLY);
+
+	check(read(fd, buf, sizeof(buf)) == sizeof(buf), path);
+	for (size_t i = 0; i < sizeof(buf); i++)
+		check(buf[i] == (uint8_t)(seed + i * 17 + i / 512), path);
+	close(fd);
+}
+
+static void check_i2c(void)
+{
+	uint8_t payload[] = { 0x20, 0xa5, 0x5a };
+	uint8_t data[2];
+	struct i2c_msg messages[] = {
+		{ .addr = 0x50, .len = 1, .buf = payload },
+		{ .addr = 0x50, .flags = I2C_M_RD, .len = sizeof(data), .buf = data },
+	};
+	struct i2c_rdwr_ioctl_data xfer = { .msgs = messages, .nmsgs = 2 };
+	int fd = open_device("/dev/i2c-0", O_RDWR);
+
+	check(ioctl(fd, I2C_SLAVE, 0x50) == 0, "select EEPROM");
+	check(write(fd, payload, sizeof(payload)) == sizeof(payload), "write EEPROM");
+	check(ioctl(fd, I2C_RDWR, &xfer) == 2, "I2C repeated start");
+	check(!memcmp(data, payload + 1, sizeof(data)), "EEPROM readback");
+	close(fd);
+}
+
+static void check_gpio(void)
+{
+	struct gpio_v2_line_request req = {
+		.offsets = { 133 }, /* PH1, the last application GPIO */
+		.consumer = "demo132",
+		.num_lines = 1,
+		.config.flags = GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_EDGE_RISING |
+				GPIO_V2_LINE_FLAG_EDGE_FALLING,
+	};
+	struct gpio_v2_line_event event;
+	struct pollfd pfd = { .events = POLLIN };
+	int fd = open_device("/dev/gpiochip0", O_RDONLY);
+
+	check(ioctl(fd, GPIO_V2_GET_LINE_IOCTL, &req) == 0, "request PH1");
+	pfd.fd = req.fd;
+	puts("PH1 armed");
+	for (unsigned int i = 0; i < 2; i++) {
+		unsigned int id = i ? GPIO_V2_LINE_EVENT_FALLING_EDGE : GPIO_V2_LINE_EVENT_RISING_EDGE;
+
+		check(poll(&pfd, 1, 10000) == 1, "GPIO timeout");
+		check(read(req.fd, &event, sizeof(event)) == sizeof(event), "GPIO event");
+		check(event.offset == 133 && event.id == id && event.seqno == i + 1, "PH1 edge");
+		puts(i ? "PH1 falling" : "PH1 rising");
+	}
+	close(req.fd);
+	close(fd);
+}
+
+static void run_on_cpu(int cpu)
+{
+	cpu_set_t set;
+
+	CPU_ZERO(&set);
+	CPU_SET(cpu, &set);
+	check(!sched_setaffinity(0, sizeof(set), &set), "CPU affinity");
+	check(sched_getcpu() == cpu, "CPU execution");
+}
+
+static void check_online(const char *expected)
+{
+	char buf[16];
+	int fd = open_device("/sys/devices/system/cpu/online", O_RDONLY);
+	ssize_t n = read(fd, buf, sizeof(buf));
+
+	check(n == (ssize_t)strlen(expected) && !memcmp(buf, expected, n), "online CPU list");
+	close(fd);
+}
+
+static void check_smp(void)
+{
+	int fd;
+
+	check_online("0-1\n");
+	run_on_cpu(1);
+	run_on_cpu(0);
+	for (int i = 0; i < 2; i++) {
+		fd = open_device("/sys/devices/system/cpu/cpu1/online", O_WRONLY);
+		check(write(fd, i ? "1" : "0", 1) == 1, "CPU1 hotplug");
+		close(fd);
+		check_online(i ? "0-1\n" : "0\n");
+	}
+	run_on_cpu(1);
+}
+
+int main(void)
+{
+	setbuf(stdout, NULL);
+	check(!mount("devtmpfs", "/dev", "devtmpfs", 0, NULL), "devtmpfs");
+	check(!mount("proc", "/proc", "proc", 0, NULL), "proc");
+	check(!mount("sysfs", "/sys", "sysfs", 0, NULL), "sysfs");
+	check_storage("/dev/mtd0", 29);
+	check_storage("/dev/mmcblk0", 53);
+	puts("NAND and SD readback passed");
+	check_i2c();
+	puts("I2C repeated start passed");
+	check_gpio();
+	check_smp();
+	puts("Demo132 CPU hotplug passed");
+	for (;;)
+		pause();
+}

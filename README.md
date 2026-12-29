@@ -28,6 +28,10 @@ Run `make check` for host tests and `make upstream` for the [Linux driver review
 
 Run `make p0` to build [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) with an embedded BusyBox shell. The full flash image is `artifacts/p0/d213ecv-p0.img`. It rewrites the NAND targets, including rootfs. Linux boots into RAM with UART0 and GPIO enabled. Use [the validation guide](docs/development.md#p0-serial-console) for the board and emulator checks. The nightly image continues to use the integration kernel and UBIFS.
 
+## D33x Demo132 development
+
+Run the [dual-hart Linux and peripheral checks](docs/development.md#d33x-demo132-linux-validation) on the D33x QEMU model. The downloadable flash image targets D213ECV only.
+
 ## Source map
 
 | Component | Source and configuration |

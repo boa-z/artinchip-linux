@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""Bounded serial interaction with a D21x QEMU process."""
+"""Bounded serial interaction with an ArtInChip QEMU process."""
 from contextlib import contextmanager
 import os
 import selectors
 import subprocess
 import time
 
-from firmware import require
+from aic_firmware import require
 
 
 @contextmanager
