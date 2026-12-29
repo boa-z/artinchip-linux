@@ -47,7 +47,21 @@ python3 scripts/firmware.py verify --full-falcon artifacts/nightly/*.img
 
 The image contains five RAM components, image.info and seven NAND targets. The NAND bootloader is built independently of the stock USB updater. Keep the read-only root policy when comparing with the board baseline. UBIFS UUIDs can vary between builds. Compare the per-component hashes in the manifest.
 
-The main workflow runs on code pushes, pull requests, manual dispatch and daily at 18:17 UTC (02:17 China time the following day). Only the daily run on the main branch of the project repository can update the rolling [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly). Host checks, the Linux driver job and both board jobs must pass. The publisher checks the commit and image digest, then uploads the tested files without rebuilding. The fixed board release stays available.
+## Kernel validation and nightly builds
+
+[D21x CI](../.github/workflows/ci.yml) runs the kernel suite on code pushes to main and pull requests. Pushes track the two Linux branches. Pull requests use the committed locks. Every 30 minutes a scheduled check looks for new Linux revisions and skips the builds when the same BSP and Linux revisions already passed and the cache marker is available.
+
+Run either suite on demand from Actions or with GitHub CLI.
+
+~~~sh
+gh workflow run ci.yml -f source=tracking -f suite=kernel
+gh workflow run ci.yml -f source=locked -f suite=full
+~~~
+
+- **tracking** resolves both branch tips together and finds the mainline merge base with torvalds/linux. CI checks the linear base → mainline → integration history and freezes the source archive and Git history before building. Download the two files in the linux-locks artifact to reproduce the run locally. They include the exact revisions, patch count, kernel version and archive digest. The source and history artifacts are available for one day, the locks for 30 days.
+- **locked** uses the revisions and digest committed to this BSP checkout. Local make targets use these files by default.
+- **kernel** reviews the mainline series, runs device qtests and boots the integration FIT on the board emulator with NAND ECC, SD and read-only UBIFS checks.
+- **full** runs the complete PIO and DMA matrix below, including both NAND images. Only the daily tracking run at 18:17 UTC on main publishes the [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) after review and both board jobs pass. The publisher checks the BSP commit and image digest before uploading the tested files.
 
 | CI path | What it checks |
 |---|---|

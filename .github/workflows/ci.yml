@@ -1,19 +1,69 @@
 name: D21x CI
+run-name: D21x · ${{ inputs.suite || (github.event.schedule == '17 18 * * *' && 'nightly') || 'kernel' }} · ${{ inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   pull_request:
     paths-ignore: ['**/*.md', 'LICENSE*', 'LICENSES/**', 'NOTICE']
   schedule:
+    - cron: '7,37 * * * *'
     - cron: '17 18 * * *'
   workflow_dispatch:
+    inputs:
+      source:
+        description: Linux revisions
+        type: choice
+        options: [tracking, locked]
+        default: tracking
+      suite:
+        description: Validation scope
+        type: choice
+        options: [kernel, full]
+        default: kernel
 permissions:
   contents: read
 concurrency:
-  group: d21x-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: d21x-${{ github.ref }}-${{ github.event.schedule || github.event_name }}-${{ inputs.source }}-${{ inputs.suite }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 jobs:
+  plan:
+    name: Select Linux revisions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.refs.outputs.base }}
+      mainline: ${{ steps.refs.outputs.mainline }}
+      integration: ${{ steps.refs.outputs.integration }}
+      source: ${{ steps.refs.outputs.source }}
+      full: ${{ steps.refs.outputs.full }}
+      key: ${{ steps.refs.outputs.key }}
+      skip: ${{ steps.previous.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
+          FULL: ${{ inputs.suite == 'full' || github.event.schedule == '17 18 * * *' }}
+        run: |
+          python3 scripts/ci/linux.py "$SOURCE" > linux-refs
+          cat linux-refs >> "$GITHUB_OUTPUT"
+          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "key=validated-$GITHUB_SHA-$(sha256sum linux-refs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        id: previous
+        if: github.event.schedule == '7,37 * * * *'
+        with:
+          path: linux-refs
+          key: ${{ steps.refs.outputs.key }}
+          lookup-only: true
   checks:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
     name: BSP host checks
     outputs:
       boards: ${{ steps.boards.outputs.targets }}
@@ -27,6 +77,7 @@ jobs:
       - id: boards
         run: echo "targets=$(scripts/build.sh ci-boards)" >> "$GITHUB_OUTPUT"
   review:
+    needs: sources
     name: Linux mainline patch review
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -34,6 +85,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-locks
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-history
+      - name: Restore the mainline review repository
+        run: |
+          tar -xf linux.git.tar
+          echo "UPSTREAM_SOURCE=$PWD/linux" >> "$GITHUB_ENV"
       - name: Install Linux driver build tools
         run: |
           sudo apt-get update
@@ -50,19 +111,55 @@ jobs:
           path: output/upstream/report/
           retention-days: 7
   sources:
-    name: Linux integration sources
+    name: Verify Linux history and freeze sources
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      - name: Measure the complete patch series
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.plan.outputs.base }}
+          INTEGRATION: ${{ needs.plan.outputs.integration }}
+        run: |
+          depth=$(gh api "repos/boa-z/linux/compare/$BASE...$INTEGRATION?per_page=1" --jq '.ahead_by + 1')
+          echo "DEPTH=$depth" >> "$GITHUB_ENV"
+      - name: Check ancestry and export both kernels
+        env:
+          LINUX_SOURCE: ${{ github.workspace }}/linux
+          BASE: ${{ needs.plan.outputs.base }}
+          MAINLINE: ${{ needs.plan.outputs.mainline }}
+          INTEGRATION: ${{ needs.plan.outputs.integration }}
+          SOURCE: ${{ needs.plan.outputs.source }}
+        run: |
+          git init -q --bare linux
+          git -C linux fetch --no-tags --depth="$DEPTH" https://github.com/boa-z/linux.git "$INTEGRATION:refs/heads/d21x/integration"
+          python3 scripts/ci/linux.py "$SOURCE" --freeze "$BASE" "$MAINLINE" "$INTEGRATION" >> "$GITHUB_STEP_SUMMARY"
+          tar -cf linux.git.tar linux
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          path: .cache/dl/linux
-          key: d21x-linux-${{ hashFiles('components.lock.json') }}
-      - name: Fetch and verify the locked Linux archive
-        run: python3 scripts/components.py fetch linux
+          name: linux-locks
+          path: output/linux-locks/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: linux-history
+          path: linux.git.tar
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: linux-integration-source
+          path: .cache/dl/linux/*.tar.gz
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
   rootfs:
     name: Buildroot (${{ matrix.board.board }})
     needs: checks
@@ -140,22 +237,13 @@ jobs:
           retention-days: 1
           include-hidden-files: true
   boot:
-    needs: [checks, sources, rootfs, emulator]
-    name: ${{ matrix.label }}
+    needs: [plan, checks, sources, rootfs, emulator]
+    name: Linux integration (${{ matrix.board.board }}, ${{ matrix.mode }})
     strategy:
       fail-fast: false
       matrix:
         board: ${{ fromJSON(needs.checks.outputs.boards) }}
-        mode: [pio, rx-dma]
-        include:
-          - mode: pio
-            label: D213ECV full flash, NAND boot and PIO
-            dma: '0'
-            preload: '0'
-          - mode: rx-dma
-            label: D213ECV SPI RX DMA and peripheral regressions
-            dma: '1'
-            preload: '1'
+        mode: ${{ fromJSON(needs.plan.outputs.full == 'true' && '["pio","rx-dma"]' || '["kernel"]') }}
     env:
       TARGET: ${{ matrix.board.target }}
       KERNEL: ${{ matrix.board.build }}
@@ -164,18 +252,30 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 512M
       CCACHE_COMPILERCHECK: content
-      D21X_SPI_DMA: ${{ matrix.dma }}
-      D21X_PRELOAD_ONLY: ${{ matrix.preload }}
+      D21X_SPI_DMA: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
+      D21X_PRELOAD_ONLY: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
+          name: linux-locks
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: matrix.mode == 'pio'
+        with:
+          name: linux-history
+      - name: Restore the mainline review repository
+        if: matrix.mode == 'pio'
+        run: |
+          tar -xf linux.git.tar
+          echo "UPSTREAM_SOURCE=$PWD/linux" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: linux-integration-source
           path: .cache/dl/linux
-          key: d21x-linux-${{ hashFiles('components.lock.json') }}
       - name: Prepare host tools
         run: |
           scripts/host-deps.sh --install
@@ -211,7 +311,7 @@ jobs:
           test -s output/d21x-d213-p0-initramfs/mainline.itb
           python3 -m unittest discover -s tests -p test_ram_boot.py -v
       - name: Save the verified default FIT and root filesystem
-        if: matrix.mode == 'pio'
+        if: matrix.mode != 'rx-dma'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: d213ecv-integration-pio
@@ -280,6 +380,7 @@ jobs:
           "$KERNEL" falcon-fit
           "$KERNEL" test modern .cache/emulator/qemu-system-riscv64
       - name: Check the D213 kit LVDS link with NAND readback
+        if: matrix.mode != 'kernel'
         env:
           D21X_PM: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
           D21X_BOARD_IO: ${{ matrix.mode == 'rx-dma' && '1' || '0' }}
@@ -340,10 +441,21 @@ jobs:
         if: always()
         run: |
           if command -v ccache >/dev/null; then ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"; fi
+  validated:
+    name: Record successful Linux revisions
+    needs: [plan, review, boot]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.source == 'tracking'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "$GITHUB_RUN_ID" > linux-refs
+      - uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: linux-refs
+          key: ${{ needs.plan.outputs.key }}
   publish:
     name: Publish nightly image
     needs: [checks, review, boot]
-    if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    if: github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' && github.event.schedule == '17 18 * * *'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
