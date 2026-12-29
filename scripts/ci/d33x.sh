@@ -33,4 +33,8 @@ scripts/build-firmware.sh opensbi generic "$out/firmware"
     "${CROSS_COMPILE}objcopy" -O binary entry.elf entry.bin
     test "$(stat -c %s entry.bin)" -lt 1048576
 )
-PYTHONPATH=scripts python3 "$fixture/boot.py" "${QEMU:-.cache/emulator/qemu-system-riscv64}" "$out"
+export PYTHONPATH=$PWD/scripts
+qemu=${QEMU:-.cache/emulator/qemu-system-riscv64}
+python3 "$fixture/boot.py" "$qemu" "$out"
+scripts/build-firmware.sh u-boot-demo132 d33x_demo132_defconfig "$out/firmware"
+python3 "$fixture/boot.py" "$qemu" "$out" --uboot "$out/firmware/u-boot.bin"

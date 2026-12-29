@@ -19,7 +19,7 @@ on:
       suite:
         description: Validation scope
         type: choice
-        options: [kernel, full, models]
+        options: [kernel, full, models, demo132]
         default: kernel
 permissions:
   contents: read
@@ -88,6 +88,7 @@ jobs:
           fi
   review:
     needs: sources
+    if: inputs.suite != 'demo132'
     name: D21x Linux mainline patch review
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -172,7 +173,7 @@ jobs:
           retention-days: 1
   rootfs:
     name: Buildroot (${{ matrix.board.target }})
-    if: inputs.suite != 'models'
+    if: inputs.suite != 'models' && inputs.suite != 'demo132'
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -264,9 +265,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-linux-gnu libc6-dev-riscv64-cross flex bison bc \
-            rsync libssl-dev libelf-dev device-tree-compiler libfdt-dev libslirp-dev libpixman-1-dev libjpeg-dev
+            rsync libssl-dev libelf-dev device-tree-compiler libfdt-dev libslirp-dev libpixman-1-dev libjpeg-dev \
+            python3-dev swig libgnutls28-dev
           chmod +x .cache/emulator/qemu-system-riscv64
-      - name: Boot both C907 harts and verify storage, I2C, GPIO and CPU hotplug
+      - name: Verify Demo132 direct boot and U-Boot handoff on two C907 harts
         shell: bash
         run: |
           scripts/ci/d33x.sh 2>&1 | tee demo132.log
@@ -284,6 +286,8 @@ jobs:
             output/d33x/kernel/arch/riscv/boot/dts/artinchip/d33x-demo132-nand.dtb
             output/d33x/firmware/opensbi.json
             output/d33x/firmware/entry.bin
+            output/d33x/firmware/u-boot.bin
+            output/d33x/firmware/u-boot-demo132.json
   boot:
     needs: [plan, checks, sources, rootfs, emulator]
     name: Linux integration (${{ matrix.soc }}, ${{ matrix.target }}, ${{ matrix.mode }})

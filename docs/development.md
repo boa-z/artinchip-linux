@@ -55,6 +55,7 @@ Run a suite on demand from Actions or with GitHub CLI.
 
 ~~~sh
 gh workflow run ci.yml -f suite=models
+gh workflow run ci.yml -f suite=demo132 -f source=tracking
 gh workflow run ci.yml -f source=tracking -f suite=kernel
 gh workflow run ci.yml -f source=locked -f suite=full
 ~~~
@@ -75,11 +76,11 @@ The two jobs also cover display and peripheral profiles. The full image uses the
 
 ## D33x Demo132 Linux validation
 
-The kernel and full suites also build a separate two-hart Linux image from the same integration snapshot. The Demo132 job uses generic OpenSBI, the system RISC-V cross compiler and a static test init. Run `QEMU=/path/to/qemu-system-riscv64 scripts/ci/d33x.sh` from the repository root with the pinned ArtInChip emulator. Set `CROSS_COMPILE` to override the default `riscv64-linux-gnu-` prefix or `D33X_LINUX_TREE` to use a local Linux source tree.
+The demo132 suite, also included in the kernel and full suites, builds a separate two-hart Linux image from the same integration snapshot. The Demo132 job uses generic OpenSBI, the system RISC-V cross compiler and a static test init. Run `QEMU=/path/to/qemu-system-riscv64 scripts/ci/d33x.sh` from the repository root with the pinned ArtInChip emulator. Set `CROSS_COMPILE` to override the default `riscv64-linux-gnu-` prefix or `D33X_LINUX_TREE` to use a local Linux source tree.
 
 The QEMU-only entry stub starts in initialized DDR, sets up the AP clock parents and releases hart 1 through the emulated reset vector. The test reads known patterns from synthetic NAND and SD media, checks a repeated-start EEPROM transaction on I2C3 and injects both GPIO edges on PH1. It verifies the online CPU list and executes on CPU1 before and after hotplug. A transient SBI STOP_PENDING diagnostic can appear during teardown. The CI log records it separately from the execution checks.
 
-The E907 memory window is reserved. Physical DDR training, boot media selection, pad electrical characteristics and interprocessor communication require separate validation. The D213ECV release job consumes only D213ECV images.
+Each run first hands off directly from OpenSBI to Linux, then repeats the tests with U-Boot in supervisor mode for both SD and SPI NAND. U-Boot reads eight SD sectors and two NAND pages and checks the SHA256 digests against the host fixtures. It loads the kernel from SD sector 2048 or NAND offset 0x200000, verifies the complete Image digest, copies the control FDT and starts Linux. Each boot path uses fresh media. These offsets belong to the test fixtures. The E907 memory window is reserved. Physical DDR training, boot media selection, pad electrical characteristics and interprocessor communication require separate validation. The D213ECV release job consumes only D213ECV images.
 
 ## CI build reuse
 

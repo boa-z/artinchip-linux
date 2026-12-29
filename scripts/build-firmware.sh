@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Build one firmware component. Board wrappers supply platform and target names.
 set -euo pipefail
-if (( $# != 3 )) || [[ $1 != opensbi && $1 != u-boot ]]; then
-    echo 'Usage: build-firmware.sh opensbi PLATFORM OUT | u-boot DEFCONFIG OUT' >&2
+if (( $# != 3 )) || [[ $1 != opensbi && $1 != u-boot && $1 != u-boot-* ]]; then
+    echo 'Usage: build-firmware.sh opensbi PLATFORM OUT | u-boot[-TARGET] DEFCONFIG OUT' >&2
     exit 2
 fi
 test "$(id -u)" != 0
@@ -34,7 +34,7 @@ case $component in
         cp "$build/platform/$config/firmware/fw_dynamic.bin" "$staging/"
         cp "$build/platform/$config/kconfig/.config" "$staging/opensbi.config"
         ;;
-    u-boot)
+    u-boot|u-boot-*)
         if [[ ! -f $build/.config || $src/configs/$config -nt $build/.config ]]; then
             "${compile[@]}" "$config"
         fi

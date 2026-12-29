@@ -1,43 +1,88 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """Exercise the two application harts and disposable Demo132 I/O fixtures."""
+import argparse
+import hashlib
 from pathlib import Path
 import socket
-import sys
 import tempfile
 
 from d21x_console import console
+
+
+SD_KERNEL_BLOCK = 2048
+NAND_KERNEL_OFFSET = 0x200000
+NAND_PAGE = 2048
+NAND_OOB = 64
 
 
 def pattern(seed):
     return bytes((seed + i * 17 + i // 512) & 255 for i in range(4096))
 
 
-def storage(folder):
+def storage(folder, image, medium):
     nand = folder / 'nand.raw'
     sd = folder / 'sd.raw'
-    data = pattern(29)
     with nand.open('wb') as stream:
-        for start in (0, 2048):
-            stream.write(data[start:start + 2048])
-            stream.write(bytes([255]) * 64)
-        erased = bytes([255]) * (2112 * 512)
-        stream.write(erased[4224:])
-        for _ in range(127):
+        erased = bytes([255]) * ((NAND_PAGE + NAND_OOB) * 512)
+        for _ in range(128):
             stream.write(erased)
+        regions = [(0, pattern(29))]
+        if medium == 'nand':
+            regions.append((NAND_KERNEL_OFFSET, image))
+        for offset, contents in regions:
+            stream.seek(offset // NAND_PAGE * (NAND_PAGE + NAND_OOB))
+            for start in range(0, len(contents), NAND_PAGE):
+                stream.write(contents[start:start + NAND_PAGE])
+                stream.seek(NAND_OOB, 1)
     with sd.open('wb') as stream:
         stream.write(pattern(53))
+        if medium == 'sd':
+            stream.seek(SD_KERNEL_BLOCK * 512)
+            stream.write(image)
         stream.truncate(64 * 1024 * 1024)
     return nand, sd
 
 
-def boot(qemu, out, folder):
-    nand, sd = storage(folder)
+def uboot_handoff(expect, serial, image, medium):
+    expect(b'Model: ArtInChip D33x Demo132 NAND')
+    expect(b'=> ')
+
+    def command(line, marker):
+        serial.write(line.encode() + b'\r')
+        expect(marker)
+        expect(b'=> ')
+
+    command('mmc dev 0', b'mmc0 is current device')
+    command('mmc read 43000000 0 8', b'8 blocks read: OK')
+    command('hash sha256 43000000 1000', hashlib.sha256(pattern(53)).hexdigest().encode())
+    command('mtd list', b'"spi-nand0"')
+    command('mtd read spi-nand0 43001000 0 1000', b'Reading 4096 byte(s)')
+    command('hash sha256 43001000 1000', hashlib.sha256(pattern(29)).hexdigest().encode())
+    if medium == 'nand':
+        size = (len(image) + NAND_PAGE - 1) // NAND_PAGE * NAND_PAGE
+        command(f'mtd read spi-nand0 42000000 {NAND_KERNEL_OFFSET:x} {size:x}',
+                f'Reading {size} byte(s)'.encode())
+    else:
+        blocks = (len(image) + 511) // 512
+        command(f'mmc read 42000000 {SD_KERNEL_BLOCK:x} {blocks:x}', f'{blocks} blocks read: OK'.encode())
+    command(f'hash sha256 42000000 {len(image):x}', hashlib.sha256(image).hexdigest().encode())
+    # Give Linux a writable copy, separate from U-Boot's control FDT.
+    command('fdt move ${fdtcontroladdr} 44000000 10000', b'Working FDT set to 44000000')
+    serial.write(b'booti 42000000 - 44000000\r')
+    expect(b'Starting kernel')
+
+
+def boot(qemu, out, folder, uboot, medium):
     arch = out / 'kernel/arch/riscv/boot'
+    image = (arch / 'Image').read_bytes() if uboot else b''
+    if len(image) > 0x2000000:
+        raise ValueError('Image overlaps the device tree at 0x44000000')
+    nand, sd = storage(folder, image, medium)
     gpio = folder / 'gpio.sock'
     cmd = [qemu, '-machine', 'artinchip-d33x-demo132-nand', '-smp', '2',
            '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
-           '-bios', out / 'firmware/entry.bin', '-kernel', arch / 'Image',
+           '-bios', out / 'firmware/entry.bin', '-kernel', uboot or arch / 'Image',
            '-dtb', arch / 'dts/artinchip/d33x-demo132-nand.dtb',
            '-drive', f'if=none,id=nand,format=raw,file={nand}',
            '-device', 'w25n01gv,bus=qspi0,drive=nand',
@@ -45,8 +90,11 @@ def boot(qemu, out, folder):
            '-device', 'sd-card,bus=sdmc1,drive=card',
            '-device', 'at24c-eeprom,bus=i2c3,address=0x50,rom-size=256',
            '-qtest', f'unix:{gpio},server=on,wait=off', '-qtest-log', '/dev/null']
-    reject = (b'Kernel panic', b'BUG:', b'WARNING:', b'Demo132 failure', b'failed with error')
-    with console(cmd, reject=reject, timeout=90) as (expect, _):
+    reject = (b'Kernel panic', b'BUG:', b'WARNING:', b'Demo132 failure', b'failed with error',
+              b'Unhandled exception', b'ERROR: reserving fdt', b'OVERLAP DETECTED')
+    with console(cmd, reject=reject, timeout=180) as (expect, serial):
+        if uboot:
+            uboot_handoff(expect, serial, image, medium)
         expect(b'smp: Brought up 1 node, 2 CPUs')
         expect(b'2 handlers for 4 contexts')
         expect(b'base_baud = 3750000')
@@ -67,5 +115,13 @@ def boot(qemu, out, folder):
 
 
 if __name__ == '__main__':
-    with tempfile.TemporaryDirectory() as tmp:
-        boot(sys.argv[1], Path(sys.argv[2]), Path(tmp))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('qemu')
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--uboot', type=Path)
+    args = parser.parse_args()
+    for medium in ('sd', 'nand') if args.uboot else ('direct',):
+        print(f'::group::Demo132 {medium} boot', flush=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            boot(args.qemu, args.out, Path(tmp), args.uboot, medium)
+        print('\n::endgroup::')
