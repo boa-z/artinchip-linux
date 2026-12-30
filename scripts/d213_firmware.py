@@ -10,7 +10,7 @@ import subprocess
 import sys
 import zlib
 
-from aic_firmware import fdtget, inspect_fit, parse_aiburn, partition_map, require, sha256
+from aic_firmware import check_ubifs, fdtget, inspect_fit, parse_aiburn, partition_map, require, sha256
 
 ROOT = Path(__file__).resolve().parent.parent
 BOARD = ROOT / 'board/artinchip/d213ecv-demo128-nand'
@@ -33,23 +33,8 @@ def partitions(layout=LAYOUT):
 
 
 def check_rootfs(path):
-    size = path.stat().st_size
-    with path.open('rb') as f:
-        sb = f.read(4096)
-    require(len(sb) == 4096 and struct.unpack_from('<I', sb)[0] == 0x06101831,
-            'Not a UBIFS image')
-    minimum, leb, count, maximum = struct.unpack_from('<IIII', sb, 32)
-    fmt = struct.unpack_from('<I', sb, 80)[0]
-    compression = struct.unpack_from('<H', sb, 84)[0]
-    ro_compat = struct.unpack_from('<I', sb, 124)[0]
-    require((minimum, leb) == (LAYOUT['page_size'], LAYOUT['leb_size']), 'Wrong NAND geometry')
-    require(0 < count <= maximum <= LAYOUT['max_leb_count'], 'UBIFS exceeds reserved LEB budget')
-    require(size <= maximum * leb and size % leb == 0, 'Invalid UBIFS capacity/alignment')
-    require(fmt <= 5 and ro_compat == 0 and compression == 2,
-            'UBIFS format/compression is outside the D213 NAND compatibility contract')
-    return {'bytes': size, 'min_io': minimum, 'leb_size': leb, 'leb_count': count,
-            'max_leb_count': maximum, 'format': fmt, 'compression': 'zlib', 'sha256': sha256(path),
-            'ubifs_static_contract': 'passed', 'hardware_mount': 'not_verified'}
+    return check_ubifs(path, page_size=LAYOUT['page_size'], leb_size=LAYOUT['leb_size'],
+                       max_leb_count=LAYOUT['max_leb_count'])
 
 
 def check_fit(path, require_hashes=False, *, chain_binary=None):

@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+console='
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /tmp
+if [ -r /etc/hostname ]; then
+    hostname -F /etc/hostname
+fi
+echo "D33x Demo NAND console ready"
+while :; do
+    setsid sh -c "exec sh -i </dev/ttyS8 >/dev/ttyS8 2>&1"
+done
+'
+if mount -t ubifs -o ro ubi0:rootfs /newroot; then
+    exec switch_root /newroot /bin/sh -c "$console"
+fi
+echo 'UBIFS unavailable, starting the initramfs console'
+exec /bin/sh -c "$console"

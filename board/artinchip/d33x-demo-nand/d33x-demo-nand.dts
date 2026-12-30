@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+/dts-v1/;
+
+#include "d33x.dtsi"
+
+/ {
+	model = "ArtInChip D33x Demo NAND";
+	compatible = "artinchip,d33x-demo-nand", "artinchip,d33x";
+
+	aliases {
+		serial8 = &r_uart0;
+	};
+
+	chosen {
+		stdout-path = "serial8:115200n8";
+	};
+
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0 0x40000000 0 0x10000000>;
+	};
+
+	soc {
+		r_uart0: serial@8710000 {
+			compatible = "ns16550a";
+			reg = <0 0x08710000 0 0x400>;
+			reg-shift = <2>;
+			reg-io-width = <4>;
+			interrupts-extended = <&plic 22 IRQ_TYPE_LEVEL_HIGH>;
+			clock-frequency = <60000000>;
+			status = "okay";
+		};
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* Firmware and shared buffers for the E907 subsystem. */
+		memory@40100000 {
+			reg = <0 0x40100000 0 0x100000>;
+			no-map;
+		};
+	};
+};
+
+&sdmc1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmc1_pins>;
+	bus-width = <4>;
+	max-frequency = <12500000>;
+	broken-cd;
+	no-mmc;
+	no-sdio;
+	status = "okay";
+};
+
+&spi0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi0_pins>;
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		spi-max-frequency = <20000000>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "spl";
+				reg = <0x0 0x80000>;
+			};
+
+			partition@80000 {
+				label = "uboot";
+				reg = <0x80000 0x180000>;
+			};
+
+			partition@200000 {
+				label = "userid";
+				reg = <0x200000 0x40000>;
+			};
+
+			partition@240000 {
+				label = "bbt";
+				reg = <0x240000 0x40000>;
+			};
+
+			partition@280000 {
+				label = "env";
+				reg = <0x280000 0x40000>;
+			};
+
+			partition@2c0000 {
+				label = "env_r";
+				reg = <0x2c0000 0x40000>;
+			};
+
+			partition@300000 {
+				label = "falcon";
+				reg = <0x300000 0x40000>;
+			};
+
+			partition@340000 {
+				label = "logo";
+				reg = <0x340000 0xc0000>;
+			};
+
+			partition@400000 {
+				label = "kernel";
+				reg = <0x400000 0x2000000>;
+			};
+
+			partition@2400000 {
+				label = "recovery";
+				reg = <0x2400000 0x1000000>;
+			};
+
+			partition@3400000 {
+				label = "ubiroot";
+				reg = <0x3400000 0x4000000>;
+			};
+
+			partition@7400000 {
+				label = "ubisystem";
+				reg = <0x7400000 0xc00000>;
+			};
+		};
+	};
+};
+
+&wdt {
+	status = "okay";
+};

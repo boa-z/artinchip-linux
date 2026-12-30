@@ -19,6 +19,26 @@ def sha256(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def check_ubifs(path, *, page_size, leb_size, max_leb_count):
+    size = path.stat().st_size
+    with path.open('rb') as f:
+        sb = f.read(4096)
+    require(len(sb) == 4096 and struct.unpack_from('<I', sb)[0] == 0x06101831,
+            'Not a UBIFS image')
+    minimum, leb, count, maximum = struct.unpack_from('<IIII', sb, 32)
+    fmt = struct.unpack_from('<I', sb, 80)[0]
+    compression = struct.unpack_from('<H', sb, 84)[0]
+    ro_compat = struct.unpack_from('<I', sb, 124)[0]
+    require((minimum, leb) == (page_size, leb_size), 'Wrong NAND geometry')
+    require(0 < count <= maximum <= max_leb_count, 'UBIFS exceeds reserved LEB budget')
+    require(size <= maximum * leb and size % leb == 0, 'Invalid UBIFS capacity/alignment')
+    require(fmt <= 5 and ro_compat == 0 and compression == 2,
+            'UBIFS format/compression is outside the NAND compatibility contract')
+    return {'bytes': size, 'min_io': minimum, 'leb_size': leb, 'leb_count': count,
+            'max_leb_count': maximum, 'format': fmt, 'compression': 'zlib', 'sha256': sha256(path),
+            'ubifs_static_contract': 'passed', 'hardware_mount': 'not_verified'}
+
+
 def partition_map(layout):
     offset = 0
     result = {}
@@ -125,3 +145,42 @@ def parse_aiburn(data):
         require(zlib.crc32(payload) == crc, 'Component CRC mismatch')
         components.append(Component(name, part, ram, attr.rstrip(b'\0'), payload))
     return media, components
+
+
+def encode_aiburn(payloads, version, entries, *, platform, product, media, page, block, layout):
+    """Encode an ordered full-disk NAND profile, with geometry in KiB."""
+    entries = list(entries)
+    HEADER = 2048
+    META = 512
+    require(set(payloads) == {e[0] for e in entries} - {'image.info'}, 'Wrong full NAND payload set')
+    require(0 < len(version.encode('ascii')) < 64 and '\x00' not in version, 'Invalid release')
+    meta_size = META * len(entries)
+    start = HEADER + meta_size
+    data = bytearray()
+    offsets = {}
+    for name, part, *_ in entries:
+        if name == 'image.info':
+            continue
+        payload = payloads[name]
+        require(payload, f'Empty {name}')
+        for region in part.split(';') if part else ():
+            require(len(payload) <= layout[region.split(':')[0]]['size'], f'Oversized {name}')
+        offsets[name] = start + len(data)
+        data.extend(payload)
+        data.extend(bytes(-len(payload) % HEADER))
+    header = bytearray(HEADER)
+    struct.pack_into('<8s64s64s64s64sI64s7I', header, 0, b'AIC.FW', platform.encode(),
+                     f'{product}_page_{page}k_block_{block}k'.encode(), version.encode(),
+                     media.encode(), 0, f'P={page}K,B={block}K'.encode(),
+                     HEADER, meta_size, start, len(data), 0, start + len(data), 0)
+    meta = bytearray(meta_size)
+    for index, (name, part, ram, attrs, filename) in enumerate(entries):
+        payload = header if name == 'image.info' else payloads[name]
+        struct.pack_into('<8s64s64sIIII64s64s', meta, index * META, b'META', name.encode(),
+                         part.encode(), offsets.get(name, 0), len(payload), zlib.crc32(payload),
+                         ram, attrs.encode(), filename.encode())
+    image = bytes(header + meta + data)
+    _, decoded = parse_aiburn(image)
+    require({c.name: c.payload for c in decoded if c.name != 'image.info'} == payloads,
+            'AIC.FW round trip failed')
+    return image

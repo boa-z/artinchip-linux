@@ -11,6 +11,80 @@ The physical board is `d213ecv-demo-v4-0`, family `d21x`, SoC `d213`, medium
 | Target | Profile purpose |
 | --- | --- |
 | `d213ecv-demo128-nand` | Build the rootfs, userspace and host tools used by the separate mainline build |
+| `d33x-demo-nand` | Build the D33x Demo NAND rootfs, Linux FIT and QEMU boot fixture |
+
+## D33x Demo NAND
+
+The native `configs/d33x_demo_nand_defconfig` uses the project's Bootlin musl
+toolchain and pinned Linux and OpenSBI sources. The board follows Luban's
+`target/configs/d33x_demo_nand_defconfig` and `target/d33x/demo_nand/` for
+256 MiB DRAM, R_UART0 on ttyS8 and the 128 MiB SPI NAND partition map.
+The development kernel uses 20 MHz single-lane SPI and reserves 1 MiB for E907.
+
+```sh
+make TARGET=d33x-demo-nand firmware
+make TARGET=d33x-demo-nand verify-spl QEMU_TREE=/path/to/qemu-artinchip QEMU=/path/to/qemu-system-riscv64
+make TARGET=d33x-demo-nand verify-uboot QEMU=/path/to/qemu-system-riscv64
+make TARGET=d33x-demo-nand verify QEMU=/path/to/qemu-system-riscv64
+```
+
+Buildroot and U-Boot each select `d33x_demo_nand_defconfig`. The U-Boot preset
+in `board/artinchip/d33x-demo-nand/uboot/configs/` selects `TARGET_D33X_DEMO_NAND`
+and builds both M-mode SPL and S-mode U-Boot. The two D33x boards share the
+pinned U-Boot archive. The Demo NAND Kconfig patch and board files are applied
+in a separate source directory. Outputs under `output/d33x-demo-nand/` include
+`u-boot-spl.bin`, `u-boot.itb`, `kernel.itb` and `images/rootfs.ubi`.
+
+Use the ArtInChip QEMU revision in `scripts/ci/qemu.rev`. The `verify-spl` test
+builds its open D33x NAND ROM with `riscv64-unknown-elf-gcc`. The ROM reads the
+AICP page table, runs a QEMU-only PBP2 probe of both ends of mapped RAM, and
+enters SPL at `0x40060100`. SPL brings up hart 1, reads the U-Boot FIT from
+the 512 KiB offset into `0x41800000` and checks the OpenSBI, U-Boot and DTB
+hashes. Both harts enter OpenSBI. This test uses QEMU-provided RAM. Physical
+DDR PHY training and board flashing require separate validation.
+
+`verify-uboot` places the three images on disposable NAND at 512 KiB, 4 MiB
+and 52 MiB respectively. QEMU starts both harts with a RAM entry stub and
+OpenSBI, passing control to U-Boot extracted from `u-boot.itb`. U-Boot reads
+the first page of the kernel partition, bounds the FIT length to 32 MiB,
+loads the FIT from NAND and checks the kernel and DTB hashes before booting.
+Linux mounts the UBIFS root read-only and reads both FITs back through
+`/dev/mtd1` and `/dev/mtd8` for SHA-256 comparison.
+
+The shorter `kernel` and `verify` targets support direct Linux boot. All three
+tests reject the initramfs fallback shell.
+
+### Full D33x Demo NAND AIC.FW image
+
+Supply the Luban factory image listed in [stock.lock.json](../board/artinchip/d33x-demo-nand/stock.lock.json).
+The build checks its SHA-256 before extracting any components. Set `LUBAN_D33X`
+to the SDK root or pass `STOCK_IMAGE=/path/to/factory.img` directly.
+
+```sh
+make TARGET=d33x-demo-nand image LUBAN_D33X=/path/to/luban-d33x
+make TARGET=d33x-demo-nand verify-image FLASH=/path/to/artinchip-flash
+make TARGET=d33x-demo-nand verify-image-boot QEMU_TREE=/path/to/qemu-artinchip QEMU=/path/to/qemu-system-riscv64
+```
+
+The `assemble` target reuses an existing firmware build. The output directory
+`artifacts/d33x-demo-nand/` contains `d33x-demo-nand.img`, a JSON component
+manifest and `SHA256SUMS`. Full flashing replaces the installed system including
+recovery and both environment copies. The offline plan checks all 13 records.
+
+| Components | Source |
+| --- | --- |
+| RAM updater DDR, environment, U-Boot, logo and SPL | Byte-for-byte factory payloads, RAM addresses, order and run flags |
+| NAND SPL | Native SPL and board PDAT with the PBP2 from the factory DDR updater |
+| NAND U-Boot, Linux and rootfs | Native FITs and Buildroot UBIFS for `ubiroot:rootfs` |
+| NAND environment, logo and recovery | Factory targets |
+
+The package test reconstructs AICP pages, both environment copies and the
+UBI volume from the image. It runs the packaged PBP2 using QEMU's experimental
+Demo132 DDR training replay on the 256 MiB Demo machine. It then checks SPL,
+U-Boot, Linux, the mounted filesystem and both FIT readbacks. USB transport,
+physical DDR training and recovery boot require board validation.
+
+## D213ECV
 
 `scripts/build.sh build d213ecv-demo128-nand` writes Buildroot intermediates
 under `output/d213ecv-demo128-nand`. Its `images/rootfs.ubi` contains only the

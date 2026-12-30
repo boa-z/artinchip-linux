@@ -224,7 +224,7 @@ jobs:
           path: |
             .cache/emulator/qemu-system-riscv64
             .cache/emulator/tests/qtest/artinchip-*-test
-          key: qemu-riscv64-v2-ubuntu24-${{ runner.arch }}-${{ hashFiles('scripts/ci/qemu.sh', 'scripts/fetch-ci-reference.sh', 'board/**/qemu-c906-id.patch') }}
+          key: qemu-riscv64-v2-ubuntu24-${{ runner.arch }}-${{ hashFiles('scripts/ci/qemu.sh', 'scripts/ci/qemu.rev', 'scripts/fetch-ci-reference.sh', 'board/**/qemu-c906-id.patch') }}
       - name: Install emulator dependencies
         run: |
           sudo apt-get update

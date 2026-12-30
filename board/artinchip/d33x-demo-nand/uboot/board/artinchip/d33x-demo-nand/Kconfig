@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0+
+if TARGET_D33X_DEMO_NAND
+
+config SYS_BOARD
+	default "d33x-demo-nand"
+
+config SYS_CPU
+	default "generic"
+
+config SYS_CONFIG_NAME
+	default "d33x-demo-nand"
+
+config TEXT_BASE
+	default 0x40200000
+
+config BOARD_SPECIFIC_OPTIONS
+	def_bool y
+	select GENERIC_RISCV
+	select SUPPORT_SPL
+	select OF_HAS_PRIOR_STAGE
+	imply SYS_NS16550
+	imply CMD_SBI
+
+endif

@@ -6,11 +6,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / 'components.lock.json').read_text())
+# Both D33x boards share one pinned upstream archive.
+LOCK['u-boot-d33x'] = LOCK['u-boot-demo132']
 
 
 def revision(component):
@@ -38,6 +41,8 @@ def export_linux(part, url, rev):
 
 
 def fetch(component):
+    if component == 'u-boot-d33x':
+        return fetch('u-boot-demo132')
     pin = LOCK[component]
     rev = revision(component)
     cache = Path(os.environ.get('COMPONENT_CACHE', ROOT / '.cache/dl')).resolve()
@@ -62,6 +67,14 @@ def fetch(component):
 def prepare(component, work):
     archive = fetch(component)
     work = Path(work).resolve()
+    if component == 'u-boot-d33x':
+        board = ROOT / 'board/artinchip/d33x-demo-nand'
+        digest = hashlib.sha256()
+        for path in [board / 'target.patch', *sorted((board / 'uboot').rglob('*'))]:
+            if path.is_file():
+                digest.update(path.relative_to(board).as_posix().encode())
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+        work /= digest.hexdigest()[:16]
     src = work / f'{component}-{revision(component)}'
     if not src.exists():
         work.mkdir(parents=True, exist_ok=True)
@@ -71,7 +84,16 @@ def prepare(component, work):
             subprocess.run(['tar', '-xzf', archive, '--strip-components=1', '-C', tree], check=True)
             if not (tree / 'Makefile').is_file():
                 raise ValueError(f'{archive}: missing source Makefile')
-            tree.rename(src)
+            if component == 'u-boot-d33x':
+                subprocess.run(['patch', '--batch', '--silent', '--fuzz=0', '-p1', '-i',
+                                board / 'target.patch'], cwd=tree, check=True, stdout=subprocess.DEVNULL)
+                shutil.copytree(board / 'uboot', tree, dirs_exist_ok=True)
+            try:
+                tree.rename(src)
+            except FileExistsError:
+                # A parallel build published the same prepared tree first.
+                if not (src / 'Makefile').is_file():
+                    raise
     if not (src / 'Makefile').is_file():
         raise ValueError(f'{src}: incomplete source tree')
     return src

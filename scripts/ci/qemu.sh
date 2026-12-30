@@ -14,7 +14,7 @@ if [[ ${1:-build} == test ]]; then
     exit 0
 fi
 [[ ${1:-build} == build ]] || exit 2
-rev=5e32fea553fc3238d47662a4ba4038d98aaa17d3
+rev=$(cat scripts/ci/qemu.rev)
 scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git "$rev" .cache/qemu
 patch --batch --fuzz=0 -d .cache/qemu -p1 < board/artinchip/d213ecv-demo128-nand/qemu-c906-id.patch
 mkdir -p .cache/emulator

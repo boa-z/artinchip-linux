@@ -1,0 +1,22 @@
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -24,2 +24,6 @@
++config TARGET_D33X_DEMO_NAND
++	bool "Support ArtInChip D33x Demo NAND"
++	select ARCH_ARTINCHIP_D33X
++
+ config TARGET_D33X_DEMO132
+ 	bool "Support ArtInChip D33x Demo132 NAND"
+--- a/arch/riscv/cpu/generic/Kconfig
++++ b/arch/riscv/cpu/generic/Kconfig
+@@ -6,3 +6,3 @@
+ 	bool
+-	select BINMAN if SPL && !TARGET_D213ECV
++	select BINMAN if SPL && !TARGET_D213ECV && !TARGET_D33X_DEMO_NAND
+ 	select ARCH_EARLY_INIT_R
+--- a/board/artinchip/Kconfig
++++ b/board/artinchip/Kconfig
+@@ -23,2 +23,3 @@
+ source "board/artinchip/d213ecv/Kconfig"
++source "board/artinchip/d33x-demo-nand/Kconfig"
+ source "board/artinchip/d33x-demo132/Kconfig"

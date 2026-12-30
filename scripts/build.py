@@ -35,6 +35,9 @@ class Board:
 D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'd213ecv',
                    'scripts/d21x-mainline.sh', 'scripts/d21x-modern.sh', 'artinchip-d21x-test',
                    'artinchip-d21x-d213ecv-demo')
+D33X_BOARD = Board('d33x', 'd33x', 'd33x-demo-nand', 'd33x_demo_nand',
+                   'board/artinchip/d33x-demo-nand/build.sh', 'scripts/build-firmware.sh',
+                   'artinchip-d33x-test', 'artinchip-d33x-demo')
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ D213 = 'd213ecv-demo128-nand'
 TARGETS = {
     D213: Target(D213_BOARD, 'spi-nand', ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES,
                  ci_modes=('pio', 'rx-dma')),
+    'd33x-demo-nand': Target(D33X_BOARD, 'spi-nand', ('rootfs',), 'd33x_demo_nand_defconfig', NAND_IMAGES),
 }
 
 

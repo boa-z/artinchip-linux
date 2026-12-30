@@ -21,7 +21,7 @@ compiler=$(command -v "${CROSS_COMPILE}gcc")
 script_dir=$(dirname "$(realpath "$0")")
 src=$(python3 "$script_dir/components.py" prepare "$component" "$out/.src")
 # Separate objects across source, configuration, architecture and compiler changes.
-key=$(printf '%s\n' "$ARCH" "$compiler" "$("$compiler" -dumpfullversion)" "$SOURCE_DATE_EPOCH" | sha256sum)
+key=$(printf '%s\n' "$src" "$ARCH" "$compiler" "$("$compiler" -dumpfullversion)" "$SOURCE_DATE_EPOCH" | sha256sum)
 build="$out/.build/${src##*/}-$config-${key:0:16}"
 mkdir -p "$build"
 compile=(make -C "$src" O="$build" -j"$jobs")
