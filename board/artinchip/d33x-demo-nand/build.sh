@@ -34,8 +34,8 @@ riscv64-linux-gcc -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
 scripts/build-firmware.sh opensbi generic "$out"
 (
     cd "$out"
-    riscv64-linux-gcc -DD33X_DEMO_NAND -march=rv64imac_zicsr -mabi=lp64 -nostdlib -static \
-        -Wl,--build-id=none,-Ttext=0x40000000 "$OLDPWD/tests/d33x/entry.S" -o entry.elf
+    riscv64-linux-gcc -march=rv64imac_zicsr -mabi=lp64 -nostdlib -static \
+        -Wl,--build-id=none,-Ttext=0x40000000 "$board/entry.S" -o entry.elf
     riscv64-linux-objcopy -O binary entry.elf entry.bin
     mkimage -f kernel.its kernel.itb
 )

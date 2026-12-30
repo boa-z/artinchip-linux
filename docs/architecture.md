@@ -23,7 +23,7 @@ Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot �
 
 Linux 的首个补丁在 RISC-V 平台选择和通用 defconfig 中启用 `ARCH_ARTINCHIP`。该选项面向有 MMU 的 64 位应用处理器，允许同一个内核包含多个系列的驱动。核数、PLIC 上下文、时钟树和引脚配置由具体型号的 DTSI 和驱动匹配数据决定。板级 DTS 选择调试串口、内存和接线。P0 精简配置关闭 SMP，仅适用于 D213 板测。
 
-下表根据 Luban D33x SDK `2c1c076377b4` 的 `target/d33x/common/d33x.dtsi` 与 D213 候选树对照。D33x 的应用域设备树与驱动已进入 Linux 集成分支，Demo132 通过 QEMU 验证，实板待测。
+下表根据 Luban D33x SDK `2c1c076377b4` 的 `target/d33x/common/d33x.dtsi` 与 D213 候选树对照。D33x 的应用域设备树与驱动已进入 Linux 集成分支，Demo NAND 通过 QEMU 验证，实板待测。
 
 | 项目 | D213 | D33x 接入时需核实 |
 | --- | --- | --- |
@@ -41,4 +41,4 @@ Linux 的首个补丁在 RISC-V 平台选择和通用 defconfig 中启用 `ARCH_
 1. 新 Profile 在 `configs/profile/` 添加片段，在 `TARGETS` 注册组合、原生 defconfig 名和预期文件，运行 `sync-targets` 与 `check-targets`。板级文件共用。需要文件覆盖时用 Buildroot overlay，需要生成动作时用其标准构建钩子。
 2. 同一 SoC 的新板增加 Linux 板 DTS、板配置、独立板目录与 `Board` 数据。查明供电、启动介质、布局和引脚，复用 SoC 片段。在 `scripts/build.py` 登记 QEMU 机器名和目标专属的 `ci_modes`，在板目录的 `ci.sh` 中实现构建和验证。通过 `scripts/build.sh ci-jobs --full` 核对矩阵。D213ECV 的 PIO、DMA、NAND 烧录与发布流程仅用于该板。
 3. 新 SoC 先核实 CPU、ABI、启动阶段和寄存器。增加 SoC 片段及上游组件自己的 DTSI、配置和差异驱动。通用修复独立提交到组件维护分支，按 IP 证据选择驱动。参考内核的 `BR2_GLOBAL_PATCH_DIR` 仅在适用 Profile 启用。更新 `components.lock.json` 时复核基线、提交差分和下载归档 SHA256。Buildroot 版本独立更新 `sources.lock.json`，重生成原生配置并检查差异。
-4. D33x 设备模型和 DDR 已接入共享 QEMU 测试，Demo132 通过 `scripts/ci/d33x.sh` 独立运行 Linux 测试。只读查阅 Luban 的 `target/d33x/demo_nand/image_cfg.json`，该方案的 SPL、U-Boot、kernel 分别为 512 KiB、1536 KiB、32 MiB，D213 为 1、1、12 MiB。MMC、NOR 方案需分别核对。`common/d33x.dtsi` 中有 `ap2rt@104F0000`，板 DTS 引用 mailbox。未来若采用 E907 与 Linux 协作，需要独立实时核构建、版本和 ABI 记录、共享内存保留、启动顺序与通信验证。可从外部提供固件，在板级组包阶段联合校验。D33x 的完整固件组装、AMP 和 Yocto 构建入口待接入。
+4. D33x Demo NAND 使用 `make TARGET=d33x-demo-nand image` 生成完整 AIC.FW 镜像。板级目录内的六个原厂组件提供 USB 烧录服务、环境、Logo 和恢复镜像。SPL、U-Boot、kernel 分区分别为 512 KiB、1536 KiB、32 MiB。`verify-image-boot` 在 QEMU 中从整包重建 NAND，验证原厂 PBP2、原生 SPL、OpenSBI、U-Boot、Linux 与 UBIFS。实板 DDR 训练、USB 烧录与 E907 通信待验证。

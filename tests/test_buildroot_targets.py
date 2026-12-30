@@ -44,15 +44,14 @@ class BuildrootTargets(unittest.TestCase):
                 self.assertTrue((build.ROOT / path).is_file(), path)
 
     def test_ci_profiles_are_scoped_to_the_target(self):
-        demo = build.Board('d33x', 'd33x', 'demo132', 'demo132', 'kernel.sh', 'firmware.sh',
-                           'artinchip-d33x-test', 'artinchip-d33x-demo132-nand')
-        target = replace(build.TARGETS[build.D213], board=demo, ci_modes=('smp',))
+        target = replace(build.TARGETS['d33x-demo-nand'], ci_modes=('smp',))
         with patch.dict(build.TARGETS, {'demo': target, 'disabled': replace(target, ci_modes=())}):
             full = build.ci_jobs(full=True)
             quick = build.ci_jobs(full=False)
         self.assertEqual([job['mode'] for job in full if job['target'] == 'demo'], ['smp'])
         self.assertEqual([job['mode'] for job in full if job['target'] == build.D213], ['pio', 'rx-dma'])
-        self.assertEqual([job['machine'] for job in quick if job['target'] == 'demo'], [demo.machine])
+        self.assertEqual([job['machine'] for job in quick if job['target'] == 'demo'],
+                         ['artinchip-d33x-demo'])
         self.assertTrue(all(job['mode'] == 'kernel' for job in quick))
         self.assertFalse(any(job['target'] == 'disabled' for job in full + quick))
 

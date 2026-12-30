@@ -12,6 +12,16 @@ sys.path.insert(0, str(ROOT / 'board/artinchip/d33x-demo-nand'))
 import aicfw
 
 
+class FactoryComponents(unittest.TestCase):
+    def test_bundled_payloads(self):
+        files = aicfw.stock_components()
+        self.assertEqual(len(files), 8)
+        self.assertEqual(len(set(files.values())), 6)
+        for key in ('logo', 'env'):
+            self.assertEqual(files['image.updater.' + key], files['image.target.' + key])
+        self.assertEqual(len(aicfw.stock_pbp(files)), 0x8100)
+
+
 class DemoNandPackage(unittest.TestCase):
     def setUp(self):
         self.files = {row[0]: row[0].encode() for row in aicfw.records() if row[0] != 'image.info'}

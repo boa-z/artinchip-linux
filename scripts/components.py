@@ -12,8 +12,6 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / 'components.lock.json').read_text())
-# Both D33x boards share one pinned upstream archive.
-LOCK['u-boot-d33x'] = LOCK['u-boot-demo132']
 
 
 def revision(component):
@@ -41,8 +39,6 @@ def export_linux(part, url, rev):
 
 
 def fetch(component):
-    if component == 'u-boot-d33x':
-        return fetch('u-boot-demo132')
     pin = LOCK[component]
     rev = revision(component)
     cache = Path(os.environ.get('COMPONENT_CACHE', ROOT / '.cache/dl')).resolve()

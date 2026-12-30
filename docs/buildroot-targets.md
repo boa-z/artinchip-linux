@@ -30,8 +30,7 @@ make TARGET=d33x-demo-nand verify QEMU=/path/to/qemu-system-riscv64
 
 Buildroot and U-Boot each select `d33x_demo_nand_defconfig`. The U-Boot preset
 in `board/artinchip/d33x-demo-nand/uboot/configs/` selects `TARGET_D33X_DEMO_NAND`
-and builds both M-mode SPL and S-mode U-Boot. The two D33x boards share the
-pinned U-Boot archive. The Demo NAND Kconfig patch and board files are applied
+and builds both M-mode SPL and S-mode U-Boot. The Demo NAND Kconfig patch and board files are applied
 in a separate source directory. Outputs under `output/d33x-demo-nand/` include
 `u-boot-spl.bin`, `u-boot.itb`, `kernel.itb` and `images/rootfs.ubi`.
 
@@ -56,12 +55,13 @@ tests reject the initramfs fallback shell.
 
 ### Full D33x Demo NAND AIC.FW image
 
-Supply the Luban factory image listed in [stock.lock.json](../board/artinchip/d33x-demo-nand/stock.lock.json).
-The build checks its SHA-256 before extracting any components. Set `LUBAN_D33X`
-to the SDK root or pass `STOCK_IMAGE=/path/to/factory.img` directly.
+The [stock directory](../board/artinchip/d33x-demo-nand/stock/) contains the six
+factory payloads used by the image. The build verifies each file against
+[stock.lock.json](../board/artinchip/d33x-demo-nand/stock.lock.json).
+The lock also records the original factory image name and digest for provenance.
 
 ```sh
-make TARGET=d33x-demo-nand image LUBAN_D33X=/path/to/luban-d33x
+make TARGET=d33x-demo-nand image
 make TARGET=d33x-demo-nand verify-image FLASH=/path/to/artinchip-flash
 make TARGET=d33x-demo-nand verify-image-boot QEMU_TREE=/path/to/qemu-artinchip QEMU=/path/to/qemu-system-riscv64
 ```
@@ -80,7 +80,7 @@ recovery and both environment copies. The offline plan checks all 13 records.
 
 The package test reconstructs AICP pages, both environment copies and the
 UBI volume from the image. It runs the packaged PBP2 using QEMU's experimental
-Demo132 DDR training replay on the 256 MiB Demo machine. It then checks SPL,
+DDR training replay on the 256 MiB Demo machine. It then checks SPL,
 U-Boot, Linux, the mounted filesystem and both FIT readbacks. USB transport,
 physical DDR training and recovery boot require board validation.
 

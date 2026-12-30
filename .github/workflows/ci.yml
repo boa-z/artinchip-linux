@@ -19,7 +19,7 @@ on:
       suite:
         description: Validation scope
         type: choice
-        options: [kernel, full, models, demo132]
+        options: [kernel, full, models, d33x]
         default: kernel
 permissions:
   contents: read
@@ -88,7 +88,7 @@ jobs:
           fi
   review:
     needs: sources
-    if: inputs.suite != 'demo132'
+    if: inputs.suite != 'd33x'
     name: D21x Linux mainline patch review
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -173,7 +173,7 @@ jobs:
           retention-days: 1
   rootfs:
     name: Buildroot (${{ matrix.board.target }})
-    if: inputs.suite != 'models' && inputs.suite != 'demo132'
+    if: inputs.suite != 'models' && inputs.suite != 'd33x'
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -241,11 +241,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           include-hidden-files: true
-  demo132:
-    name: D33x Demo132 Linux SMP and I/O
+  d33x:
+    name: D33x Demo NAND full image and cold boot
     needs: [sources, emulator]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 100
+    env:
+      TARGET: d33x-demo-nand
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -261,35 +263,42 @@ jobs:
         with:
           name: emulator-riscv64
           path: .cache/emulator
-      - name: Install the RISC-V cross compiler and emulator libraries
+      - name: Install build and emulator dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-linux-gnu libc6-dev-riscv64-cross flex bison bc \
-            rsync libssl-dev libelf-dev device-tree-compiler libfdt-dev libslirp-dev libpixman-1-dev libjpeg-dev \
-            python3-dev python3-venv swig libgnutls28-dev
-          python3 -m venv .cache/dtvenv
-          .cache/dtvenv/bin/pip install dtschema==2026.12 yamllint
-          echo "$PWD/.cache/dtvenv/bin" >> "$GITHUB_PATH"
+          scripts/host-deps.sh --install
+          sudo apt-get install -y libelf-dev libslirp-dev libpixman-1-dev libjpeg-dev libgnutls28-dev
           chmod +x .cache/emulator/qemu-system-riscv64
-      - name: Verify Demo132 direct boot and U-Boot handoff on two C907 harts
-        shell: bash
-        env:
-          D33X_CHECK_DT: '1'
-        run: scripts/ci/d33x.sh 2>&1 | tee demo132.log
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
+          scripts/fetch-ci-reference.sh https://github.com/boa-z/qemu-artinchip.git "$(cat scripts/ci/qemu.rev)" .cache/qemu roms/artinchip include/hw/riscv
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        id: sdk
         with:
-          name: d33x-demo132-validation
+          path: .cache/ci/${{ env.TARGET }}.tar.zst
+          key: sdk-v1-ubuntu24-${{ runner.arch }}-${{ env.TARGET }}-${{ hashFiles('sources.lock.json', 'configs/**', 'board/**/rootfs-overlay/**', 'external.*', 'Config.in', 'package/**', 'scripts/build.*', 'scripts/ci/buildroot.sh', 'scripts/host-deps.sh') }}
+      - name: Check native Buildroot configuration and drift
+        run: |
+          scripts/build.sh check-targets "$TARGET"
+          python3 -m unittest discover -s tests -p test_buildroot_targets.py -v
+      - name: Build the shared toolchain and root filesystem
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          make rootfs
+          scripts/ci/buildroot.sh pack
+      - name: Restore the D33x SDK
+        if: steps.sdk.outputs.cache-hit == 'true'
+        run: scripts/ci/buildroot.sh restore
+      - name: Assemble and boot the full D33x NAND image
+        run: |
+          make kernel-from-rootfs pdat
+          make uboot
+          make assemble
+          make verify-image-boot
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: d33x-demo-nand
+          path: artifacts/d33x-demo-nand/
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 7
-          path: |
-            demo132.log
-            output/d33x/kernel/arch/riscv/boot/Image
-            output/d33x/kernel/arch/riscv/boot/dts/artinchip/d33x-demo132-nand.dtb
-            output/d33x/firmware/opensbi.json
-            output/d33x/schema.log
-            output/d33x/firmware/entry.bin
-            output/d33x/firmware/u-boot.bin
-            output/d33x/firmware/u-boot-demo132.json
   boot:
     needs: [plan, checks, sources, rootfs, emulator]
     name: Linux integration (${{ matrix.soc }}, ${{ matrix.target }}, ${{ matrix.mode }})
@@ -394,7 +403,7 @@ jobs:
           if command -v ccache >/dev/null; then ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"; fi
   validated:
     name: Record successful Linux revisions
-    needs: [plan, review, boot, demo132]
+    needs: [plan, review, boot, d33x]
     if: github.ref == 'refs/heads/main' && needs.plan.outputs.source == 'tracking'
     runs-on: ubuntu-24.04
     steps:

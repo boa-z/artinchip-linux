@@ -15,6 +15,7 @@ from verify import BLOCK, LAYOUT, boot_nand, check_rootfs, read_fit
 
 
 LOCK = json.loads(Path(__file__).with_name('stock.lock.json').read_text())
+STOCK = Path(__file__).with_name('stock')
 UPDATER = {'ddr': 0x30044000, 'env': 0x41000000, 'uboot': 0x41800000,
            'logo': 0x42400000, 'spl': 0x40060000}
 TARGETS = {'spl': 'spl', 'uboot': 'uboot', 'env': 'env;env_r', 'logo': 'logo',
@@ -61,15 +62,25 @@ def stock_pbp(payloads):
     return pbp
 
 
-def assemble(stock, out):
-    data = stock.read_bytes()
-    require(hashlib.sha256(data).hexdigest() == LOCK['sha256'], 'Wrong stock D33x image')
-    _, original = decode(data)
-    payloads = {name: original[name] for name in LOCK['components']}
+def stock_components(directory=STOCK):
+    payloads = {}
+    for name, digest in LOCK['components'].items():
+        path = directory / FILES[name.split('.')[-1]]
+        data = path.read_bytes()
+        require(hashlib.sha256(data).hexdigest() == digest, f'Stock mismatch: {path.name}')
+        payloads[name] = data
+    return payloads
+
+
+def target_spl(out, payloads):
     private = resource(b'PDAT', private_data())
     require(private == (out / 'ddr_init.bin').read_bytes(), 'Stale D33x DDR parameters')
-    payloads['image.target.spl'] = aic_image(stock_pbp(payloads), private,
-                                             (out / 'u-boot-spl.bin').read_bytes())
+    return aic_image(stock_pbp(payloads), private, (out / 'u-boot-spl.bin').read_bytes())
+
+
+def assemble(out):
+    payloads = stock_components()
+    payloads['image.target.spl'] = target_spl(out, payloads)
     payloads['image.target.uboot'] = (out / 'u-boot.itb').read_bytes()
     payloads['image.target.kernel'] = (out / 'kernel.itb').read_bytes()
     payloads['image.target.rootfs'] = (out / 'images/rootfs.ubifs').read_bytes()
@@ -81,9 +92,7 @@ def validate(data, out):
     check_rootfs(out)
     spl = payloads['image.target.spl']
     check_aic(spl)
-    expected = aic_image(stock_pbp(payloads), resource(b'PDAT', private_data()),
-                         (out / 'u-boot-spl.bin').read_bytes())
-    require(spl == expected, 'Mismatched SPL or DDR resources')
+    require(spl == target_spl(out, payloads), 'Mismatched SPL or DDR resources')
     require(payloads['image.target.rootfs'] == (out / 'images/rootfs.ubifs').read_bytes(),
             'Mismatched UBIFS')
     for key, binary in [('kernel', 'Image.gz'), ('uboot', 'u-boot.bin')]:
@@ -141,15 +150,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('out', type=Path)
     parser.add_argument('dest', type=Path)
-    parser.add_argument('--stock', type=Path, help='Assemble from the pinned factory image')
+    parser.add_argument('--boot-images', action='store_true')
+    parser.add_argument('--assemble', action='store_true', help='Use the bundled factory components')
     parser.add_argument('--flash', help='Check the offline artinchip-flash plan')
     parser.add_argument('--qemu', help='Boot the packaged targets on disposable NAND')
     args = parser.parse_args()
+    if args.boot_images:
+        payloads = stock_components()
+        (args.out / FILES['spl']).write_bytes(target_spl(args.out, payloads))
+        (args.out / FILES['ddr']).write_bytes(payloads['image.updater.ddr'])
+        return
     image = args.dest / NAME
-    data = assemble(args.stock, args.out) if args.stock else image.read_bytes()
+    data = assemble(args.out) if args.assemble else image.read_bytes()
     parts = validate(data, args.out)
     manifest = json.dumps(report(data, parts), indent=2) + chr(10)
-    if args.stock:
+    if args.assemble:
         args.dest.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=args.dest) as folder:
             staged = Path(folder) / NAME

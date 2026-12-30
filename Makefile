@@ -21,9 +21,9 @@ help:
 	@echo 'kernel    Build rootfs, then pack and check the Linux FIT'
 ifeq ($(TARGET),d33x-demo-nand)
 	@echo 'pdat      Encode the D33x DDR3 and system parameters'
-	@echo 'boot-images  Pack the existing SPL and USB DDR image with PBP=/path/to/d33x.pbp'
+	@echo 'boot-images  Pack the existing SPL with the bundled DDR program'
 	@echo 'firmware  Build the D33x rootfs, SPL, kernel.itb and u-boot.itb'
-	@echo 'image     Build full AIC.FW with STOCK_IMAGE=/path/to/factory.img'
+	@echo 'image     Build full AIC.FW with the bundled factory updater'
 	@echo 'assemble  Package existing D33x firmware with the stock USB updater'
 	@echo 'verify-image  Check SHA256SUMS, component provenance and the offline flash plan'
 	@echo 'verify-image-boot  Boot the packaged NAND targets with QEMU DDR replay'

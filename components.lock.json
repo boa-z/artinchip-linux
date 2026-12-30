@@ -10,7 +10,7 @@
     "revision": "cbf9f6734dd85a982c63e3cb5db7ffe09da839ca",
     "sha256": "dfd29ffac0a8f650ad6590eaac6190da48a62e7c5a9f7d30ba0ae2f16be8f0e4"
   },
-  "u-boot-demo132": {
+  "u-boot-d33x": {
     "repo": "boa-z/u-boot",
     "revision": "281a8f5abfaf85c49115c7a71d46cb5e760d21cb",
     "sha256": "3f7cf3e5c9e2ecc82579af9067ab7d7704edc1fe3b86b3de18649cbb75fed3a5"

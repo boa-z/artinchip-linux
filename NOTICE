@@ -6,3 +6,17 @@ tools/vendor/aic/sources.json.
 Research references retain their original licenses. Linux, BusyBox,
 OpenSBI, Buildroot and toolchain downloads are separately licensed;
 the repository's MIT license does not apply to them.
+
+The six binary files in board/artinchip/d33x-demo-nand/stock are unchanged
+components of the ArtInChip Luban D33x Demo NAND factory image. The image
+name and SHA-256 digests are in the adjacent stock.lock.json. Environment
+and logo payloads are shared by the RAM updater and NAND targets.
+
+SDK source reference and notices for ArtInChip and other contributors
+https://github.com/boa-z/luban-d33x/tree/2c1c076377b4af9758884d256f048ff315d047d1
+See LICENSES/MulanPSL-2.0.txt for the SDK license. Individual components
+retain their own licenses, including U-Boot and Linux (GPL version 2,
+see LICENSES/GPL-2.0-or-later.txt) and OpenSBI (see
+LICENSES/OpenSBI-BSD-2-Clause.txt). The SDK supplies the DDR program as
+a prebuilt binary. The source reference identifies the SDK used for
+comparison. The pinned image identifies the exact distributed payloads.

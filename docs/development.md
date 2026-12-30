@@ -55,7 +55,7 @@ Run a suite on demand from Actions or with GitHub CLI.
 
 ~~~sh
 gh workflow run ci.yml -f suite=models
-gh workflow run ci.yml -f suite=demo132 -f source=tracking
+gh workflow run ci.yml -f suite=d33x -f source=tracking
 gh workflow run ci.yml -f source=tracking -f suite=kernel
 gh workflow run ci.yml -f source=locked -f suite=full
 ~~~
@@ -74,15 +74,13 @@ gh workflow run ci.yml -f source=locked -f suite=full
 
 The two jobs also cover display and peripheral profiles. The full image uses the PIO profile. The USB test begins after DDR setup and the NAND boot test begins at SPL. Physical USB transport, cold DDR training and power cycling require a board.
 
-## D33x Demo132 Linux validation
+## D33x Demo NAND validation
 
-The demo132 suite, also included in the kernel and full suites, builds a separate two-hart Linux image from the same integration snapshot. The Demo132 job uses generic OpenSBI, the system RISC-V cross compiler and a static test init. Run `QEMU=/path/to/qemu-system-riscv64 scripts/ci/d33x.sh` from the repository root with the pinned ArtInChip emulator. Set `CROSS_COMPILE` to override the default `riscv64-linux-gnu-` prefix or `D33X_LINUX_TREE` to use a local Linux source tree.
-
-CI builds the affected driver and SBI objects with `W=1e`. Use `D33X_CHECK_DT=1` with dtschema and yamllint on PATH to check the board and binding examples locally.
-
-The QEMU-only entry stub starts in initialized DDR, sets up the AP clock parents and releases hart 1 through the emulated reset vector. The test reads known patterns from synthetic NAND and SD media, runs the same I2C3 EEPROM tests as D213ECV (address NACK recovery, repeated START, FIFO boundaries, SMBus block lengths and packet error checking) and injects both GPIO edges on PH1. The watchdog test checks the protected CMU gate and reset bits, waits for the pretimeout interrupt, reloads the counter and checks that magic close stops it. Each boot runs ten CPU1 offline/online cycles, checks the online CPU list at each transition and runs a pinned thread on the restored hart. A failed stop confirmation fails the test.
-
-Each run first hands off directly from OpenSBI to Linux, then repeats the tests with U-Boot in supervisor mode for both SD and SPI NAND. U-Boot reads eight SD sectors and two NAND pages and checks the SHA256 digests against the host fixtures. It loads the kernel from SD sector 2048 or NAND offset 0x200000, verifies the complete Image digest, copies the control FDT and starts Linux. Each boot path uses fresh media. The QEMU test kernel enables experimental SD writes. After CPU hotplug, Linux writes sector 16 and sectors 32 through 39 with direct I/O. After QEMU exits, the host checks the entire first MiB including untouched sectors, plus the kernel payload when booting from SD. Keep this test image on disposable QEMU media. These offsets belong to the test fixtures. The E907 memory window is reserved. Physical DDR training, boot media selection, pad electrical characteristics and interprocessor communication require separate validation. The D213ECV release job consumes only D213ECV images.
+The d33x suite builds the full Demo NAND image from the selected Linux integration
+snapshot and the bundled factory components. CI restores or builds the board SDK,
+checks the defconfig, boots the packaged NAND targets on two C907 harts, and
+uploads the image, component manifest and checksums as the d33x-demo-nand artifact.
+The kernel and full suites also run this job. See the [local commands](buildroot-targets.md#d33x-demo-nand).
 
 ## CI build reuse
 

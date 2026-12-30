@@ -11,17 +11,11 @@ _start:
 	li t2, 0x00053100
 	sw t2, -0xf0(t1)
 	sw t2, -0x80(t1)
-#ifdef D33X_DEMO_NAND
 	/* Demo NAND uses the RT domain UART on the second serial backend. */
 	li t3, 0x08021000
 	sw t2, -0x100(t3)
 	li t2, 0x01130013
 	sw t2, -0x7c0(t3)
-#else
-	/* Demo132 uses AP UART0 at 60 MHz. */
-	li t2, 0x01130013
-	sw t2, -0x7c0(t1)
-#endif
 	/* Release hart 1 through the same QEMU ROM vector as hart 0. */
 	li t2, 0x30000000
 	sw t2, 0x194(t0)

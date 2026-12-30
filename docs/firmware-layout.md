@@ -35,7 +35,7 @@ A 32-byte PDAT header and zero padding bring the resource to 512 bytes. The boar
 JSON uses `tpr13=0x0100f000`. The factory image uses `0x0100f001` at offset
 `0x78` in the parameter stream. The RAM updater retains the factory bytes.
 
-After `firmware`, use `make TARGET=d33x-demo-nand boot-images PBP=/path/to/d33x.pbp`
+After `firmware`, use `make TARGET=d33x-demo-nand boot-images`
 for separate unsigned `usbupg-ddr-init.aic` and `u-boot-spl-dtb.aic` files. The
 writer adds an AICP table with two columns of 101 entries for up to 201 data
 pages. The `verify-spl` test uses `qemu-pbp.S`. The SDK's standalone PBP2 is

@@ -9,19 +9,15 @@ kernel kernel-from-rootfs:
 firmware: kernel pdat
 	$(MAKE) uboot
 
-STOCK_IMAGE ?= $(LUBAN_D33X)/output/d33x_demo_nand/images/d33x_demo_nand_page_2k_block_128k_v1.0.0.img
 FLASH ?= artinchip-flash
 D33X_PACKAGE = PATH="$(BR_OUT)/host/bin:$$PATH" PYTHONPATH=scripts python3 $(BOARD_DIR)/aicfw.py "$(BR_OUT)" artifacts/$(TARGET)
 
-.PHONY: image assemble verify-image verify-image-boot check-stock
-check-stock:
-	@test -f "$(STOCK_IMAGE)" || { echo 'Set STOCK_IMAGE to the stock D33x Demo NAND .img or set LUBAN_D33X' >&2; exit 2; }
-
-image: check-stock firmware
+.PHONY: image assemble verify-image verify-image-boot
+image: firmware
 	$(MAKE) assemble
 
-assemble: check-stock
-	$(D33X_PACKAGE) --stock "$(STOCK_IMAGE)"
+assemble:
+	$(D33X_PACKAGE) --assemble
 
 verify-image:
 	cd artifacts/$(TARGET) && sha256sum -c SHA256SUMS
@@ -34,9 +30,12 @@ verify-image-boot: d33x-rom
 pdat:
 	PYTHONPATH=scripts python3 $(BOARD_DIR)/boot_image.py "$(BR_OUT)"
 
-boot-images:
-	@test -f "$(PBP)" || { echo 'Set PBP to a D33x PBP2 file' >&2; exit 2; }
+boot-images: pdat
+ifdef PBP
 	PYTHONPATH=scripts python3 $(BOARD_DIR)/boot_image.py "$(BR_OUT)" --pbp "$(PBP)"
+else
+	$(D33X_PACKAGE) --boot-images
+endif
 
 uboot: SHELL := /bin/bash
 uboot: export PATH := $(BR_OUT)/host/bin:$(PATH)
