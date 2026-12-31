@@ -4,7 +4,9 @@ Build and flash Linux on the **D213ECV-DEMO-V4-0** with 128 MiB DDR3 and 128 MiB
 
 [Download the nightly image](https://github.com/boa-z/artinchip-linux/releases/download/nightly/d213ecv-demo-v4-0-spinand.img) · [Checksums and manifest](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) · [Board-tested release](https://github.com/boa-z/artinchip-linux/releases/tag/d213ecv-20261227)
 
-## Flash a board
+[D213ECV Linux](https://github.com/boa-z/artinchip-linux/releases/latest/download/d213ecv-demo-v4-0-spinand.img) and [D33x Linux](https://github.com/boa-z/artinchip-linux/releases/latest/download/d33x-demo-nand.img) are also available in the [latest versioned release](https://github.com/boa-z/artinchip-linux/releases/latest). Pushes that trigger CI on main and manual runs with the **release** suite on main run the full validation suite, including both NAND image checks. Each release includes the two complete AiBurn images, their manifests and one SHA256SUMS. Use `sha256sum --ignore-missing -c SHA256SUMS` for a single board. The D213 nightly remains a separate rolling prerelease.
+
+## Flash a D213ECV board
 
 Download the image, JSON manifest and SHA256SUMS from the same release. Run `sha256sum -c SHA256SUMS` in the download directory. Select the complete image in AiBurn or inspect the plan with `artinchip-flash burn d213ecv-demo-v4-0-spinand.img --plan --json`. Full flashing replaces the installed system.
 
@@ -32,7 +34,7 @@ Run `make p0` to build [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/
 
 Run `make TARGET=d33x-demo-nand image` to build the full AIC.FW image for
 256 MiB DDR3 and 128 MiB SPI NAND. The repository includes the factory USB
-updater and recovery components. See the [build and validation guide](docs/buildroot-targets.md#d33x-demo-nand)
+updater and recovery components. Flashing **overwrites recovery**. See the [build and validation guide](docs/buildroot-targets.md#d33x-demo-nand)
 for the offline flash plan and QEMU NAND boot test.
 
 ## Source map

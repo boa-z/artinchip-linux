@@ -1,5 +1,5 @@
 name: ArtInChip CI
-run-name: ArtInChip · ${{ inputs.suite || (github.event.schedule == '17 18 * * *' && 'nightly') || 'kernel' }} · ${{ inputs.suite == 'models' && 'QEMU' || inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
+run-name: ArtInChip · ${{ inputs.suite || (github.event_name == 'push' && 'release') || (github.event.schedule == '17 18 * * *' && 'nightly') || 'kernel' }} · ${{ inputs.suite == 'models' && 'QEMU' || inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
 on:
   push:
     branches: [main]
@@ -17,9 +17,9 @@ on:
         options: [tracking, locked]
         default: tracking
       suite:
-        description: Validation scope
+        description: Validation scope (release runs full checks and publishes on main)
         type: choice
-        options: [kernel, full, models, d33x]
+        options: [kernel, full, models, d33x, release]
         default: kernel
 permissions:
   contents: read
@@ -48,13 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.source || (github.event_name == 'pull_request' && 'locked') || 'tracking' }}
-          FULL: ${{ inputs.suite == 'full' || github.event.schedule == '17 18 * * *' }}
+          FULL: ${{ github.event_name == 'push' || inputs.suite == 'release' || inputs.suite == 'full' || github.event.schedule == '17 18 * * *' }}
         run: |
           python3 scripts/ci/linux.py "$SOURCE" > linux-refs
-          cat linux-refs >> "$GITHUB_OUTPUT"
-          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
-          echo "full=$FULL" >> "$GITHUB_OUTPUT"
-          echo "key=validated-$GITHUB_SHA-$(sha256sum linux-refs | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          {
+            cat linux-refs
+            echo "source=$SOURCE"
+            echo "full=$FULL"
+            echo "key=validated-$GITHUB_SHA-$(sha256sum linux-refs | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         id: previous
         if: github.event.schedule == '7,37 * * * *'
@@ -291,6 +293,10 @@ jobs:
           make kernel-from-rootfs pdat
           make uboot
           make assemble
+          curl -fsSL --retry 3 https://github.com/boa-z/artinchip-flash/releases/download/v0.2.2/artinchip-flash-cli-linux-x64.deb -o .cache/flash.deb
+          echo '913d45eeeac5ee8c869235298c6a9d1763e3b2a12e192e7322ed5fdfd962fb7b  .cache/flash.deb' | sha256sum -c
+          dpkg-deb -x .cache/flash.deb .cache/flash
+          make verify-image FLASH="$PWD/.cache/flash/usr/bin/artinchip-flash"
           make verify-image-boot
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -432,3 +438,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/publish-nightly.sh
+  release:
+    name: Publish D213ECV and D33x AiBurn images
+    needs: [plan, checks, review, boot, d33x]
+    if: >-
+      github.repository == 'boa-z/artinchip-linux' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'release'))
+    concurrency: linux-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: d213ecv-nightly
+          path: artifacts/nightly
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: d33x-demo-nand
+          path: artifacts/d33x-demo-nand
+      - name: Publish and compare the downloaded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINUX_REV: ${{ needs.plan.outputs.integration }}
+        run: bash scripts/publish-release.sh
