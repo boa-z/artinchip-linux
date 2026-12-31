@@ -61,20 +61,21 @@ D213 = 'd213ecv-demo128-nand'
 TARGETS = {
     D213: Target(D213_BOARD, 'spi-nand', ('rootfs',), 'd213ecv_demo128_nand_defconfig', NAND_IMAGES,
                  ci_modes=('pio', 'rx-dma')),
-    'd33x-demo-nand': Target(D33X_BOARD, 'spi-nand', ('rootfs',), 'd33x_demo_nand_defconfig', NAND_IMAGES),
+    'd33x-demo-nand': Target(D33X_BOARD, 'spi-nand', ('rootfs',), 'd33x_demo_nand_defconfig',
+                             NAND_IMAGES, ci_modes=('nand',)),
 }
 
 
-def ci_boards():
+def ci_boards(profile=None):
     return [dict(target=name, family=t.board.family, soc=t.board.soc, board=t.board.name,
                  build=t.board.kernel, firmware=t.board.firmware, qtest=t.board.qtest,
                  machine=t.board.machine)
-            for name, t in TARGETS.items() if t.ci_modes]
+            for name, t in TARGETS.items() if t.ci_modes and (profile is None or name == profile)]
 
 
-def ci_jobs(full):
+def ci_jobs(full, profile=None):
     jobs = []
-    for board in ci_boards():
+    for board in ci_boards(profile):
         modes = TARGETS[board['target']].ci_modes if full else ('kernel',)
         jobs.extend(dict(board, mode=mode) for mode in modes)
     return jobs
@@ -233,10 +234,10 @@ def main():
         print('\n'.join(TARGETS))
         return
     if args.command == 'ci-boards':
-        print(json.dumps(ci_boards()))
+        print(json.dumps(ci_boards(args.profile)))
         return
     if args.command == 'ci-jobs':
-        print(json.dumps(ci_jobs(args.full)))
+        print(json.dumps(ci_jobs(args.full, args.profile)))
         return
     if args.command == 'show-target':
         print(json.dumps(target_info(args.profile or D213), indent=2))

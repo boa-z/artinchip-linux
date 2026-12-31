@@ -64,7 +64,8 @@ gh workflow run ci.yml -f source=locked -f suite=full
 - **locked** uses the revisions and digest committed to this BSP checkout. Local make targets use these files by default.
 - **models** runs host checks and the shared RISC-V emulator tests for D21x and D33x, including the D33x DDR model. This suite skips Linux selection, SDK builds and image publication.
 - **kernel** reviews the mainline series, runs device qtests and boots the integration FIT on the board emulator with NAND ECC, SD and read-only UBIFS checks.
-- **full** runs the complete PIO and DMA matrix below, including both NAND images. Only the daily tracking run at 18:17 UTC on main publishes the [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) after review and both board jobs pass. The publisher checks the BSP commit and image digest before uploading the tested files.
+- **release** and CI pushes on main build one SDK per board and run the D213 PIO, D213 RX DMA and D33x NAND matrix. Publication waits for every mode and the kernel review. The two tested AiBurn images, JSON manifests and combined SHA256SUMS share one versioned release.
+- **full** runs the same matrix without publishing a versioned release. Only the daily tracking run at 18:17 UTC on main publishes the [nightly prerelease](https://github.com/boa-z/artinchip-linux/releases/tag/nightly) after review and both board jobs pass. The publisher checks the BSP commit and image digest before uploading the tested files.
 
 | CI path | What it checks |
 |---|---|

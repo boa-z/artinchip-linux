@@ -43,6 +43,17 @@ class BuildrootTargets(unittest.TestCase):
                          info['directory'] + '/ci.sh'):
                 self.assertTrue((build.ROOT / path).is_file(), path)
 
+    def test_release_matrix(self):
+        cli = build.ROOT / 'scripts/build.sh'
+        jobs = json.loads(subprocess.check_output([cli, 'ci-jobs', '--full']))
+        self.assertEqual([(job['soc'], job['mode']) for job in jobs],
+                         [('d213', 'pio'), ('d213', 'rx-dma'), ('d33x', 'nand')])
+        target = 'd33x-demo-nand'
+        boards = json.loads(subprocess.check_output([cli, 'ci-boards', target]))
+        self.assertEqual([board['target'] for board in boards], [target])
+        self.assertEqual(json.loads(subprocess.check_output([cli, 'ci-jobs', target, '--full'])),
+                         [dict(boards[0], mode='nand')])
+
     def test_ci_profiles_are_scoped_to_the_target(self):
         target = replace(build.TARGETS['d33x-demo-nand'], ci_modes=('smp',))
         with patch.dict(build.TARGETS, {'demo': target, 'disabled': replace(target, ci_modes=())}):
