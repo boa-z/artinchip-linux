@@ -24,6 +24,7 @@ from d213_tpl_wdt import _Tree, WDT
 SRC = BOARD / 'mainline'
 LOCK = json.loads((BOARD / 'ind.lock.json').read_text())
 BUNDLE = 'd213ecv-full-brom.img'
+BOOTCMD = 'bootcmd=bootflow scan -lb; bootm 41200000'
 
 
 def updater_files(directory):
@@ -48,7 +49,7 @@ def check_targets(parts):
             'Invalid boot logo')
     env = parts['image.target.env']
     require(len(env) == 0x20000 and env[4] == 1 and zlib.crc32(env[5:]) == int.from_bytes(env[:4], 'little')
-            and b'bootcmd=bootm 41200000#conf-2' in env[5:].split(b'\0'), 'Invalid Proper environment')
+            and BOOTCMD.encode() in env[5:].split(b'\0'), 'Invalid Proper environment')
 
 
 def boot_logo():
@@ -120,14 +121,16 @@ def fit_images(out, linux, uboot, fit_dir=None):
     else:
         # OpenSBI inserts its actual firmware reservations during handoff.
         control = out / 'opensbi.dtb'
-        subprocess.run(['fdtput', '-r', control, '/reserved-memory/firmware@40000000',
-                        '/reserved-memory/firmware@47fe0000'], check=True)
+        tree = _Tree(control.read_bytes())
+        for node in ('/reserved-memory/firmware@40000000', '/reserved-memory/firmware@47fe0000'):
+            if tree.lib.fdt_path_offset(tree.buf, node.encode()) >= 0:
+                subprocess.run(['fdtput', '-r', control, node], check=True)
         subprocess.run(['fdtput', '-p', '-t', 'x', control, '/reserved-memory/aic-logo@47700000',
                         'reg', '0', '47700000', '0', '258000'], check=True)
     shutil.copyfile(uboot / 'u-boot.bin', out / 'u-boot.bin')
     shutil.copyfile(uboot / 'u-boot.dtb', out / 'u-boot-control.dtb')
     (out / 'standalone.its').write_text((SRC / 'standalone.its').read_text())
-    subprocess.run(['mkimage', '-f', out / 'standalone.its', out / 'uboot.itb'], cwd=out, check=True)
+    subprocess.run(['mkimage', '-f', out / 'standalone.its', out / 'u-boot.itb'], cwd=out, check=True)
     (out / 'boot.png').write_bytes(boot_logo())
     (out / 'logo.its').write_text((SRC / 'logo.its').read_text())
     subprocess.run(['mkimage', '-f', out / 'logo.its', out / 'logo.itb'], cwd=out, check=True)
@@ -151,7 +154,20 @@ def fit_images(out, linux, uboot, fit_dir=None):
 
 def proper_env(out):
     env = out / 'default.env'
-    env.write_text('''arch=riscv\nautoload=no\nbaudrate=115200\nboard=d213ecv\nboard_name=d213ecv\nbootcmd=bootm 41200000#conf-2\nbootdelay=3\ncachecheck=mw.l 43000000 a55a5aa5 40000 && mw.l 43100000 0 40000 && time cp.b 43000000 43100000 100000 && cmp.b 43000000 43100000 100000 && time hash sha256 43100000 100000\nmediafile=/d213ecv.itb\nnandboot=bootm 41200000#conf-2\n''')
+    env.write_text(f'''arch=riscv
+baudrate=115200
+board=d213ecv-demo-v4-0
+board_name=d213ecv-demo-v4-0
+{BOOTCMD}
+bootdelay=3
+boot_targets=mmc0 usb0
+kernel_addr_r=43000000
+fdtfile=artinchip/d213ecv-demo-v4-0.dtb
+fdt_addr_r=44000000
+scriptaddr=44100000
+pxefile_addr_r=44200000
+ramdisk_addr_r=44400000
+''')
     subprocess.run(['mkenvimage', '-r', '-s', '0x20000', '-o', out / 'env.bin', env], check=True)
     data = (out / 'env.bin').read_bytes()
     require(len(data) == 0x20000 and data[4] in (0, 1), 'Invalid generated environment')
@@ -193,7 +209,7 @@ def nand_targets(root, uboot, linux, sbi, rootfs, fit_dir):
             'image.target.kernel': (out / 'kernel.itb').read_bytes(),
             'image.target.spl': nand_image((uboot / 'tpl/u-boot-tpl.bin').read_bytes(),
                                           (uboot / 'spl/u-boot-spl.bin').read_bytes()),
-            'image.target.uboot': (out / 'uboot.itb').read_bytes(),
+            'image.target.uboot': (out / 'u-boot.itb').read_bytes(),
             'image.target.env': (out / 'env.bin').read_bytes(),
             'image.target.logo': (out / 'logo.itb').read_bytes(),
             'image.target.falcon': (out / 'd213ecv.dtb').read_bytes(),

@@ -8,6 +8,7 @@ import tempfile
 import zlib
 
 from d213_bundle import components
+from d213_ind import BOOTCMD, proper_env
 from d213_proper import proper_fit
 from d213_spl_test import spl_entry
 from d213_tpl_wdt import watchdog_fit
@@ -21,7 +22,6 @@ BLOCK = 128 * 1024
 RAW_BLOCK = BLOCK // PAGE * STRIDE
 PRIMARY = 0x280000 // BLOCK
 REDUNDANT = 0x2c0000 // BLOCK
-BOOTCMD = b'bootcmd=bootm 41200000#conf-2'
 
 
 def snapshot(raw):
@@ -36,7 +36,7 @@ def check_copy(raw, block, marker, serial):
     crc, flag = struct.unpack_from('<IB', image)
     require(flag == serial and crc == zlib.crc32(image[5:]), 'Unexpected environment CRC or serial')
     entries = image[5:].split(b'\0')
-    require(BOOTCMD in entries and b'env_test=' + marker in entries, 'Incorrect saved environment')
+    require(BOOTCMD.encode() in entries and b'env_test=' + marker in entries, 'Incorrect saved environment')
 
 
 def boot(args, raw, entry, before=None, save=None, failure=False, ecc=''):
@@ -52,7 +52,7 @@ def boot(args, raw, entry, before=None, save=None, failure=False, ecc=''):
         serial.write(b' ')
         expect(b'=> ')
         serial.write(b'printenv bootcmd\r')
-        expect(BOOTCMD + b'\r')
+        expect(BOOTCMD.encode() + b'\r')
         expect(b'=> ')
         if before:
             serial.write(b'printenv env_test\r')
@@ -77,6 +77,7 @@ def run(args, folder):
     parts = components(args.p10)
     fit = parts['image.target.kernel']
     if not args.bundle:
+        parts['image.target.env'] = proper_env(folder)
         fit = proper_fit(watchdog_fit(fit), (args.build / 'u-boot.bin').read_bytes(),
                          (args.build / 'u-boot.dtb').read_bytes())
     print('Temporary outer FIT SHA256', sha256(fit).hexdigest())

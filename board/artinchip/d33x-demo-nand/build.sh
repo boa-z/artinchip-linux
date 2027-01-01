@@ -39,3 +39,4 @@ scripts/build-firmware.sh opensbi generic "$out"
     riscv64-linux-objcopy -O binary entry.elf entry.bin
     mkimage -f kernel.its kernel.itb
 )
+python3 scripts/boot_media.py "$out/kernel.itb" "$out/images/boot"

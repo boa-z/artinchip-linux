@@ -68,7 +68,7 @@ def run(args, folder):
     payload = bytes(range(256)) * 128
     (root / 'probe.bin').write_bytes(payload)
     if args.bundle:
-        (root / 'd213ecv.itb').write_bytes(_Tree(fit).image('linux-fit'))
+        (root / 'linux.itb').write_bytes(_Tree(fit).image('linux-fit'))
     with network(args, root) as nic:
         cmd = [args.qemu, '-M', 'artinchip-d21x-d213ecv-demo', '-bios', 'none',
                '-display', 'none', '-monitor', 'none', '-serial', 'stdio',
@@ -89,8 +89,7 @@ def run(args, folder):
                 expect(marker)
                 expect(b'\n=> ')
             if args.bundle:
-                serial.write(b'run netboot\r')
-                expect(b'Media FIT verified')
+                serial.write(b'tftpboot 43000000 10.0.2.2:linux.itb && bootm 43000000\r')
                 expect(b'FIT Image at 43000000')
             else:
                 serial.write(b'run bootcmd\r')

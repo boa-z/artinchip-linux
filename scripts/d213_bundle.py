@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from boot_media import write_media
 from brom import TARGETS, UPDATER, read_components
 from firmware import ROOT, nand_config, require, sha256, verify_image, write_image
 
@@ -62,7 +63,8 @@ def main():
     parser.add_argument('revision')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/d213ecv-full-brom.img')
     args = parser.parse_args()
-    if args.media and (not args.linux_build or args.output.name in ('d213ecv.itb', 'd213ecv.itb.sha256')):
+    outputs = {args.output.name, args.output.with_suffix('.sha256').name}
+    if args.media and (not args.linux_build or outputs & {'linux.itb', 'linux.itb.sha256', 'extlinux'}):
         parser.error('--media requires --linux-build and a separate BROM image path')
     if args.linux_build and not args.proper:
         parser.error('--linux-build requires --proper')
@@ -107,12 +109,13 @@ def main():
                 'Media FIT length out of range')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent.resolve()) as folder:
+        if args.proper:
+            from d213_ind import proper_env
+            parts['image.target.env'] = proper_env(Path(folder))
         digest = publish(Path(folder), parts, args.output, info)
     if args.media:
-        media = args.output.with_name('d213ecv.itb')
-        media.write_bytes(payload)
-        media.with_suffix('.itb.sha256').write_text(f'{sha256(media)}  {media.name}\n')
-        print('Linux FIT', sha256(media), media)
+        write_media(args.output.parent, payload)
+        print('Linux FIT', args.output.parent / 'linux.itb')
     print(info['version'], digest, args.output)
 
 

@@ -34,6 +34,13 @@ and builds both M-mode SPL and S-mode U-Boot. The Demo NAND Kconfig patch and bo
 in a separate source directory. Outputs under `output/d33x-demo-nand/` include
 `u-boot-spl.bin`, `u-boot.itb`, `kernel.itb` and `images/rootfs.ubi`.
 
+For an MMC boot with U-Boot Standard Boot, copy the contents of
+`output/d33x-demo-nand/images/boot/` to the boot partition. The generated
+`extlinux/extlinux.conf` selects `/linux.itb`. The FIT supplies its default
+kernel and device tree. D213 generates the same layout beside the BROM
+image when running `scripts/d213_bundle.py` with `--media`, `--proper` and
+`--linux-build`.
+
 Use the ArtInChip QEMU revision in `scripts/ci/qemu.rev`. The `verify-spl` test
 builds its open D33x NAND ROM with `riscv64-unknown-elf-gcc`. The ROM reads the
 AICP page table, runs a QEMU-only PBP2 probe of both ends of mapped RAM, and
