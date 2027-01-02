@@ -20,13 +20,27 @@ source edits persist.
 
 ## NAND firmware
 
-The [board lock](../board/artinchip/d213ecv-demo128-nand/ind.lock.json) selects the NAND U-Boot Git commit and verifies the stock RAM updater. The build uses d213ecv_defconfig and d213ecv_tpl.config. The pinned checkout and objects are under output/nand-<commit>/. The kernel slot and standalone U-Boot FIT must contain identical OpenSBI, U-Boot and control DTB payloads.
+Both U-Boot board branches share the `artinchip/drivers` base in
+`boa-z/u-boot`. Pin each board by commit and archive SHA256 in
+[`components.lock.json`](../components.lock.json).
+
+| Component | U-Boot branch | NAND fragment |
+| --- | --- | --- |
+| `u-boot` | `artinchip/d213ecv-demo-v4-0` | `d213ecv_demo_v4_0_tpl.config` |
+| `u-boot-d33x` | `artinchip/d33x-bga-demo-mb-v1-0` | `d33x_bga_demo_mb_v1_0_spl.config` |
+
+The D213ECV NAND and preload builds use the same U-Boot revision and
+`d213ecv_demo_v4_0_defconfig`. The NAND build adds the TPL fragment.
+The [board lock](../board/artinchip/d213ecv-demo128-nand/ind.lock.json) identifies
+the baseline for the stock USB updater. Both boards verify the vendor DDR,
+SPL, U-Boot, environment and logo payloads before packaging.
+The pinned checkout and objects are under output/nand-<commit>/. The kernel slot and standalone U-Boot FIT must contain identical OpenSBI, U-Boot and control DTB payloads.
 
 ## Preload regression firmware
 
-The D213ECV wrapper selects generic OpenSBI and `d213ecv_defconfig`. Running
+The D213ECV wrapper selects generic OpenSBI and `d213ecv_demo_v4_0_defconfig`. Running
 `scripts/d21x-modern.sh` without arguments builds both with the Buildroot
-host tools and writes three binaries, two configs, two JSON manifests and `SHA256SUMS` under
+host tools and writes four binaries (including `u-boot.dtb`), two configs, two JSON manifests and `SHA256SUMS` under
 `output/d21x-modern-spl`. An independent build can use another toolchain
 and output directory. Provide host tools including bison, flex, OpenSSL
 headers and device tree tools on the host when using an external toolchain.
@@ -45,7 +59,7 @@ directory. For example, with the same toolchain environment, run
 
 ```sh
 scripts/build-firmware.sh opensbi generic "$PWD/output/sbi-only"
-scripts/build-firmware.sh u-boot d213ecv_defconfig "$PWD/output/uboot-only"
+scripts/build-firmware.sh u-boot d213ecv_demo_v4_0_defconfig "$PWD/output/uboot-only"
 ```
 
 Sources stay in `.src` and out-of-tree builds in `.build` below each output.

@@ -12,12 +12,12 @@
   },
   "u-boot-d33x": {
     "repo": "boa-z/u-boot",
-    "revision": "281a8f5abfaf85c49115c7a71d46cb5e760d21cb",
-    "sha256": "3f7cf3e5c9e2ecc82579af9067ab7d7704edc1fe3b86b3de18649cbb75fed3a5"
+    "revision": "2e27136e5546bce51a41ea43b875fd0e3bfdc448",
+    "sha256": "842d8781eac3421fe0ee26be94b80d854ece0ad8caf18b0fbf04c80249e6550f"
   },
   "u-boot": {
     "repo": "boa-z/u-boot",
-    "revision": "34608d672ed99b7a7683734b93615efe1fc6bdb1",
-    "sha256": "b03a4ac421d1f1fcaf3771a00617b5203eea8008eddf13a33204ba091a4d1a1a"
+    "revision": "65f65b06ef715407e7a119c3c6b6a2d5f806070c",
+    "sha256": "e2df48aadad297546915985d5ce8236700149efb0f4c8a992c928845530f6f8d"
   }
 }

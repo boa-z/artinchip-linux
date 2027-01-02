@@ -4,7 +4,7 @@
 #include "d33x.dtsi"
 
 / {
-	model = "ArtInChip D33x Demo NAND";
+	model = "ArtInChip D33x-BGA-DEMO-MB-V1-0";
 	compatible = "artinchip,d33x-demo-nand", "artinchip,d33x";
 
 	aliases {

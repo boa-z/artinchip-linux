@@ -24,15 +24,24 @@ def _pack(tree):
     return tree.buf[:size]
 
 
-def _control_dtb(dtb, previous):
+def _control_dtb(dtb, previous=None):
     """Apply the same OpenSBI memory policy as d21x-mainline.py."""
     tree = _Tree(dtb)
-    for path, key in [('/', 'compatible'), ('/cpus', 'timebase-frequency'),
-                      ('/memory@40000000', 'reg'), ('/soc/clint@24000000', 'compatible'),
-                      ('/soc/interrupt-controller@20000000', 'compatible')]:
-        require(tree.get(path, key) == previous.get(path, key),
-                f'Incompatible OpenSBI control tree {path}:{key}')
-    _expand(tree, len(dtb) + 256)
+    logo = struct.pack('>QQ', 0x47700000, 0x258000)
+    if previous is not None:
+        for path, key in [('/', 'compatible'), ('/cpus', 'timebase-frequency'),
+                          ('/memory@40000000', 'reg'), ('/soc/clint@24000000', 'compatible'),
+                          ('/soc/interrupt-controller@20000000', 'compatible')]:
+            require(tree.get(path, key) == previous.get(path, key),
+                    f'Incompatible OpenSBI control tree {path}:{key}')
+        logo = previous.get(LOGO, 'reg')
+    _expand(tree, len(dtb) + 512)
+    if tree.lib.fdt_path_offset(tree.buf, b'/reserved-memory') < 0:
+        require(tree.lib.fdt_add_subnode(tree.buf, 0, b'reserved-memory') >= 0,
+                'Cannot add reserved-memory')
+        for key in ('#address-cells', '#size-cells'):
+            tree.set('/reserved-memory', key, tree.get('/', key))
+        tree.set('/reserved-memory', 'ranges', b'')
     # These two alternative firmware locations are reserved by OpenSBI itself.
     for name in ('firmware@40000000', 'firmware@47fe0000'):
         node = tree.lib.fdt_path_offset(tree.buf, f'/reserved-memory/{name}'.encode())
@@ -42,8 +51,8 @@ def _control_dtb(dtb, previous):
         parent = tree.node('/reserved-memory')
         require(tree.lib.fdt_add_subnode(tree.buf, parent, LOGO.split('/')[-1].encode()) >= 0,
                 'Cannot add logo reservation')
-        tree.set(LOGO, 'reg', previous.get(LOGO, 'reg'))
-    require(tree.get(LOGO, 'reg') == previous.get(LOGO, 'reg'), 'Unexpected logo reservation')
+        tree.set(LOGO, 'reg', logo)
+    require(tree.get(LOGO, 'reg') == logo, 'Unexpected logo reservation')
     return _pack(tree)
 
 

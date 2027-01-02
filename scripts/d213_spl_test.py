@@ -78,7 +78,7 @@ def check_proper(expect, serial, peripherals, card, sdhc):
     expect(b'Hit any key')
     serial.write(b' ')
     expect(b'\n=> ')
-    check('version', 'U-Boot 2026.')
+    check('version', '-d213ecv-demo-v4-0')
     check('dm tree', 'bootmeth_extlinux')
     check('wdt list', 'watchdog@19000000 (d21x_wdt)')
     check('pinmux list', 'd21x_pinctrl')
@@ -290,7 +290,7 @@ def run(args, fit, case, root=None):
                 expect(f'sha_bytes={count}'.encode())
                 expect(f'copy_bytes={count}'.encode())
                 expect(b'SPL: fit_us=')
-                expect(b'U-Boot 2026.')
+                expect(b'-d213ecv-demo-v4-0')
                 if media_case:
                     check_media(expect, serial, case, args.integrated)
                 if args.proper and case == 'normal':

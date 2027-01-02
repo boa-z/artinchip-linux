@@ -32,10 +32,10 @@ class Board:
     machine: str
 
 
-D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'd213ecv',
+D213_BOARD = Board('d21x', 'd213', 'd213ecv-demo-v4-0', 'd213ecv_demo_v4_0',
                    'scripts/d21x-mainline.sh', 'scripts/d21x-modern.sh', 'artinchip-d21x-test',
                    'artinchip-d21x-d213ecv-demo')
-D33X_BOARD = Board('d33x', 'd33x', 'd33x-demo-nand', 'd33x_demo_nand',
+D33X_BOARD = Board('d33x', 'd33x', 'd33x-demo-nand', 'd33x_bga_demo_mb_v1_0',
                    'board/artinchip/d33x-demo-nand/build.sh', 'scripts/build-firmware.sh',
                    'artinchip-d33x-test', 'artinchip-d33x-demo')
 

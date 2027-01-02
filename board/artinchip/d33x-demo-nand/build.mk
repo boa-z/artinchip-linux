@@ -47,7 +47,8 @@ uboot:
 		fdtput "$(BR_OUT)/spl.dtb" "$$node" bootph-pre-ram || exit 1; \
 	done
 	EXT_DTB="$(BR_OUT)/spl.dtb" CROSS_COMPILE="$(BR_OUT)/host/bin/riscv64-linux-" \
-		scripts/build-firmware.sh u-boot-d33x d33x_demo_nand_defconfig "$(BR_OUT)"
+		scripts/build-firmware.sh u-boot-d33x d33x_bga_demo_mb_v1_0_defconfig "$(BR_OUT)" d33x_bga_demo_mb_v1_0_spl.config
+	grep -qx CONFIG_SPL=y "$(BR_OUT)/uboot.config"
 	cp $(BOARD_DIR)/u-boot.its "$(BR_OUT)/"
 	cd "$(BR_OUT)" && PATH="$(BR_OUT)/host/bin:$$PATH" SOURCE_DATE_EPOCH=1767225600 mkimage -f u-boot.its u-boot.itb
 

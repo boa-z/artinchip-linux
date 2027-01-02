@@ -43,7 +43,7 @@ for the offline flash plan and QEMU NAND boot test.
 |---|---|
 | Buildroot, toolchain, BusyBox and UBIFS | [Buildroot pin](sources.lock.json), [target fragments](docs/buildroot-targets.md) |
 | Linux and OpenSBI | [Component pins](components.lock.json), [board files](board/artinchip/d213ecv-demo128-nand/mainline/) |
-| NAND TPL, SPL and U-Boot | [Boot pin and updater hashes](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
+| NAND TPL, SPL and U-Boot | [Boot revisions](components.lock.json), [stock updater baseline](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
 | Full AIC.FW container | [Assembler](scripts/nightly.py), [encoder](scripts/d213_aicfw.py), [layout](docs/firmware-layout.md) |
 | QEMU and release jobs | [Workflow](.github/workflows/ci.yml), [D21x model](https://github.com/boa-z/qemu-artinchip) |
 

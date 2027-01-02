@@ -28,10 +28,11 @@ make TARGET=d33x-demo-nand verify-uboot QEMU=/path/to/qemu-system-riscv64
 make TARGET=d33x-demo-nand verify QEMU=/path/to/qemu-system-riscv64
 ```
 
-Buildroot and U-Boot each select `d33x_demo_nand_defconfig`. The U-Boot preset
-in `board/artinchip/d33x-demo-nand/uboot/configs/` selects `TARGET_D33X_DEMO_NAND`
-and builds both M-mode SPL and S-mode U-Boot. The Demo NAND Kconfig patch and board files are applied
-in a separate source directory. Outputs under `output/d33x-demo-nand/` include
+Buildroot selects `d33x_demo_nand_defconfig`. The pinned U-Boot source contains
+the D33x-BGA-DEMO-MB-V1-0 board support. The NAND build combines
+`d33x_bga_demo_mb_v1_0_defconfig` with `d33x_bga_demo_mb_v1_0_spl.config`
+and passes the board DTB with pre-RAM annotations through `EXT_DTB`.
+Outputs under `output/d33x-demo-nand/` include
 `u-boot-spl.bin`, `u-boot.itb`, `kernel.itb` and `images/rootfs.ubi`.
 
 For an MMC boot with U-Boot Standard Boot, copy the contents of

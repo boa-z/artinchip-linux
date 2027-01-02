@@ -30,7 +30,7 @@ def publish(out, component, src, staging):
 def board_checksums(out, selected):
     hashes = {}
     for component, files in [('opensbi', {'fw_dynamic.bin', 'opensbi.config'}),
-                             ('u-boot', {'u-boot.bin', 'u-boot-spl.bin', 'uboot.config'})]:
+                             ('u-boot', {'u-boot.bin', 'u-boot.dtb', 'u-boot-spl.bin', 'uboot.config'})]:
         manifest = out / f'{component}.json'
         if not manifest.exists() and selected not in ('all', component):
             continue
@@ -45,7 +45,7 @@ def board_checksums(out, selected):
             if digest(out / name) != value:
                 raise ValueError(f'{name}: SHA256 mismatch')
             hashes[name] = value
-    order = ('fw_dynamic.bin', 'u-boot.bin', 'u-boot-spl.bin', 'opensbi.config', 'uboot.config')
+    order = ('fw_dynamic.bin', 'u-boot.bin', 'u-boot.dtb', 'u-boot-spl.bin', 'opensbi.config', 'uboot.config')
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         sums = Path(tmp) / 'SHA256SUMS'
         sums.write_text(''.join(f'{hashes[name]}  {name}\n' for name in order if name in hashes))

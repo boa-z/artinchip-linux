@@ -13,7 +13,7 @@ Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot �
 
 ## 从源码到整包
 
-运行 `scripts/nightly.sh`。Buildroot 生成交叉工具链和 rootfs.ubifs。Linux 使用集成设备树与 initramfs，OpenSBI 提供机器模式固件。板级 TPL、SPL 和 U-Boot 由 scripts/build-nand.sh 从 ind.lock.json 的提交构建。scripts/nightly.py 将上板基线的五个 USB 升级组件与七个新建的 NAND 目标合并，生成 artifacts/nightly/ 下的完整镜像、清单和校验文件。
+运行 `scripts/nightly.sh`。Buildroot 生成交叉工具链和 rootfs.ubifs。Linux 使用集成设备树与 initramfs，OpenSBI 提供机器模式固件。板级 TPL、SPL 和 U-Boot 由 scripts/build-nand.sh 从 components.lock.json 锁定的 U-Boot 提交构建。scripts/nightly.py 将上板基线的五个 USB 升级组件与七个新建的 NAND 目标合并，生成 artifacts/nightly/ 下的完整镜像、清单和校验文件。
 
 ## 两条验证路径
 

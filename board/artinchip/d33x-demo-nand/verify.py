@@ -64,7 +64,7 @@ def verify(qemu, out, tmp, uboot=False, spl=False):
     regions = {'kernel': fit, 'ubiroot': out / 'images/rootfs.ubi'}
     if uboot:
         config = (out / 'uboot.config').read_text().splitlines()
-        for setting in ('CONFIG_TARGET_D33X_DEMO_NAND=y', 'CONFIG_SYS_BOARD="d33x-demo-nand"',
+        for setting in ('CONFIG_TARGET_D33X_BGA_DEMO_MB_V1_0=y', 'CONFIG_SYS_BOARD="d33x-bga-demo-mb-v1-0"',
                         'CONFIG_SPL=y', 'CONFIG_SPL_RISCV_MMODE=y', 'CONFIG_RISCV_SMODE=y',
                         'CONFIG_SPL_TEXT_BASE=0x40060100', 'CONFIG_SPL_LOAD_FIT_ADDRESS=0x41800000'):
             require(setting in config, f'Unexpected U-Boot configuration, expected {setting}')
@@ -137,12 +137,12 @@ def boot_nand(qemu, out, tmp, regions, boot_args=(), *, stock_ddr=False):
             expect(b'DDR init done.')
         if spl:
             expect(b'U-Boot SPL')
-            expect(b'SPL: Demo NAND DRAM 256 MiB (WRI and DT)')
-            expect(b'SPL: reading D33x Demo NAND U-Boot FIT')
+            expect(b'SPL: D33x DRAM 256 MiB (WRI and DT)')
+            expect(b'SPL: reading D33x-BGA-DEMO-MB-V1-0 U-Boot FIT')
             for name in ('opensbi', 'uboot', 'fdt-1'):
                 expect(f'Checking hash(es) for Image {name} ... sha256+ OK'.encode())
         if uboot:
-            expect(b'Model: ArtInChip D33x Demo NAND')
+            expect(b'Model: ArtInChip D33x-BGA-DEMO-MB-V1-0')
             expect(b'Reading 2048 byte(s)')
             rounded = (fit.stat().st_size + PAGE - 1) // PAGE * PAGE
             expect(f'Reading {rounded} byte(s)'.encode())
