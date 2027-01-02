@@ -4,7 +4,7 @@ import gzip
 from hashlib import sha256
 from pathlib import Path
 
-from aic_firmware import require
+from firmware_api import require
 from d213_falcon_audit import audit
 from d213_proper import _expand, _pack
 from d213_tpl_wdt import _Tree

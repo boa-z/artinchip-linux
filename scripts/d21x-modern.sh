@@ -18,6 +18,6 @@ if [[ $component != u-boot ]]; then
     "$root/scripts/build-firmware.sh" opensbi generic "$out"
 fi
 if [[ $component != opensbi ]]; then
-    "$root/scripts/build-firmware.sh" u-boot d213ecv_defconfig "$out"
+    "$root/scripts/build-firmware.sh" u-boot d213ecv_demo_v4_0_defconfig "$out"
 fi
 python3 "$root/scripts/firmware_outputs.py" "$out" "$component"

@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 import tempfile
 
-from aic_firmware import check_aic, require
+from firmware_api import check_aic, require
 from d213_brom import spl_table
 from d213_ddrc_trace import DDRC, PHY, WRITE, check
 from d213_firmware import nand_config

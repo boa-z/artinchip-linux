@@ -20,13 +20,19 @@ source edits persist.
 
 ## NAND firmware
 
-The [board lock](../board/artinchip/d213ecv-demo128-nand/ind.lock.json) selects the NAND U-Boot Git commit and verifies the stock RAM updater. The build uses d213ecv_defconfig and d213ecv_tpl.config. The pinned checkout and objects are under output/nand-<commit>/. The kernel slot and standalone U-Boot FIT must contain identical OpenSBI, U-Boot and control DTB payloads.
+The D213ECV NAND build uses the `artinchip/d213ecv-demo-v4-0` branch of
+`boa-z/u-boot`, pinned in [components.lock.json](../components.lock.json).
+It combines `d213ecv_demo_v4_0_defconfig` with `d213ecv_demo_v4_0_tpl.config`.
+The [board lock](../board/artinchip/d213ecv-demo128-nand/ind.lock.json) identifies
+the baseline for the stock USB updater. Both boards verify the vendor DDR,
+SPL, U-Boot, environment and logo payloads before packaging.
+The pinned checkout and objects are under output/nand-<commit>/. The kernel slot and standalone U-Boot FIT must contain identical OpenSBI, U-Boot and control DTB payloads.
 
 ## Preload regression firmware
 
-The D213ECV wrapper selects generic OpenSBI and `d213ecv_defconfig`. Running
+The D213ECV wrapper selects generic OpenSBI and `d213ecv_demo_v4_0_defconfig`. Running
 `scripts/d21x-modern.sh` without arguments builds both with the Buildroot
-host tools and writes three binaries, two configs, two JSON manifests and `SHA256SUMS` under
+host tools and writes four binaries (including `u-boot.dtb`), two configs, two JSON manifests and `SHA256SUMS` under
 `output/d21x-modern-spl`. An independent build can use another toolchain
 and output directory. Provide host tools including bison, flex, OpenSSL
 headers and device tree tools on the host when using an external toolchain.
@@ -45,7 +51,7 @@ directory. For example, with the same toolchain environment, run
 
 ```sh
 scripts/build-firmware.sh opensbi generic "$PWD/output/sbi-only"
-scripts/build-firmware.sh u-boot d213ecv_defconfig "$PWD/output/uboot-only"
+scripts/build-firmware.sh u-boot d213ecv_demo_v4_0_defconfig "$PWD/output/uboot-only"
 ```
 
 Sources stay in `.src` and out-of-tree builds in `.build` below each output.

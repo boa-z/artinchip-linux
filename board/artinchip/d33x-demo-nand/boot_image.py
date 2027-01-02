@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import struct
 
-from aic_firmware import check_aic, require
+from firmware_api import check_aic, require
 from aic_pdat import check_keys, dram_entry, section, system_sections, word
 
 

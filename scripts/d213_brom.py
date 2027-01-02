@@ -7,7 +7,7 @@ import struct
 import subprocess
 import sys
 
-from aic_firmware import check_aic, parse_aiburn, require
+from firmware_api import check_aic, parse_aiburn, require
 from d213_firmware import (LAYOUT, ROOT, RUN_UPDATERS, TARGETS, UPDATER, check_env,
                            check_fit, check_rootfs, verify_image)
 

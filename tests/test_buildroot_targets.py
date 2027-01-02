@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 import shutil
@@ -12,6 +13,7 @@ from scripts import build
 
 
 class BuildrootTargets(unittest.TestCase):
+    @patch.dict(os.environ, AIC_TOOLCHAIN='bootlin')
     def test_cli_paths_and_identity(self):
         cli = build.ROOT / 'scripts/build.sh'
         with tempfile.TemporaryDirectory() as cwd:
@@ -25,6 +27,30 @@ class BuildrootTargets(unittest.TestCase):
                          ('d21x', 'd213', 'd213ecv-demo-v4-0', 'spi-nand'))
         self.assertEqual(board['output'], 'output/d213ecv-demo128-nand')
         self.assertEqual(board['defconfig'], 'configs/d213ecv_demo128_nand_defconfig')
+
+    @patch.dict(os.environ, AIC_TOOLCHAIN='buildroot')
+    def test_internal_toolchain_is_scoped_to_d213(self):
+        info = build.target_info(build.D213)
+        self.assertEqual(info['defconfig'], info['output'] + '/d213-buildroot_defconfig')
+        self.assertIn('configs/soc/d213-buildroot.config', build.selected_target(build.D213).fragments)
+        for name, target in build.TARGETS.items():
+            if name != build.D213:
+                self.assertIs(build.selected_target(name), target)
+
+    @patch.dict(os.environ, AIC_TOOLCHAIN='buildroot')
+    def test_reject_mixed_toolchain_outputs(self):
+        internal = build.selected_target(build.D213)
+        external = build.TARGETS[build.D213]
+        for target, other in ((internal, external), (external, internal)):
+            config = build.ROOT / target.soc_fragment
+            build.check_toolchain(target, config)
+            with self.assertRaisesRegex(RuntimeError, 'AIC_TOOLCHAIN=' + other.toolchain):
+                build.check_toolchain(other, config)
+
+    @patch.dict(os.environ, AIC_TOOLCHAIN='unknown')
+    def test_invalid_d213_toolchain(self):
+        with self.assertRaisesRegex(RuntimeError, 'Invalid AIC_TOOLCHAIN'):
+            build.target_info(build.D213)
 
     def test_build_dispatch_rejects_unregistered_boards(self):
         result = subprocess.run(['make', '-n', 'TARGET=unknown-board', 'image'],

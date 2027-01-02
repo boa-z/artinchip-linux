@@ -14,6 +14,7 @@ from pathlib import Path
 
 from build import D213, D213_BOARD, target_info
 from components import LOCK, revision
+from d213_proper import _control_dtb
 from d213_pdat import generate as generate_pdat
 from boot_contract import check_dtb
 from brom import check_aic, UPDATER, TARGETS, read_components, spl_table, usb_command
@@ -402,7 +403,7 @@ def check_persistence(cmd, raw):
     for boot in range(2):
         with console(cmd, reject=(b'Kernel panic', b'UBIFS error', b'UBI error', b'm3-ram#',
                                   b'uncorrectable', b'UBIFS startup stopped')) as (expect, serial):
-            expect(b'U-Boot SPL 2026.10')
+            expect(b'U-Boot SPL ')
             expect(b'Hit any key')
             serial.write(b' ')
             expect(b'=> ')
@@ -739,7 +740,7 @@ def smoke(mode, qemu, rom=None):
             if mode == 'modern':
                 expect(b'OpenSBI v1.9')
             if mode == 'falcon':
-                expect(b'U-Boot SPL 2026.10')
+                expect(b'U-Boot SPL ')
                 expect(b'Trying to boot from SPI NAND')
                 expect(b'SPL: NAND ready')
                 expect(f'SPL: FIT magic d00dfeed, size {FALCON_FIT.stat().st_size}'.encode())
@@ -747,7 +748,7 @@ def smoke(mode, qemu, rom=None):
                 for component in (b'opensbi', b'linux-fit', b'uboot', b'fdt-1'):
                     expect(b'Image ' + component + b' ... sha256+ OK')
             if mode in ('modern', 'falcon'):
-                expect(b'U-Boot 2026.10-d213ecv')
+                expect(b'-d213ecv-demo-v4-0')
                 expect(b'DRAM:  112 MiB (total 128 MiB)')
                 expect(b'In:    serial@18710000')
                 if os.environ.get('D21X_PRELOAD_ONLY') != '1':
@@ -925,14 +926,15 @@ def check_falcon():
     require({'CONFIG_SPL=y', 'CONFIG_SPL_RISCV_MMODE=y', 'CONFIG_SPL_TEXT_BASE=0x42000100',
              'CONFIG_SPL_MTD_SPI_NAND_WINBOND_ONLY=y', '# CONFIG_SPL_SMP is not set',
              'CONFIG_SPL_MTD_SPI_NAND=y', 'CONFIG_SPL_LOAD_FIT=y', 'CONFIG_SPL_OPENSBI=y',
-             'CONFIG_SPL_FIT_SIGNATURE=y', 'CONFIG_SPL_SHA256=y', 'CONFIG_TARGET_D213ECV=y', 'CONFIG_RISCV_SMODE=y', 'CONFIG_OF_BOARD=y',
+             'CONFIG_SPL_FIT_SIGNATURE=y', 'CONFIG_SPL_SHA256=y', 'CONFIG_TARGET_D213ECV_DEMO_V4_0=y',
+             'CONFIG_BOOTSTD=y', 'CONFIG_CMD_MTD=y', 'CONFIG_RISCV_SMODE=y', 'CONFIG_OF_BOARD=y',
              'CONFIG_ENV_IS_NOWHERE=y', 'CONFIG_DM_SERIAL=y', 'CONFIG_RISCV_TIMER=y',
              'CONFIG_SYS_MEM_TOP_HIDE=0x1000000', 'CONFIG_TEXT_BASE=0x40200000',
-             'CONFIG_BOOTCOMMAND="bootm 41200000#conf-2"', 'CONFIG_SYS_BOOTM_LEN=0x1000000',
-             'CONFIG_SPI_SUNXI=y', 'CONFIG_MTD_SPI_NAND=y', 'CONFIG_DM_MTD=y', 'CONFIG_DM_RESET=y',
+             'CONFIG_BOOTCOMMAND="bootflow scan -lb; bootm 41200000"', 'CONFIG_SYS_BOOTM_LEN=0x1000000',
+             'CONFIG_ARTINCHIP_SPI=y', 'CONFIG_MTD_SPI_NAND=y', 'CONFIG_DM_MTD=y', 'CONFIG_DM_RESET=y',
              'CONFIG_SHA256=y', 'CONFIG_FIT_FULL_CHECK=y'} <= cfg, 'Wrong D213ECV U-Boot configuration')
     require((FW / 'u-boot.bin').stat().st_size < 0x1000000, 'U-Boot overlaps the preloaded FIT')
-    require(not cfg.intersection({'CONFIG_CMD_SF=y', 'CONFIG_CMD_MTD=y', 'CONFIG_CMD_NAND=y'}),
+    require(not cfg.intersection({'CONFIG_CMD_SF=y', 'CONFIG_CMD_NAND=y'}),
             'Unexpected flash commands')
     slot = partitions()['kernel']
     require((slot['offset'], slot['size']) == (0x400000, 0xc00000), 'Unexpected nandfit slot')
@@ -942,7 +944,7 @@ def check_falcon():
     require(fdtget(SBI_DTB, '/soc/clock-controller@18020000', 'compatible') == 'artinchip,d213-cmu' and
             fdtget(SBI_DTB, spi, 'clocks', 'u') == f'{cmu} 2' and
             fdtget(SBI_DTB, spi, 'resets', 'u') == f'{cmu} 2' and
-            fdtget(SBI_DTB, spi, 'compatible') == 'artinchip,d213-spi' and
+            fdtget(SBI_DTB, spi, 'compatible') == 'artinchip,aic-spi-v1.0' and
             fdtget(SBI_DTB, spi + '/flash@0', 'compatible') == 'spi-nand' and
             fdtget(SBI_DTB, spi + '/flash@0', 'spi-max-frequency', 'u') == '20000000' and
             fdtget(SBI_DTB, '/clock-24000000', 'clock-frequency', 'u') == '24000000',
@@ -1010,7 +1012,7 @@ def falcon(package):
     subprocess.run(['sha256sum', '-c', 'SHA256SUMS'], cwd=FW, check=True)
     FALCON.mkdir(parents=True, exist_ok=True)
     sbi_files = ('fw_dynamic.bin', 'opensbi.config')
-    boot_files = ('u-boot-spl.bin', 'u-boot.bin', 'uboot.config')
+    boot_files = ('u-boot-spl.bin', 'u-boot.bin', 'u-boot.dtb', 'uboot.config')
     opensbi = firmware_revision('opensbi', sbi_files)
     uboot = firmware_revision('u-boot', boot_files)
     for name in sbi_files + boot_files:
@@ -1019,10 +1021,8 @@ def falcon(package):
     shutil.copyfile(DTB, linux_dtb)
     spl = FALCON / 'spl.dtb'
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', spl, BOARD / 'mainline/firmware.dts'], check=True)
-    source = (BOARD / 'mainline/firmware.dts').read_bytes()
-    subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', SBI_DTB], check=True,
-                   input=source + (BOARD / 'mainline/uboot.dtsi').read_bytes())
-    for dtb in (spl, linux_dtb, SBI_DTB):
+    SBI_DTB.write_bytes(_control_dtb((FW / 'u-boot.dtb').read_bytes()))
+    for dtb in (spl, linux_dtb):
         subprocess.run(['fdtput', '-r', dtb, '/reserved-memory/firmware@40000000',
                         '/reserved-memory/firmware@47fe0000'], check=True)
         # D213 CLINT needs 32-bit MMIO. OpenSBI 1.9 selects these accesses by compatible.
@@ -1032,9 +1032,6 @@ def falcon(package):
         subprocess.run(['fdtput', '-p', '-t', 'x', dtb, '/reserved-memory/aic-logo@47700000',
                         'reg', '0', '47700000', '0', '258000'], check=True)
     (FALCON / 'Image.gz').write_bytes(gzip.compress(IMAGE.read_bytes(), mtime=0))
-    # OpenSBI enables supervisor PLIC access only for the T-Head compatible.
-    subprocess.run(['fdtput', '-t', 's', SBI_DTB, '/soc/interrupt-controller@20000000',
-                    'compatible', 'thead,c900-plic'], check=True)
     rw = FALCON / 'd213ecv-rw.dtb'
     shutil.copyfile(linux_dtb, rw)
     subprocess.run(['fdtput', '-d', rw, '/soc/spi@10400000/flash@0/partitions/partition@2000000',

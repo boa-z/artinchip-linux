@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: MIT
 """Enable the D213 watchdog on the default P10 Linux boot path only."""
 import ctypes as ct
+from ctypes.util import find_library
 from hashlib import sha256
+import sys
 
-from aic_firmware import require
+from firmware_api import require
 
 P10_SHA256 = 'e8c9d699e47ea59865933c367210fe99ad3737382959f2b3f5125282baab54c7'
 WDT = '/soc/watchdog@19000000'
@@ -14,7 +16,10 @@ class _Tree:
 
     def __init__(self, data):
         self.buf = ct.create_string_buffer(data, len(data))
-        self.lib = ct.CDLL('libfdt.so.1')
+        library = 'libfdt.so.1'
+        if sys.platform == 'darwin':
+            library = find_library('fdt') or 'libfdt.dylib'
+        self.lib = ct.CDLL(library)
         self.lib.fdt_getprop.restype = ct.c_void_p
         require(self.lib.fdt_check_full(self.buf, ct.c_size_t(len(data))) == 0,
                 'Invalid flattened device tree')

@@ -1,5 +1,7 @@
 # D213ECV development
 
+On Apple Silicon, follow the [ARM64 Docker build guide](docker-arm64.md) for the full SPI NAND image.
+
 Use a Linux host with Python 3.11 or newer. On Debian or Ubuntu install the host dependencies and create the firmware environment.
 
 ~~~sh

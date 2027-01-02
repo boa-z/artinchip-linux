@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from aic_firmware import check_aic, require
+from firmware_api import check_aic, require
 from d213_pdat import generate
 from d213_tpl import container
 

@@ -8,15 +8,14 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from aic_firmware import parse_aiburn, require, sha256
+from firmware_api import D213_PROFILE, parse_aiburn, require, sha256
 from build import D213, target_info
 from components import revision
-from d213_aicfw import encode
 from d213_firmware import ROOT, check_env, verify_image
 from d213_ind import LOCK, check_updater, nand_targets, updater_files
 
 OUTPUT = ROOT / 'output'
-BOOT = OUTPUT / ('nand-' + LOCK['u-boot'])
+BOOT = OUTPUT / ('nand-' + revision('u-boot'))
 TARGET = target_info(D213)
 NAME = TARGET['board'] + '-spinand'
 
@@ -62,10 +61,11 @@ def build():
 
 def package(linux, fit, sbi, boot, rootfs, kernel_commit, name, profile):
     release = (boot / 'include/config/uboot.release').read_text().strip()
-    require(LOCK['u-boot'][:12] in release and 'dirty' not in release, 'Stale NAND U-Boot')
+    require(revision('u-boot')[:12] in release and 'dirty' not in release, 'Stale NAND U-Boot')
     files = stock()
     files.update(nand_targets(ROOT, boot, linux, sbi, rootfs, fit))
-    image = encode(files, '1.0.0')
+    image = D213_PROFILE.encode(files, '1.0.0')
+    D213_PROFILE.verify(image)
     dest = ROOT / 'artifacts' / profile
     dest.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
@@ -78,7 +78,7 @@ def package(linux, fit, sbi, boot, rootfs, kernel_commit, name, profile):
                       family=TARGET['family'], soc=TARGET['soc'], media=TARGET['media'], target=D213,
                       kernel_release=(linux / 'include/config/kernel.release').read_text().strip(),
                       profile=profile, updater=LOCK['updater'],
-                      source=dict(linux=kernel_commit, uboot=LOCK['u-boot'],
+                      source=dict(linux=kernel_commit, uboot=revision('u-boot'),
                                   opensbi=revision('opensbi'), buildroot=sources['buildroot']['commit']))
         path.with_suffix('.json').write_text(json.dumps(report, indent=2) + chr(10))
         checksums = ''.join(f'{sha256(f)}  {f.name}'+chr(10) for f in (path, path.with_suffix('.json')))

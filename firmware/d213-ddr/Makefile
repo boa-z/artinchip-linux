@@ -62,8 +62,8 @@ $(OUT)/launch-test.bin: tests/retrain.S Makefile | $(OUT)
 	$(CROSS_COMPILE)gcc -DTEST_LAUNCH -march=rv64imac -mabi=lp64 -nostdlib -fno-pic -Wl,--no-relax,--build-id=none,-Ttext=0x103120 -o $(@:.bin=.elf) $<
 	$(CROSS_COMPILE)objcopy -O binary $(@:.bin=.elf) $@
 
-$(OUT)/u-boot-spl.bin: launch.S launch.ld unpack.c pack-spl.py $(P10_SPL) retrain.c pll.c memcheck.h setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
-	python3 pack-spl.py $(P10_SPL) $(OUT)
+$(OUT)/u-boot-spl.bin: launch.S launch.ld unpack.c pack_spl.py $(P10_SPL) retrain.c pll.c memcheck.h setup.c handshake.c handshake.h pdat.h Makefile | $(OUT)
+	python3 pack_spl.py $(P10_SPL) $(OUT)
 	$(CROSS_COMPILE)gcc $(subst sram.ld,launch.ld,$(subst rv64imac,rv64imac_zicsr_zifencei,$(FLAGS))) -DDDR_RETRAIN -DDDR_LAUNCH -I$(OUT) -Wa,-I$(OUT) -o $(OUT)/launch.elf launch.S retrain.c pll.c setup.c handshake.c unpack.c
 	$(CROSS_COMPILE)size $(OUT)/launch.elf
 	$(CROSS_COMPILE)objcopy -O binary $(OUT)/launch.elf $@

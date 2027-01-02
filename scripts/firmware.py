@@ -12,7 +12,7 @@ scripts = str(Path(__file__).resolve().parent)
 if scripts not in sys.path:
     sys.path.insert(0, scripts)
 
-from aic_firmware import fdtget, require, sha256
+from firmware_api import fdtget, require, sha256
 from d213_firmware import (BOARD, LAYOUT, ROOT, check_env, check_fit, check_rootfs, nand_config,
                            partitions, system_update_env, verify_image, write_image)
 

@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 import struct
 
-from aic_firmware import check_aic, require
+from firmware_api import check_aic, require
 from d213_pdat import generate
 
 

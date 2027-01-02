@@ -5,25 +5,16 @@ import gzip
 from pathlib import Path
 import tempfile
 
-from aic_firmware import check_ubifs, fdtget, inspect_fit, partition_map, require, sha256
+from firmware_api import D33X_PROFILE, check_ubifs, fdtget, inspect_fit, require, sha256
 from d21x_console import console
 from boot_image import PAGE, aic_image, page_table, private_data, resource
 
 
-# Luban target/d33x/demo_nand/image_cfg.json, in KiB and MTD order.
-PARTITIONS = {
-    'spl': 512, 'uboot': 1536, 'userid': 256, 'bbt': 256, 'env': 256, 'env_r': 256,
-    'falcon': 256, 'logo': 768, 'kernel': 32768, 'recovery': 16384,
-    'ubiroot': 65536, 'ubisystem': 12288,
-}
+LAYOUT = D33X_PROFILE.layout
+PARTITIONS = {name: region['size'] // 1024 for name, region in LAYOUT.items()}
 OOB = 64
 BLOCK = 128 << 10
-NAND_SIZE = 128 << 20
-LAYOUT = partition_map({
-    'size': NAND_SIZE,
-    'eraseblock_size': BLOCK,
-    'partitions': [dict(name=name, size=kib * 1024) for name, kib in PARTITIONS.items()],
-})
+NAND_SIZE = sum(region['size'] for region in LAYOUT.values())
 
 
 def check_rootfs(out):

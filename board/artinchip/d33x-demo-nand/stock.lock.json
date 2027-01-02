@@ -1,14 +1,4 @@
 {
   "source": "d33x_demo_nand_page_2k_block_128k_v1.0.0.img",
-  "sha256": "e359f4f4287d4da8a85a37a5764077480bd507d3d809cb85ded9d789f94a2467",
-  "components": {
-    "image.updater.ddr": "f157e6d9de4f425216e4610062aea1a7568601eb1e1aa1c1b2974ade1a77dd1f",
-    "image.updater.env": "fa4e1a223d360fee43c896b946ff737e8aa96196a3dee3533b3f7589fd557111",
-    "image.updater.uboot": "43614200860ccdf7978fa27c64067a15d5900253c740de1a3971d2183a8b348c",
-    "image.updater.logo": "b4b8556c4c863aa96ab2028faec475180d196ea774eb4a68cb49b54606387321",
-    "image.updater.spl": "54511ffc949358a7519ef51d99637dc9a6d4417d2f8a382c5238e371ce727b07",
-    "image.target.env": "fa4e1a223d360fee43c896b946ff737e8aa96196a3dee3533b3f7589fd557111",
-    "image.target.logo": "b4b8556c4c863aa96ab2028faec475180d196ea774eb4a68cb49b54606387321",
-    "image.target.recovery": "ecbc99ab54debb26b39d88408a28a5da021c5aeee5ab70fcde90ebbb06533133"
-  }
+  "sha256": "e359f4f4287d4da8a85a37a5764077480bd507d3d809cb85ded9d789f94a2467"
 }

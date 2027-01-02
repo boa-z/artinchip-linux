@@ -57,8 +57,9 @@ tests reject the initramfs fallback shell.
 
 The [stock directory](../board/artinchip/d33x-demo-nand/stock/) contains the six
 factory payloads used by the image. The build verifies each file against
-[stock.lock.json](../board/artinchip/d33x-demo-nand/stock.lock.json).
-The lock also records the original factory image name and digest for provenance.
+the D33x profile pinned by [firmware.rev](../scripts/firmware.rev).
+[stock.lock.json](../board/artinchip/d33x-demo-nand/stock.lock.json)
+records the original factory image name and digest.
 
 ```sh
 make TARGET=d33x-demo-nand image

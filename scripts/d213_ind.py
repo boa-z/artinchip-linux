@@ -14,16 +14,18 @@ import tempfile
 import zlib
 
 from components import revision
-from aic_firmware import require, sha256
-from d213_aicfw import encode
+from firmware_api import D213_PROFILE, require, sha256
 from d213_falcon_audit import audit
 from d213_firmware import BOARD, ROOT, UPDATER, check_env, check_rootfs, partitions
+from d213_proper import _control_dtb
 from d213_tpl import nand_image
 from d213_tpl_wdt import _Tree, WDT
 
 SRC = BOARD / 'mainline'
 LOCK = json.loads((BOARD / 'ind.lock.json').read_text())
+LOCK['updater'] = D213_PROFILE.stock
 BUNDLE = 'd213ecv-full-brom.img'
+BOOTCMD = 'bootcmd=bootflow scan -lb; bootm 41200000'
 
 
 def updater_files(directory):
@@ -48,7 +50,7 @@ def check_targets(parts):
             'Invalid boot logo')
     env = parts['image.target.env']
     require(len(env) == 0x20000 and env[4] == 1 and zlib.crc32(env[5:]) == int.from_bytes(env[:4], 'little')
-            and b'bootcmd=bootm 41200000#conf-2' in env[5:].split(b'\0'), 'Invalid Proper environment')
+            and BOOTCMD.encode() in env[5:].split(b'\0'), 'Invalid Proper environment')
 
 
 def boot_logo():
@@ -83,7 +85,7 @@ def trees(out, linux):
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', dtb], input=dts, check=True)
     legacy = out / 'spl.dtb'
     subprocess.run(['dtc', '-I', 'dts', '-O', 'dtb', '-o', legacy, SRC / 'firmware.dts'], check=True)
-    for path in (dtb, legacy, out / 'opensbi.dtb'):
+    for path in (dtb, legacy):
         # OpenSBI reserves its resident memory. Keep the existing LVDS framebuffer carveout.
         subprocess.run(['fdtput', '-r', path, '/reserved-memory/firmware@40000000',
                         '/reserved-memory/firmware@47fe0000'], check=True)
@@ -110,24 +112,12 @@ def fit_images(out, linux, uboot, fit_dir=None):
         shutil.copyfile(out / 'd213ecv.dtb', out / 'd213ecv-rw.dtb')
     (out / 'linux.its').write_text((SRC / 'linux.its').read_text())
     subprocess.run(['mkimage', '-f', out / 'linux.its', out / 'linux.itb'], cwd=out, check=True)
-    shutil.copyfile(uboot / 'u-boot.dtb', out / 'opensbi.dtb')
-    subprocess.run(['fdtput', '-t', 's', out / 'opensbi.dtb',
-                    '/soc/interrupt-controller@20000000', 'compatible', 'thead,c900-plic'], check=True)
-    if fit_dir:
-        from d213_proper import _control_dtb
-        control = out / 'opensbi.dtb'
-        control.write_bytes(_control_dtb(control.read_bytes(), _Tree((fit_dir / 'opensbi.dtb').read_bytes())))
-    else:
-        # OpenSBI inserts its actual firmware reservations during handoff.
-        control = out / 'opensbi.dtb'
-        subprocess.run(['fdtput', '-r', control, '/reserved-memory/firmware@40000000',
-                        '/reserved-memory/firmware@47fe0000'], check=True)
-        subprocess.run(['fdtput', '-p', '-t', 'x', control, '/reserved-memory/aic-logo@47700000',
-                        'reg', '0', '47700000', '0', '258000'], check=True)
+    previous = _Tree((fit_dir / 'opensbi.dtb').read_bytes()) if fit_dir else None
+    (out / 'opensbi.dtb').write_bytes(_control_dtb((uboot / 'u-boot.dtb').read_bytes(), previous))
     shutil.copyfile(uboot / 'u-boot.bin', out / 'u-boot.bin')
     shutil.copyfile(uboot / 'u-boot.dtb', out / 'u-boot-control.dtb')
     (out / 'standalone.its').write_text((SRC / 'standalone.its').read_text())
-    subprocess.run(['mkimage', '-f', out / 'standalone.its', out / 'uboot.itb'], cwd=out, check=True)
+    subprocess.run(['mkimage', '-f', out / 'standalone.its', out / 'u-boot.itb'], cwd=out, check=True)
     (out / 'boot.png').write_bytes(boot_logo())
     (out / 'logo.its').write_text((SRC / 'logo.its').read_text())
     subprocess.run(['mkimage', '-f', out / 'logo.its', out / 'logo.itb'], cwd=out, check=True)
@@ -151,7 +141,20 @@ def fit_images(out, linux, uboot, fit_dir=None):
 
 def proper_env(out):
     env = out / 'default.env'
-    env.write_text('''arch=riscv\nautoload=no\nbaudrate=115200\nboard=d213ecv\nboard_name=d213ecv\nbootcmd=bootm 41200000#conf-2\nbootdelay=3\ncachecheck=mw.l 43000000 a55a5aa5 40000 && mw.l 43100000 0 40000 && time cp.b 43000000 43100000 100000 && cmp.b 43000000 43100000 100000 && time hash sha256 43100000 100000\nmediafile=/d213ecv.itb\nnandboot=bootm 41200000#conf-2\n''')
+    env.write_text(f'''arch=riscv
+baudrate=115200
+board=d213ecv-demo-v4-0
+board_name=d213ecv-demo-v4-0
+{BOOTCMD}
+bootdelay=3
+boot_targets=mmc0 usb0
+kernel_addr_r=43000000
+fdtfile=artinchip/d213ecv-demo-v4-0.dtb
+fdt_addr_r=44000000
+scriptaddr=44100000
+pxefile_addr_r=44200000
+ramdisk_addr_r=44400000
+''')
     subprocess.run(['mkenvimage', '-r', '-s', '0x20000', '-o', out / 'env.bin', env], check=True)
     data = (out / 'env.bin').read_bytes()
     require(len(data) == 0x20000 and data[4] in (0, 1), 'Invalid generated environment')
@@ -167,7 +170,7 @@ def build(args):
     rootfs = Path(args.rootfs).resolve()
     payloads = nand_targets(root, uboot, linux, sbi, rootfs, args.linux_fit_dir)
     payloads.update(updater_files(Path(args.updaters)))
-    image = encode(payloads, args.version)
+    image = D213_PROFILE.encode(payloads, args.version)
     destination = root / args.output
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(image)
@@ -193,7 +196,7 @@ def nand_targets(root, uboot, linux, sbi, rootfs, fit_dir):
             'image.target.kernel': (out / 'kernel.itb').read_bytes(),
             'image.target.spl': nand_image((uboot / 'tpl/u-boot-tpl.bin').read_bytes(),
                                           (uboot / 'spl/u-boot-spl.bin').read_bytes()),
-            'image.target.uboot': (out / 'uboot.itb').read_bytes(),
+            'image.target.uboot': (out / 'u-boot.itb').read_bytes(),
             'image.target.env': (out / 'env.bin').read_bytes(),
             'image.target.logo': (out / 'logo.itb').read_bytes(),
             'image.target.falcon': (out / 'd213ecv.dtb').read_bytes(),
@@ -214,10 +217,10 @@ def main():
     parser.add_argument('--root', default=ROOT)
     parser.add_argument('--output', default='artifacts/d213ecv-independent.img')
     parser.add_argument('--version', default='ind-01-07')
-    parser.add_argument('--uboot-rev', default=LOCK['u-boot'])
+    parser.add_argument('--uboot-rev', default=revision('u-boot'))
     parser.add_argument('--linux-rev', default=revision('linux'))
-    parser.add_argument('--opensbi-rev', default='cbf9f6734dd85a982c63e3cb5db7ffe09da839ca')
-    parser.add_argument('--buildroot-rev', default='7fdeadb3b9f12f78e5fccca914d7fef47090ab9a')
+    parser.add_argument('--opensbi-rev', default=revision('opensbi'))
+    parser.add_argument('--buildroot-rev', default=json.loads((ROOT / 'sources.lock.json').read_text())['buildroot']['commit'])
     args = parser.parse_args()
     build(args)
 

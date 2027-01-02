@@ -55,7 +55,7 @@ def main():
         stage = Path(folder)
         (stage / 'u-boot-spl.bin').write_bytes(program)
         os.environ['FIRMWARE_OUT'] = folder
-        spl = runpy.run_path(str(ROOT / 'scripts/d21x-mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'), tpl)
+        spl = runpy.run_path(str(ROOT / 'scripts/d21x_mainline.py'))['nand_spl'](os.getenv('D213_COLD_DIR'), tpl)
         if version == 'DDR-19':
             require(spl[32256:] == parts['image.target.spl'][32256:] and
                     b'DDR-19 cold DDR3' in spl[:32256], 'Expected DDR-19 PBP and stock SPL')

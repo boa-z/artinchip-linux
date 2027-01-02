@@ -24,15 +24,15 @@ class FactoryComponents(unittest.TestCase):
 
 class DemoNandPackage(unittest.TestCase):
     def setUp(self):
-        self.files = {row[0]: row[0].encode() for row in aicfw.records() if row[0] != 'image.info'}
+        self.files = {row[0]: row[0].encode() for row in aicfw.D33X_PROFILE.entries if row[0] != 'image.info'}
         pins = {name: hashlib.sha256(self.files[name]).hexdigest()
-                for name in aicfw.LOCK['components']}
-        mock = patch.dict(aicfw.LOCK, components=pins)
+                for name in aicfw.D33X_PROFILE.stock}
+        mock = patch.dict(aicfw.D33X_PROFILE.stock, pins)
         mock.start()
         self.addCleanup(mock.stop)
 
     def test_full_profile(self):
-        data = aicfw.encode(self.files, '1.0.0')
+        data = aicfw.D33X_PROFILE.encode(self.files, '1.0.0')
         parts, payloads = aicfw.decode(data)
         self.assertEqual(payloads, self.files)
         self.assertEqual(len(parts), 13)
@@ -48,10 +48,10 @@ class DemoNandPackage(unittest.TestCase):
     def test_reject_mixed_updater_even_with_valid_crc(self):
         self.files['image.updater.spl'] = self.files['image.target.spl']
         with self.assertRaisesRegex(ValueError, 'Stock mismatch'):
-            aicfw.decode(aicfw.encode(self.files, '1.0.0'))
+            aicfw.decode(aicfw.D33X_PROFILE.encode(self.files, '1.0.0'))
 
     def test_reject_changed_download_address(self):
-        data = bytearray(aicfw.encode(self.files, '1.0.0'))
+        data = bytearray(aicfw.D33X_PROFILE.encode(self.files, '1.0.0'))
         data[2048 + 148] ^= 1
         with self.assertRaisesRegex(ValueError, 'metadata'):
             aicfw.decode(bytes(data))
@@ -59,8 +59,8 @@ class DemoNandPackage(unittest.TestCase):
     def test_require_recovery_and_bound_partition(self):
         self.files.pop('image.target.recovery')
         with self.assertRaisesRegex(ValueError, 'payload set'):
-            aicfw.encode(self.files, '1.0.0')
+            aicfw.D33X_PROFILE.encode(self.files, '1.0.0')
         self.files['image.target.recovery'] = b'recovery'
         self.files['image.target.spl'] = bytes(512 * 1024 + 1)
         with self.assertRaisesRegex(ValueError, 'Oversized'):
-            aicfw.encode(self.files, '1.0.0')
+            aicfw.D33X_PROFILE.encode(self.files, '1.0.0')

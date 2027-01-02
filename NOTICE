@@ -9,7 +9,8 @@ the repository's MIT license does not apply to them.
 
 The six binary files in board/artinchip/d33x-demo-nand/stock are unchanged
 components of the ArtInChip Luban D33x Demo NAND factory image. The image
-name and SHA-256 digests are in the adjacent stock.lock.json. Environment
+name and SHA-256 digest are in the adjacent stock.lock.json. The D33x
+profile pinned by scripts/firmware.rev supplies the component hashes. Environment
 and logo payloads are shared by the RAM updater and NAND targets.
 
 SDK source reference and notices for ArtInChip and other contributors

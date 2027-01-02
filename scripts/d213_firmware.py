@@ -10,18 +10,23 @@ import subprocess
 import sys
 import zlib
 
-from aic_firmware import check_ubifs, fdtget, inspect_fit, parse_aiburn, partition_map, require, sha256
+from firmware_api import D213_PROFILE, check_ubifs, fdtget, inspect_fit, parse_aiburn, partition_map, require, sha256
 
 ROOT = Path(__file__).resolve().parent.parent
 BOARD = ROOT / 'board/artinchip/d213ecv-demo128-nand'
 LAYOUT = json.loads((BOARD / 'layout.json').read_text())
 
 
-UPDATER = {'ddr': 0x103000, 'env': 0x41000000, 'uboot': 0x41100000,
-           'logo': 0x42400000, 'spl': 0x40000000}
-TARGETS = {'rootfs': 'ubiroot:rootfs', 'kernel': 'kernel', 'spl': 'spl',
-           'uboot': 'uboot', 'env': 'env;env_r', 'logo': 'logo'}
-RUN_UPDATERS = {'ddr', 'spl'}
+# Partial updates protect Falcon. Full mode enables it explicitly.
+UPDATER = {name.split('.')[-1]: ram for name, _, ram, *_ in D213_PROFILE.entries
+           if name.startswith('image.updater.')}
+RUN_UPDATERS = {name.split('.')[-1] for name, _, _, attrs, _ in D213_PROFILE.entries
+                if name.startswith('image.updater.') and 'run' in attrs.split(';')}
+TARGETS = {name.split('.')[-1]: part for name, part, *_ in D213_PROFILE.entries
+           if name.startswith('image.target.') and part != 'falcon'}
+LAYOUT['vendor_profile'] = D213_PROFILE.platform + '_' + D213_PROFILE.product
+LAYOUT['partitions'] = [dict(name=name, size=region['size'], **LAYOUT['policy'].get(name, {}))
+                        for name, region in D213_PROFILE.layout.items()]
 
 
 def partitions(layout=LAYOUT):

@@ -16,6 +16,14 @@ Commit and push verified increments to the authorized development branch. Do not
 rewrite remote history to conceal a mistake. Follow the repository owner's branch
 policy; do not create PRs or merge branches without authorization.
 
+## File names
+
+Use lowercase snake_case for Python modules and `test_<module>.py` for
+their tests. Use lowercase hyphenated names for shell scripts and Markdown
+guides. Prefix hardware-specific helpers with the family or chip they
+cover, such as `d21x_mainline.py` and `d213_tpl.py`. Keep vendor filenames,
+published artifact names and Buildroot target IDs stable.
+
 ## Upstream patches
 
 Run `make upstream` using the [driver review workflow](docs/development.md#linux-driver-review).

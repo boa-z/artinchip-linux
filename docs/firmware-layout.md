@@ -1,6 +1,6 @@
 # 固件格式和板级启动约束
 
-`scripts/aic_firmware.py` 只依赖 Python 标准库，检查 FIT 时调用 `dumpimage` 和 `fdtget`。它不加载板级文件。新板可直接复用以下接口。
+运行 `make firmware-tools` 获取 [scripts/firmware.rev](../scripts/firmware.rev) 锁定的 `artinchip_firmware`。项目通过 [scripts/firmware_api.py](../scripts/firmware_api.py) 加载固件库和板级配置。检查 FIT 时调用 `dumpimage` 和 `fdtget`。新板可直接复用以下接口。
 
 | 接口 | 检查范围 |
 | --- | --- |
@@ -11,7 +11,7 @@
 
 容器检查通过只说明文件满足相应格式约束。写入介质前还要由对应板级实现核对分区、内存地址及启动顺序。
 
-D213ECV 的 `scripts/d213_firmware.py` 从 `board/artinchip/d213ecv-demo128-nand/layout.json` 读取介质、NAND 几何和厂商兼容名。`d211_demo128_nand` 决定厂商工具的 platform 和 product 字段。工厂恢复区及根分区起点另有独立断言，修改布局文件无法绕过这些检查。此模块也检查 U-Boot 环境、UBIFS、RISC-V 内核和设备树，并提供 USB 下载地址及允许写入的目标表。
+D213ECV 的 `scripts/d213_firmware.py` 从 `board/artinchip/d213ecv-demo128-nand/layout.json` 读取介质、NAND 几何和分区策略，从 `D213_PROFILE` 获取分区大小和厂商兼容名。`d211_demo128_nand` 决定厂商工具的 platform 和 product 字段。工厂恢复区及根分区起点另有独立断言，修改布局文件无法绕过这些检查。此模块也检查 U-Boot 环境、UBIFS、RISC-V 内核和设备树，并提供 USB 下载地址及允许写入的目标表。
 
 `scripts/d213_brom.py` 将这些约束与 `artinchip-flash --plan` 对照，检查 USB 下载的 PBP、嵌套 SPL 和启动参数。模拟从 DDR 初始化完成后开始，真实的 USB 传输、DDR 训练及冷启动仍需实板验证。
 

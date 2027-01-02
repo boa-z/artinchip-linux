@@ -6,7 +6,7 @@ import selectors
 import subprocess
 import time
 
-from aic_firmware import require
+from firmware_api import require
 
 
 @contextmanager

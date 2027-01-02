@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 
+from boot_media import write_media
 from d213_bundle import components
 from d213_falcon_audit import audit
 from d21x_console import console
@@ -45,15 +46,13 @@ SD_PATTERN = b''.join(hashlib.sha256(bytes([i])).digest() * 16 for i in range(9)
 
 def sd_fixture(folder, sdhc, media=None):
     tree = folder / 'root'
-    (tree / 'extlinux').mkdir(parents=True)
-    (tree / 'extlinux/extlinux.conf').write_text('default test\nlabel test\n linux /Image\n')
-    (tree / 'Image').write_bytes(b'discovery only')
+    tree.mkdir()
     if media:
-        (tree / 'd213ecv.itb').write_bytes(media)
-        (tree / 'short.itb').write_bytes(media[:4096])
-        damaged = bytearray(media)
-        damaged[1048576] ^= 1
-        (tree / 'bad.itb').write_bytes(damaged)
+        write_media(tree, media)
+    else:
+        (tree / 'extlinux').mkdir()
+        (tree / 'extlinux/extlinux.conf').write_text('default test\nlabel test\n linux /Image\n')
+        (tree / 'Image').write_bytes(b'discovery only')
     fs = folder / 'fs'
     subprocess.run(['/sbin/mkfs.ext2', '-q', '-F', '-d', tree, fs, '32M'], check=True)
     card = folder / 'card.raw'
@@ -79,7 +78,7 @@ def check_proper(expect, serial, peripherals, card, sdhc):
     expect(b'Hit any key')
     serial.write(b' ')
     expect(b'\n=> ')
-    check('version', 'U-Boot 2026.')
+    check('version', '-d213ecv-demo-v4-0')
     check('dm tree', 'bootmeth_extlinux')
     check('wdt list', 'watchdog@19000000 (d21x_wdt)')
     check('pinmux list', 'd21x_pinctrl')
@@ -122,31 +121,27 @@ def check_media(expect, serial, case, integrated=False):
     expect(b'Hit any key')
     serial.write(b' ')
     expect(b'\n=> ')
-    if case == 'reject':
-        for name in ('short', 'bad'):
-            serial.write(f'setenv mediafile /{name}.itb; run sdboot\r'.encode())
-            expect(b'Invalid media FIT')
+    if integrated and case == 'sdboot':
+        pattern = bytes.fromhex('a55a5aa5') * (1 << 18)
+        serial.write(b'mw.l 43000000 a55a5aa5 40000 && mw.l 43100000 0 40000 && '
+                     b'time cp.b 43000000 43100000 100000 && cmp.b 43000000 43100000 100000 && '
+                     b'time hash sha256 43100000 100000\r')
+        expect(hashlib.sha256(pattern).hexdigest().encode())
+        expect(b'\n=> ')
+        for mode, hz, addr in [(0, 25000000, '43000000'), (2, 50000000, '43100000')]:
+            serial.write(f'mmc dev 0 0 {mode} && mmc info && mmc read {addr} 0 9\r'.encode())
+            expect(f'Bus Speed: {hz}'.encode())
+            expect(b'9 blocks read: OK')
             expect(b'\n=> ')
-        serial.write(b'run trymedia\r' if integrated else b'run bootcmd\r')
-        if integrated:
-            expect(b'Invalid media FIT')
+        serial.write(b'cmp.b 43000000 43100000 1200\r')
+        expect(b'Total of 4608 byte(s) were the same')
+        expect(b'\n=> ')
+    serial.write(b'bootflow scan -lb; bootm 41200000\r')
+    expect(b'/linux.itb')
+    if case in ('short', 'reject'):
+        expect(b'Bad Data Hash' if case == 'reject' else b'Bad FIT kernel image format')
         expect(b'FIT Image at 41200000')
     else:
-        if integrated and case == 'sdboot':
-            pattern = bytes.fromhex('a55a5aa5') * (1 << 18)
-            serial.write(b'run cachecheck\r')
-            expect(hashlib.sha256(pattern).hexdigest().encode())
-            expect(b'\n=> ')
-            for mode, hz, addr in [(0, 25000000, '43000000'), (2, 50000000, '43100000')]:
-                serial.write(f'mmc dev 0 0 {mode} && mmc info && mmc read {addr} 0 9\r'.encode())
-                expect(f'Bus Speed: {hz}'.encode())
-                expect(b'9 blocks read: OK')
-                expect(b'\n=> ')
-            serial.write(b'cmp.b 43000000 43100000 1200\r')
-            expect(b'Total of 4608 byte(s) were the same')
-            expect(b'\n=> ')
-        serial.write(f'run {case}\r'.encode())
-        expect(b'Media FIT verified')
         expect(b'FIT Image at 43000000')
     expect(b"Using 'conf-2'")
     expect(b'Starting kernel')
@@ -212,10 +207,15 @@ def run(args, fit, case, root=None):
         if args.icount:
             cmd += ['-icount', 'shift=3,sleep=off']
         card = None
-        media_case = case in ('sdboot', 'usbboot', 'reject')
+        media_case = case in ('sdboot', 'usbboot', 'short', 'reject')
         if media_case:
             from d213_tpl_wdt import _Tree
             media = _Tree(fit).image('linux-fit')
+            if case == 'short':
+                media = media[:4096]
+            elif case == 'reject':
+                media = bytearray(media)
+                media[1048576] ^= 1
             card = sd_fixture(Path(folder), case != 'usbboot', media)
             cmd += ['-drive', f'if=none,id=media,format=raw,file={card}', '-device',
                     'usb-storage,bus=usb-bus.1,port=1,drive=media' if case == 'usbboot'
@@ -290,7 +290,7 @@ def run(args, fit, case, root=None):
                 expect(f'sha_bytes={count}'.encode())
                 expect(f'copy_bytes={count}'.encode())
                 expect(b'SPL: fit_us=')
-                expect(b'U-Boot 2026.')
+                expect(b'-d213ecv-demo-v4-0')
                 if media_case:
                     check_media(expect, serial, case, args.integrated)
                 if args.proper and case == 'normal':
@@ -341,9 +341,9 @@ if __name__ == '__main__':
     if args.hash_cache:
         cases.insert(0, 'uncached')
     if args.media:
-        cases[:0] = ['sdboot', 'usbboot', 'reject']
+        cases[:0] = ['sdboot', 'usbboot', 'short', 'reject']
         if args.hash_cache:
             cases.append('copy')
     for case in cases:
-        linux = args.linux and case in ('normal', 'sdboot', 'usbboot', 'reject')
+        linux = args.linux and case in ('normal', 'sdboot', 'usbboot', 'short', 'reject')
         run(args, fit, case, parts['image.target.rootfs'] if linux else None)

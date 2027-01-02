@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 import zlib
 
-from aic_firmware import parse_aiburn, require
+from firmware_api import parse_aiburn, require
 from d213_tpl_wdt import _Tree
 
 

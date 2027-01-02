@@ -8,7 +8,7 @@ import struct
 import subprocess
 import tempfile
 
-from aic_firmware import check_aic, parse_aiburn, require
+from firmware_api import check_aic, parse_aiburn, require
 from d213_brom import usb_command
 from d213_falcon_audit import audit
 from d213_ind import check_targets, check_updater
@@ -19,7 +19,7 @@ from components import LOCK as COMPONENTS
 from nightly import BOOT, NAME, ROOT
 
 
-def smoke(qemu, tpl_only, p0=False):
+def smoke(qemu, tpl_only, p0=False, boot_dir=BOOT / 'obj'):
     path = 'p0/d213ecv-p0.img' if p0 else 'nightly/' + NAME + '.img'
     image = (ROOT / 'artifacts' / path).read_bytes()
     audit(image)
@@ -36,11 +36,11 @@ def smoke(qemu, tpl_only, p0=False):
         require(check_aic(block) == len(block), 'Nested AIC size')
         length = struct.unpack_from('<I', block, 20)[0]
         spl = block[256:256 + length]
-        require(spl == (BOOT / 'obj/spl/u-boot-spl.bin').read_bytes(), 'Wrong packaged SPL')
+        require(spl == (boot_dir / 'spl/u-boot-spl.bin').read_bytes(), 'Wrong packaged SPL')
         if tpl_only:
             aic = folder / 'nand.aic'
             aic.write_bytes(nand)
-            elf = BOOT / 'obj/tpl/u-boot-tpl'
+            elf = boot_dir / 'tpl/u-boot-tpl'
             subprocess.run(['python3', ROOT / 'scripts/d213_tpl_nand_test.py', qemu, elf,
                             elf.with_suffix('.bin'), aic], check=True)
             return
@@ -101,6 +101,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tpl-only', action='store_true')
     parser.add_argument('--p0', action='store_true')
+    parser.add_argument('--boot-dir', type=Path, default=BOOT / 'obj',
+                        help='Directory containing the matching spl/ and tpl/ build outputs')
     parser.add_argument('qemu')
     args = parser.parse_args()
-    smoke(args.qemu, args.tpl_only, args.p0)
+    smoke(args.qemu, args.tpl_only, args.p0, args.boot_dir)

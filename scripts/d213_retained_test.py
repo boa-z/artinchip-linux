@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from aic_firmware import require
+from firmware_api import require
 
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = '''

@@ -30,4 +30,5 @@ for tool in bison flex dtc gcc g++ make bash bc bzip2 cpio curl file find awk gi
 done
 python3 -c 'import sys; assert sys.version_info >= (3, 11), "Python >= 3.11 required"'
 if [ "$missing" -ne 0 ]; then exit 1; fi
+if [[ $mode == --install ]]; then "$(dirname "$0")/firmware-tools.sh"; fi
 echo "Host tools available. Buildroot performs its full dependency check during build."

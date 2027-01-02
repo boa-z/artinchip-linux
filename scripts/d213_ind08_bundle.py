@@ -3,8 +3,7 @@
 """Replace only the D213 USB DDR updater in a complete AIC.FW image."""
 import argparse, hashlib, json
 from pathlib import Path
-from d213_aicfw import encode
-from aic_firmware import parse_aiburn, require, check_aic
+from firmware_api import D213_PROFILE, parse_aiburn, require, check_aic
 
 
 def main():
@@ -22,7 +21,7 @@ def main():
     require(new[:4]==b'AIC ','DDR updater is not AIC')
     require(payloads['image.updater.ddr'] != new,'DDR updater was not replaced')
     payloads['image.updater.ddr']=new
-    image=encode(payloads,a.version)
+    image=D213_PROFILE.encode(payloads,a.version)
     _, out=parse_aiburn(image)
     require({c.name:c.payload for c in out if c.name!='image.info'}==payloads,'round trip mismatch')
     a.output.parent.mkdir(parents=True,exist_ok=True)

@@ -4,7 +4,7 @@ Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot �
 
 | 层级 | 代码或数据 | 负责的决定 |
 | --- | --- | --- |
-| Common | `external.mk`、`configs/common.config`、`scripts/build.py`、`components.py`、`aic_firmware.py` | 软件包发现、通用配置、目标目录、下载及校验、容器检查 |
+| Common | `external.mk`、`configs/common.config`、`scripts/build.py`、`scripts/components.py`、`scripts/firmware_api.py` | 软件包发现、通用配置、目标目录、下载及校验、容器检查 |
 | SoC | `configs/soc/`、Linux SoC DTSI、固件构建参数 | ISA、工具链 ABI、片内资源、可选启动阶段 |
 | Board | `configs/board/`、`board/artinchip/`、`scripts/d213_firmware.py`、`scripts/d213_brom.py` | 串口、板级接线、存储几何、布局、DDR 输入与启动地址 |
 | Profile | `configs/profile/`、目标的有序片段列表 | 用户空间、内核选择和调试工具 |
@@ -13,7 +13,7 @@ Buildroot 生成工具链、用户空间和 UBIFS。Linux、OpenSBI 和 U-Boot �
 
 ## 从源码到整包
 
-运行 `scripts/nightly.sh`。Buildroot 生成交叉工具链和 rootfs.ubifs。Linux 使用集成设备树与 initramfs，OpenSBI 提供机器模式固件。板级 TPL、SPL 和 U-Boot 由 scripts/build-nand.sh 从 ind.lock.json 的提交构建。scripts/nightly.py 将上板基线的五个 USB 升级组件与七个新建的 NAND 目标合并，生成 artifacts/nightly/ 下的完整镜像、清单和校验文件。
+运行 `scripts/nightly.sh`。Buildroot 生成交叉工具链和 rootfs.ubifs。Linux 使用集成设备树与 initramfs，OpenSBI 提供机器模式固件。板级 TPL、SPL 和 U-Boot 由 scripts/build-nand.sh 从 components.lock.json 锁定的 U-Boot 提交构建。scripts/nightly.py 将上板基线的五个 USB 升级组件与七个新建的 NAND 目标合并，生成 artifacts/nightly/ 下的完整镜像、清单和校验文件。
 
 ## 两条验证路径
 

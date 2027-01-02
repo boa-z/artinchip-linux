@@ -8,7 +8,7 @@ import unittest
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from aic_firmware import parse_aiburn, partition_map
+from firmware_api import parse_aiburn, partition_map
 from firmware import verify_image
 
 

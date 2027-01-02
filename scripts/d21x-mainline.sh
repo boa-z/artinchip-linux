@@ -100,9 +100,9 @@ prepare() {
     make -C "$src" O="$build" LOCALVERSION= KCONFIG_ALLCONFIG="$fragment" alldefconfig
 }
 case ${1:-build} in
-    pack) mkdir -p "$out"; python3 scripts/d21x-mainline.py pack "$rev" ;;
-    falcon-fit) python3 scripts/d21x-mainline.py falcon-fit ;;
-    falcon|brom|publish|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x-mainline.py "$@" ;;
+    pack) mkdir -p "$out"; python3 scripts/d21x_mainline.py pack "$rev" ;;
+    falcon-fit) python3 scripts/d21x_mainline.py falcon-fit ;;
+    falcon|brom|publish|import-inputs|test) .cache/firmware-venv/bin/python scripts/d21x_mainline.py "$@" ;;
     test-watchdog)
         .cache/firmware-venv/bin/python scripts/d21x_watchdog.py "${2:?specify the D21x QEMU binary}" \
             "$BSP_OUT/d21x-$profile-falcon" "$out/Image" ;;
@@ -141,7 +141,7 @@ case ${1:-build} in
             "${trees[@]}" \
             2>&1 | tee "$out/schema.log"
         test ! -s "$out/schema.log" ;;
-    verify) python3 scripts/d21x-mainline.py verify ;;
+    verify) python3 scripts/d21x_mainline.py verify ;;
     clean) rm -rf "$build" ;;
     *) exit 2 ;;
 esac

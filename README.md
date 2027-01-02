@@ -14,6 +14,15 @@ Connect the console at 115200 8N1. The stock USB updater runs in RAM. After rese
 
 ## Build a full image
 
+On Apple Silicon, start Docker Desktop and run these commands from the checkout with Git and Python 3.11+ installed.
+
+~~~sh
+make docker-check
+make docker-image
+~~~
+
+The [ARM64 Docker workflow](docs/docker-arm64.md) builds the RISC-V toolchain, Linux kernel, root filesystem and boot chain from source. It verifies the D213 image before exporting it to `artifacts/nightly/`.
+
 Use a Linux host with Python 3.11 or newer. Run as an ordinary user from this checkout. The dependency installer supports Debian and Ubuntu.
 
 ~~~sh
@@ -43,8 +52,8 @@ for the offline flash plan and QEMU NAND boot test.
 |---|---|
 | Buildroot, toolchain, BusyBox and UBIFS | [Buildroot pin](sources.lock.json), [target fragments](docs/buildroot-targets.md) |
 | Linux and OpenSBI | [Component pins](components.lock.json), [board files](board/artinchip/d213ecv-demo128-nand/mainline/) |
-| NAND TPL, SPL and U-Boot | [Boot pin and updater hashes](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
-| Full AIC.FW container | [Assembler](scripts/nightly.py), [encoder](scripts/d213_aicfw.py), [layout](docs/firmware-layout.md) |
+| NAND TPL, SPL and U-Boot | [Boot revisions](components.lock.json), [stock updater baseline](board/artinchip/d213ecv-demo128-nand/ind.lock.json), [builder](scripts/build-nand.sh) |
+| Full AIC.FW container | [Assembler](scripts/nightly.py), [firmware API](scripts/firmware_api.py), [layout](docs/firmware-layout.md) |
 | QEMU and release jobs | [Workflow](.github/workflows/ci.yml), [D21x model](https://github.com/boa-z/qemu-artinchip) |
 
 The [Linux integration branch](https://github.com/boa-z/linux/tree/d21x/integration) includes the board DTS. The pinned [7.5 merge window snapshot](https://github.com/torvalds/linux/commit/ec4bfec84a86f7dc056c3d44d7bf27e394e2c2d7) reports 7.4.0. [d21x/mainline](https://github.com/boa-z/linux/tree/d21x/mainline) carries a smaller series for review.

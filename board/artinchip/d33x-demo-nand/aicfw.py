@@ -9,48 +9,20 @@ import subprocess
 import tempfile
 import zlib
 
-from aic_firmware import check_aic, encode_aiburn, parse_aiburn, require, sha256
+from firmware_api import D33X_PROFILE, check_aic, require, sha256
 from boot_image import PAGE, aic_image, check_resource, page_table, private_data, resource
-from verify import BLOCK, LAYOUT, boot_nand, check_rootfs, read_fit
+from verify import BLOCK, boot_nand, check_rootfs, read_fit
 
 
 LOCK = json.loads(Path(__file__).with_name('stock.lock.json').read_text())
 STOCK = Path(__file__).with_name('stock')
-UPDATER = {'ddr': 0x30044000, 'env': 0x41000000, 'uboot': 0x41800000,
-           'logo': 0x42400000, 'spl': 0x40060000}
-TARGETS = {'spl': 'spl', 'uboot': 'uboot', 'env': 'env;env_r', 'logo': 'logo',
-           'kernel': 'kernel', 'recovery': 'recovery', 'rootfs': 'ubiroot:rootfs'}
-FILES = {'ddr': 'usbupg-ddr-init.aic', 'spl': 'u-boot-spl-dtb.aic', 'env': 'env.bin',
-         'uboot': 'u-boot.itb', 'logo': 'logo.itb', 'kernel': 'kernel.itb',
-         'recovery': 'recovery.itb', 'rootfs': 'rootfs_page_2k_block_128k.ubifs'}
+FILES = {name.split('.')[-1]: filename for name, _, _, _, filename in D33X_PROFILE.entries}
 NAME = 'd33x-demo-nand.img'
 
 
-def records():
-    for key, address in UPDATER.items():
-        flags = 'required;run' if key in ('ddr', 'spl') else 'required'
-        yield 'image.updater.' + key, '', address, flags, FILES[key]
-    yield 'image.info', '', 0xffffffff, 'required', 'info.bin'
-    for key, partition in TARGETS.items():
-        flags = 'ubi;required' if key == 'rootfs' else 'mtd;required'
-        yield 'image.target.' + key, partition, 0xffffffff, flags, FILES[key]
-
-
-def encode(payloads, version):
-    return encode_aiburn(payloads, version, records(), platform='d33x', product='demo_nand',
-                         media='spi-nand', page=PAGE // 1024, block=BLOCK // 1024, layout=LAYOUT)
-
-
 def decode(data):
-    media, parts = parse_aiburn(data)
-    require(media == 'spi-nand', 'Expected SPI NAND')
-    payloads = {c.name: c.payload for c in parts if c.name != 'image.info'}
-    version = data[136:200].rstrip(bytes(1)).decode('ascii')
-    # Re-encoding also checks board identity, addresses, order, flags and padding.
-    require(encode(payloads, version) == data, 'Unexpected D33x Demo NAND metadata or layout')
-    for name, digest in LOCK['components'].items():
-        require(hashlib.sha256(payloads[name]).hexdigest() == digest, f'Stock mismatch: {name}')
-    return parts, payloads
+    _, parts = D33X_PROFILE.verify(data)
+    return parts, {p.name: p.payload for p in parts if p.name != 'image.info'}
 
 
 def stock_pbp(payloads):
@@ -64,7 +36,7 @@ def stock_pbp(payloads):
 
 def stock_components(directory=STOCK):
     payloads = {}
-    for name, digest in LOCK['components'].items():
+    for name, digest in D33X_PROFILE.stock.items():
         path = directory / FILES[name.split('.')[-1]]
         data = path.read_bytes()
         require(hashlib.sha256(data).hexdigest() == digest, f'Stock mismatch: {path.name}')
@@ -84,7 +56,7 @@ def assemble(out):
     payloads['image.target.uboot'] = (out / 'u-boot.itb').read_bytes()
     payloads['image.target.kernel'] = (out / 'kernel.itb').read_bytes()
     payloads['image.target.rootfs'] = (out / 'images/rootfs.ubifs').read_bytes()
-    return encode(payloads, '1.0.0')
+    return D33X_PROFILE.encode(payloads)
 
 
 def validate(data, out):
@@ -120,7 +92,7 @@ def report(data, parts):
             'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data),
             'hardware_flash': 'not_verified',
             'components': [dict(c.record(), ram=hex(c.ram), attributes=c.attributes.decode(),
-                                stock=c.name in LOCK['components']) for c in parts]}
+                                stock=c.name in D33X_PROFILE.stock) for c in parts]}
 
 
 def boot_package(qemu, out, tmp, parts):

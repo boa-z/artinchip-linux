@@ -5,7 +5,7 @@
 	#address-cells = <1>;
 	images {
 		uboot {
-			description = "U-Boot 2026.10 S-mode via Linux entry ABI";
+			description = "U-Boot S-mode via Linux entry ABI";
 			data = /incbin/("u-boot.bin");
 			type = "kernel";
 			arch = "riscv";
